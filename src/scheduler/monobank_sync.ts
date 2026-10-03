@@ -1,15 +1,49 @@
+import type { InlineKeyboard } from "grammy";
 import { FinanceService } from "../engine/service.js";
-import { MonobankService } from "../services/monobank.js";
-import { MonobankAccount } from "../db/schema.js";
-import { FinanceEngine } from "../engine/finance.js";
-import { SupportedLanguage, t } from "../i18n/translations.js";
+import { MonobankService, type MonobankStatementItem } from "../services/monobank.js";
+import type { MonobankAccount, Transaction } from "../db/schema.js";
+import type { RecordOperationResult } from "../engine/bank_ledger.js";
+import { currencyRates, UAH } from "../services/currency.js";
+import { SupportedLanguage, t, TranslationDictionary } from "../i18n/translations.js";
+import { createBankTxKeyboard, formatBankNotification } from "../bot/bank_notifications.js";
 
-export type NotificationSender = (userId: string, message: string) => Promise<void>;
+export type NotificationSender = (userId: string, message: string, keyboard?: InlineKeyboard) => Promise<void>;
+
+/** Monobank allows one statement or client-info request per token per minute. */
+const TOKEN_COOLDOWN_MS = 61_000;
+/** Without a webhook every card is polled about once a minute (one card per token per minute). */
+const POLL_INTERVAL_MS = 60_000;
+/** With a working webhook polling only double-checks, twice an hour. */
+const WEBHOOK_RECHECK_MS = 30 * 60_000;
+const CLIENT_INFO_INTERVAL_MS = 30 * 60_000;
+/** Holds can settle with another amount days later: re-read the last 3 days every 6 hours. */
+const DEEP_SYNC_INTERVAL_MS = 6 * 60 * 60_000;
+const DEEP_SYNC_SECONDS = 3 * 86400;
+/** Monobank returns at most 31 days + 1 hour per request and at most 500 operations. */
+const MAX_WINDOW_SECONDS = 31 * 86400;
+const STATEMENT_PAGE_LIMIT = 500;
+/** Re-read a few minutes before the cursor: operations can appear with a slightly older time. */
+const OVERLAP_SECONDS = 10 * 60;
+/** Older operations are imported silently (first sync, catching up after the computer was off). */
+const NOTIFY_MAX_AGE_SECONDS = 30 * 60;
+/** A payment to a person waits a little: if it was a transfer to the partner, it is not spending. */
+const P2P_NOTIFY_DELAY_MS = 3 * 60_000;
+const LARGE_PAYMENT_CENTS = 100_000;
 
 export class MonobankSyncScheduler {
   private timer: NodeJS.Timeout | null = null;
   private isRunning = false;
+  private isTicking = false;
   private tokenLastCallTime = new Map<string, number>();
+  private lastPolledAt = new Map<number, number>();
+  private lastClientInfoAt = new Map<string, number>();
+  private lastDeepSyncAt = new Map<number, number>();
+  private windowLimit = new Map<number, number>();
+  private webhookActive = new Map<string, boolean>();
+  private pendingTimers = new Set<NodeJS.Timeout>();
+  /** Operations are stored one batch at a time (webhook and polling may arrive together). */
+  private processing: Promise<unknown> = Promise.resolve();
+  private webhookUrl: string | null = null;
 
   constructor(
     private financeService: FinanceService,
@@ -20,18 +54,22 @@ export class MonobankSyncScheduler {
     this.notificationSender = sender;
   }
 
-  public start(intervalMs: number = 65000): void {
+  /** Public HTTPS address Monobank should POST new operations to (see src/server/http.ts). */
+  public setWebhookUrl(url: string | null): void {
+    this.webhookUrl = url;
+  }
+
+  public start(tickMs: number = 15_000): void {
     if (this.timer) return;
     this.isRunning = true;
-    console.log(`💳 Starting Monobank Sync Scheduler (poll interval: ${Math.round(intervalMs / 1000)}s)...`);
-
+    console.log(
+      `💳 Starting Monobank sync (${
+        this.webhookUrl ? "webhook; polling once a minute until Monobank accepts it" : "polling about once a minute"
+      })...`
+    );
     this.timer = setInterval(() => {
-      this.pollAllAccounts().catch((err) => {
-        console.error("Error in Monobank poll cycle:", err);
-      });
-    }, intervalMs);
-
-    // Initial check after short delay
+      this.pollAllAccounts().catch((err) => console.error("Error in Monobank poll cycle:", err));
+    }, tickMs);
     setTimeout(() => {
       this.pollAllAccounts().catch(() => {});
     }, 5000);
@@ -42,188 +80,360 @@ export class MonobankSyncScheduler {
       clearInterval(this.timer);
       this.timer = null;
     }
+    for (const timer of this.pendingTimers) clearTimeout(timer);
+    this.pendingTimers.clear();
     this.isRunning = false;
     console.log("🛑 Monobank Sync Scheduler stopped.");
   }
 
+  /** A request made outside the scheduler (linking a card) still counts against the token's minute. */
+  public noteTokenCall(token: string): void {
+    this.tokenLastCallTime.set(token.trim(), Date.now());
+    this.lastClientInfoAt.set(token.trim(), Date.now());
+  }
+
+  private tokenFree(token: string, now = Date.now()): boolean {
+    return now - (this.tokenLastCallTime.get(token) || 0) >= TOKEN_COOLDOWN_MS;
+  }
+
   /**
-   * Polls all linked accounts across all users.
+   * One scheduler tick: every token gets at most one request — a client-info refresh
+   * (balances, new jars, webhook check) or the statement of its most overdue card.
    */
   public async pollAllAccounts(): Promise<void> {
-    if (!this.isRunning) return;
-
+    if (!this.isRunning || this.isTicking) return;
+    this.isTicking = true;
     try {
-      const accounts = await this.financeService.getAllMonobankAccounts();
-      if (accounts.length === 0) return;
-
+      const byToken = this.groupByToken(await this.financeService.getAllMonobankAccounts());
       const now = Date.now();
-      for (const account of accounts) {
-        // Token could not be decrypted (encryption key changed) — the card must be re-linked.
-        if (!account.token) continue;
-
-        // Enforce 60s per token rate limit
-        const lastCall = this.tokenLastCallTime.get(account.token) || 0;
-        if (now - lastCall < 60000) {
-          continue;
-        }
-
+      for (const [token, accounts] of byToken) {
+        if (!this.tokenFree(token, now)) continue;
         try {
-          await this.syncAccount(account, { notify: true });
+          if (now - (this.lastClientInfoAt.get(token) || 0) >= CLIENT_INFO_INTERVAL_MS) {
+            await this.refreshClientInfo(token, accounts);
+            continue;
+          }
+          const interval = this.webhookActive.get(token) ? WEBHOOK_RECHECK_MS : POLL_INTERVAL_MS;
+          const due = accounts
+            .filter((a) => !a.isJar && a.isTracked)
+            .filter((a) => now - (this.lastPolledAt.get(a.id) || 0) >= interval)
+            .sort((a, b) => (this.lastPolledAt.get(a.id) || 0) - (this.lastPolledAt.get(b.id) || 0));
+          if (due.length > 0) {
+            await this.syncAccount(due[0], { notify: true });
+          }
         } catch (err: any) {
-          if (err.message === "RATE_LIMIT") {
-            this.tokenLastCallTime.set(account.token, Date.now() + 30000);
+          if (err?.message === "RATE_LIMIT") {
+            this.tokenLastCallTime.set(token, Date.now() + 30_000);
           } else {
-            console.error(`Monobank sync failed for account ${account.accountName} (${account.id}):`, err.message);
+            console.error(`Monobank sync failed (${accounts[0]?.accountName}):`, err?.message || err);
           }
         }
       }
     } catch (err) {
       console.error("Failed to load Monobank accounts during poll:", err);
+    } finally {
+      this.isTicking = false;
+    }
+  }
+
+  private groupByToken(accounts: MonobankAccount[]): Map<string, MonobankAccount[]> {
+    const groups = new Map<string, MonobankAccount[]>();
+    for (const acc of accounts) {
+      // Token could not be decrypted (encryption key changed) — the card must be re-linked.
+      if (!acc.token) continue;
+      const list = groups.get(acc.token) || [];
+      list.push(acc);
+      groups.set(acc.token, list);
+    }
+    return groups;
+  }
+
+  /** Balances, credit limits, new cards and jars; re-registers the webhook if Monobank turned it off. */
+  public async refreshClientInfo(token: string, accounts: MonobankAccount[]): Promise<void> {
+    this.tokenLastCallTime.set(token, Date.now());
+    this.lastClientInfoAt.set(token, Date.now());
+    const info = await MonobankService.getClientInfo(token);
+    const sample = accounts[0];
+    const lang = await this.languageOf(sample.userId);
+    await this.financeService.bank.upsertClientAccounts({
+      householdId: sample.userId,
+      memberId: sample.memberId || sample.userId,
+      token,
+      clientInfo: info,
+      nameForType: (type) => accountTypeName(type, lang),
+    });
+    await this.financeService.syncJarGoals(sample.userId);
+
+    if (this.webhookUrl) {
+      if (info.webHookUrl === this.webhookUrl) {
+        this.webhookActive.set(token, true);
+      } else {
+        try {
+          await MonobankService.setWebhook(token, this.webhookUrl);
+          this.webhookActive.set(token, true);
+          console.log(`🔔 Monobank webhook registered for ${info.name || "a client"}`);
+        } catch (err: any) {
+          this.webhookActive.set(token, false);
+          console.warn("Could not register the Monobank webhook:", err?.message || err);
+        }
+      }
     }
   }
 
   /**
-   * Syncs a single account statement and processes new transactions.
+   * Reads one statement window of a card and records its operations.
+   * The cursor moves only after every operation was stored, so a crash never loses one.
+   * Returns the number of new operations.
    */
-  public async syncAccount(
-    account: MonobankAccount,
-    options: { notify: boolean }
-  ): Promise<number> {
-    const nowSec = Math.floor(Date.now() / 1000);
+  public async syncAccount(account: MonobankAccount, options: { notify: boolean }): Promise<number> {
+    const now = Date.now();
+    const nowSec = Math.floor(now / 1000);
     const isFirstSync = !account.lastSyncTime;
 
-    // For first sync, look back 24 hours without spamming notifications
-    const fromSec = isFirstSync
-      ? nowSec - 86400
-      : Math.max(nowSec - 86400 * 30, account.lastSyncTime!);
+    let fromSec = isFirstSync ? nowSec - MAX_WINDOW_SECONDS + 3600 : account.lastSyncTime! - OVERLAP_SECONDS;
+    const deep = !isFirstSync && now - (this.lastDeepSyncAt.get(account.id) || 0) >= DEEP_SYNC_INTERVAL_MS;
+    if (deep) fromSec = Math.min(fromSec, nowSec - DEEP_SYNC_SECONDS);
+    const window = this.windowLimit.get(account.id) ?? MAX_WINDOW_SECONDS;
+    const toSec = Math.min(nowSec, fromSec + window);
 
-    // If less than 10 seconds elapsed since last sync, skip
-    if (!isFirstSync && nowSec - fromSec < 10) {
-      return 0;
-    }
+    this.tokenLastCallTime.set(account.token, now);
+    this.lastPolledAt.set(account.id, now);
 
-    this.tokenLastCallTime.set(account.token, Date.now());
+    if (account.currencyCode !== UAH) await currencyRates.refresh();
 
     const items = await MonobankService.getStatement({
       token: account.token,
       accountId: account.accountId,
       fromSec,
-      toSec: nowSec,
+      toSec,
     });
 
-    // Update last sync time
-    await this.financeService.updateMonobankAccountSync(account.id, nowSec);
+    const { created, complete } = await this.processItems(account, items, {
+      notify: options.notify && !isFirstSync,
+    });
 
-    if (!items || items.length === 0) {
-      return 0;
+    if (items.length >= STATEMENT_PAGE_LIMIT) {
+      // The window held more than one page: read it again in smaller pieces
+      this.windowLimit.set(account.id, Math.max(3600, Math.floor((toSec - fromSec) / 2)));
+      return created;
     }
+    this.windowLimit.delete(account.id);
+    if (complete) {
+      await this.financeService.updateMonobankAccountSync(account.id, toSec);
+      if (deep) this.lastDeepSyncAt.set(account.id, now);
+    }
+    if (created > 0 && !isFirstSync && options.notify) {
+      const silent = items.filter((i) => i.time < nowSec - NOTIFY_MAX_AGE_SECONDS).length;
+      if (silent >= 3) {
+        const lang = await this.languageOf(account.userId);
+        await this.sendToMembers(account.userId, null, t(lang, "mono_catchup_summary", { count: silent }));
+      }
+    }
+    return created;
+  }
 
-    // Sort chronologically (oldest first)
-    items.sort((a, b) => a.time - b.time);
+  /** Instant update from Monobank's webhook: `{ type: "StatementItem", data: { account, statementItem } }`. */
+  public async handleWebhook(payload: unknown): Promise<void> {
+    const body = payload as { type?: string; data?: { account?: string; statementItem?: MonobankStatementItem } };
+    const accountId = body?.data?.account;
+    const item = body?.data?.statementItem;
+    if (body?.type !== "StatementItem" || !accountId || !item?.id) return;
 
-    let importedCount = 0;
-    const profile = await this.financeService.getProfile(account.userId);
-    const lang = (profile?.language as SupportedLanguage) || "en";
-    const currency = profile?.currency || "UAH";
+    const accounts = (await this.financeService.getAllMonobankAccounts()).filter((a) => a.accountId === accountId);
+    for (const account of accounts) {
+      if (account.isJar || !account.isTracked) {
+        await this.financeService.bank.updateBalance(account.id, item.balance, item.time);
+        if (account.isJar) await this.financeService.syncJarGoals(account.userId);
+        continue;
+      }
+      if (account.currencyCode !== UAH) await currencyRates.refresh();
+      await this.processItems(account, [item], { notify: true });
+    }
+  }
 
-    for (const item of items) {
-      // Only record expense debits (amount < 0)
-      if (item.amount >= 0) continue;
+  private processItems(
+    account: MonobankAccount,
+    items: MonobankStatementItem[],
+    options: { notify: boolean }
+  ): Promise<{ created: number; complete: boolean }> {
+    const run = this.processing.then(() => this.processItemsNow(account, items, options));
+    this.processing = run.catch(() => {});
+    return run;
+  }
 
-      const amountCents = Math.abs(item.amount);
-      const category = MonobankService.mapMccToCategory(item.mcc, item.description);
-      const itemName = item.description?.trim() || t(lang, "mono_default_purchase");
-      const txDate = new Date(item.time * 1000);
+  private async processItemsNow(
+    account: MonobankAccount,
+    items: MonobankStatementItem[],
+    options: { notify: boolean }
+  ): Promise<{ created: number; complete: boolean }> {
+    if (items.length === 0) return { created: 0, complete: true };
+    const householdId = account.userId;
+    const bank = this.financeService.bank;
+    const context = await bank.getClassifierContext(householdId);
+    const lang = await this.languageOf(householdId);
+    const nowSec = Math.floor(Date.now() / 1000);
 
-      const recordResult = await this.financeService.recordMonobankExpense({
-        userId: account.userId,
-        amountCents,
-        itemName,
-        category,
-        externalId: item.id,
-        cardLabel: account.accountName,
-        transactionDate: txDate,
+    let created = 0;
+    let complete = true;
+    const sorted = [...items].sort((a, b) => a.time - b.time);
+    for (const item of sorted) {
+      const result = await bank.recordOperation({
+        householdId,
+        account,
+        item,
+        context,
+        defaultName: t(lang, "mono_default_purchase"),
       });
-
-      if (recordResult) {
-        importedCount++;
-
-        // Send instant Telegram notification if enabled and not initial silent backfill
-        if (options.notify && !isFirstSync && this.notificationSender) {
-          const categoryMeta = FinanceEngine.getCategoryMeta(category, lang);
-          const formattedAmount = FinanceEngine.formatCents(amountCents, currency);
-          const formattedDsts = FinanceEngine.formatCents(recordResult.remainingToday, currency);
-
-          const cleanLabel = account.accountName.replace(/([*_`\[])/g, "\\$1");
-          const cleanMerchant = itemName.replace(/([*_`\[])/g, "\\$1");
-
-          const lines = [
-            t(lang, "mono_notify_title", { label: cleanLabel }),
-            t(lang, "mono_notify_merchant", { merchant: cleanMerchant }),
-            t(lang, "mono_notify_category", { category: `${categoryMeta.icon} ${categoryMeta.title}` }),
-            t(lang, "mono_notify_amount", { amount: `-${formattedAmount}` }),
-            "━━━━━━━━━━━━━━━━━━",
-            t(lang, "mono_notify_dsts_left", { remaining: formattedDsts }),
-          ];
-
-          try {
-            await this.notificationSender(account.userId, lines.join("\n"));
-          } catch (notifErr) {
-            console.error(`Failed to send Monobank notification to user ${account.userId}:`, notifErr);
-          }
-        }
+      if (!result) {
+        complete = false; // currency rate unknown — retry on the next run
+        continue;
+      }
+      if (!result.created) continue;
+      created++;
+      if (options.notify && item.time >= nowSec - NOTIFY_MAX_AGE_SECONDS) {
+        await this.scheduleNotification(result);
       }
     }
 
-    return importedCount;
+    const newest = sorted[sorted.length - 1];
+    await bank.updateBalance(account.id, newest.balance, newest.time);
+    return { created, complete };
+  }
+
+  private async scheduleNotification(result: RecordOperationResult): Promise<void> {
+    const tx = result.tx;
+    if (tx.kind === "transfer") return;
+    const send = () =>
+      this.notifyOperation(tx.id).catch((err) => console.error("Failed to send a card notification:", err));
+    if (tx.kind === "expense" && tx.category === "transfers") {
+      const timer = setTimeout(() => {
+        this.pendingTimers.delete(timer);
+        send();
+      }, P2P_NOTIFY_DELAY_MS);
+      this.pendingTimers.add(timer);
+      return;
+    }
+    await send();
+  }
+
+  /** Sends the message about one stored operation to the household members who want it. */
+  public async notifyOperation(txId: number): Promise<void> {
+    if (!this.notificationSender) return;
+    const tx = await this.financeService.getTransaction(txId);
+    if (!tx || tx.kind === "transfer") return;
+
+    const householdId = tx.userId;
+    const profile = await this.financeService.getProfile(householdId);
+    const lang = (profile?.language as SupportedLanguage) || "en";
+    const currency = profile?.currency || "UAH";
+    const members = await this.financeService.household.getMembers(householdId);
+    const payerName =
+      members.length > 1 ? members.find((m) => m.userId === tx.memberId)?.displayName ?? null : null;
+    const obligations = await this.financeService.getFixedObligations(householdId);
+    const obligationName = tx.obligationId ? obligations.find((o) => o.id === tx.obligationId)?.name : null;
+    const spending = tx.kind === "expense" || tx.kind === "cash_withdrawal" || tx.kind === "refund";
+    const telemetry = spending ? await this.financeService.getFinancialTelemetry(householdId) : null;
+
+    const message = formatBankNotification({ tx, lang, currency, memberName: payerName, telemetry, obligationName });
+    const keyboard = createBankTxKeyboard(tx, lang, obligations.length > 0);
+    await this.sendToMembers(householdId, tx, message, keyboard);
+  }
+
+  /** The payer always; the partner according to their "partner alerts" setting. */
+  private async sendToMembers(
+    householdId: string,
+    tx: Transaction | null,
+    message: string,
+    keyboard?: InlineKeyboard
+  ): Promise<void> {
+    if (!this.notificationSender) return;
+    const members = await this.financeService.household.getMembers(householdId);
+    for (const member of members) {
+      const isPayer = !tx?.memberId || tx.memberId === member.userId;
+      let wants = isPayer;
+      if (!isPayer && tx) {
+        if (member.partnerAlerts === "all") wants = tx.kind !== "savings";
+        else if (member.partnerAlerts === "large") {
+          wants =
+            (tx.kind === "expense" || tx.kind === "cash_withdrawal") && tx.amount >= LARGE_PAYMENT_CENTS
+              ? true
+              : tx.kind === "income" && tx.isSalary;
+        }
+      }
+      if (!wants) continue;
+      try {
+        await this.notificationSender(member.userId, message, keyboard);
+      } catch (err) {
+        console.error(`Failed to send Monobank notification to user ${member.userId}:`, err);
+      }
+    }
+  }
+
+  private async languageOf(householdId: string): Promise<SupportedLanguage> {
+    const profile = await this.financeService.getProfile(householdId);
+    return (profile?.language as SupportedLanguage) || "en";
   }
 
   /**
-   * Manual user-triggered sync for all cards linked to a specific user.
+   * "Sync now" button: one request per token right away (Monobank's limit),
+   * the remaining cards follow within a minute.
    */
-  public async manualSyncUser(userId: string): Promise<{
+  public async manualSyncUser(householdId: string): Promise<{
     success: boolean;
     count: number;
     waitSeconds?: number;
     error?: string;
   }> {
-    const accounts = await this.financeService.getMonobankAccounts(userId);
+    const accounts = (await this.financeService.getMonobankAccounts(householdId)).filter(
+      (a) => a.token && !a.isJar && a.isTracked
+    );
     if (accounts.length === 0) {
       return { success: true, count: 0 };
     }
 
     const now = Date.now();
-    // Check if any token is rate-limited
+    const byToken = this.groupByToken(accounts);
     let minWaitMs = 0;
-    for (const acc of accounts) {
-      const lastCall = this.tokenLastCallTime.get(acc.token) || 0;
-      const elapsed = now - lastCall;
-      if (elapsed < 60000) {
-        const wait = 60000 - elapsed;
-        if (wait > minWaitMs) minWaitMs = wait;
+    for (const token of byToken.keys()) {
+      const elapsed = now - (this.tokenLastCallTime.get(token) || 0);
+      if (elapsed < TOKEN_COOLDOWN_MS) {
+        minWaitMs = Math.max(minWaitMs, TOKEN_COOLDOWN_MS - elapsed);
       }
     }
-
     if (minWaitMs > 0) {
-      return {
-        success: false,
-        count: 0,
-        waitSeconds: Math.ceil(minWaitMs / 1000),
-      };
+      return { success: false, count: 0, waitSeconds: Math.min(60, Math.ceil(minWaitMs / 1000)) };
     }
 
     let totalImported = 0;
-    for (const acc of accounts) {
+    for (const tokenAccounts of byToken.values()) {
+      const target = [...tokenAccounts].sort(
+        (a, b) => (this.lastPolledAt.get(a.id) || 0) - (this.lastPolledAt.get(b.id) || 0)
+      )[0];
+      // The other cards of this token are polled by the next ticks
+      for (const acc of tokenAccounts) this.lastPolledAt.set(acc.id, 0);
       try {
-        const count = await this.syncAccount(acc, { notify: false });
-        totalImported += count;
+        totalImported += await this.syncAccount(target, { notify: false });
       } catch (err: any) {
-        if (err.message === "RATE_LIMIT") {
+        if (err?.message === "RATE_LIMIT") {
           return { success: false, count: totalImported, waitSeconds: 60 };
         }
       }
     }
-
     return { success: true, count: totalImported };
   }
+}
+
+const ACCOUNT_TYPE_KEYS: Record<string, keyof TranslationDictionary> = {
+  black: "mono_type_black",
+  white: "mono_type_white",
+  platinum: "mono_type_platinum",
+  iron: "mono_type_iron",
+  fop: "mono_type_fop",
+  yellow: "mono_type_yellow",
+  eAid: "mono_type_eaid",
+};
+
+export function accountTypeName(type: string, lang: SupportedLanguage): string {
+  const key = ACCOUNT_TYPE_KEYS[type];
+  return key ? t(lang, key) : t(lang, "mono_card_default_name");
 }

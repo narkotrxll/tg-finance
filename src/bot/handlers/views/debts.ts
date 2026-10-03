@@ -1,4 +1,5 @@
 // Fixed obligations, debts, Monobank loan import and the snowball/avalanche planner.
+import { householdIdOf, memberIdOf } from "../../household-context.js";
 import { InlineKeyboard, type Context } from "grammy";
 import type { FinanceService } from "../../../engine/service.js";
 import { FinanceEngine } from "../../../engine/finance.js";
@@ -15,8 +16,8 @@ import { SupportedLanguage, escapeMarkdown, t } from "../../../i18n/translations
 import { replyNotConfigured } from "./common.js";
 
 export async function showObligations(ctx: Context, financeService: FinanceService) {
-  const userId = String(ctx.from?.id);
-  if (userId) dialogueManager.clearSession(userId);
+  const userId = householdIdOf(ctx);
+  dialogueManager.clearSession(memberIdOf(ctx));
   const profile = await financeService.getProfile(userId);
   if (!profile) {
     await replyNotConfigured(ctx);
@@ -33,6 +34,15 @@ export async function showObligations(ctx: Context, financeService: FinanceServi
   const totalCents = obligations.reduce((acc, o) => acc + o.amount, 0);
   const formattedTotal = FinanceEngine.formatCents(totalCents, profile.currency);
 
+  // Paid this month: matched to a card payment or marked by hand
+  const withPayments = await financeService.bank.getObligationsWithPayments(userId);
+  const now = new Date();
+  const monthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+  const hasCards = (await financeService.getMonobankAccounts(userId)).some((a) => !a.isJar);
+  const unpaidIds = hasCards
+    ? withPayments.filter((o) => o.source !== "credit_limit" && !o.paidPeriods.has(monthKey)).map((o) => o.id)
+    : [];
+
   let message = t(lang, "obligations_title", { total: formattedTotal }) + "\n\n";
   for (const o of obligations) {
     const formatted = FinanceEngine.formatCents(o.amount, profile.currency);
@@ -44,20 +54,22 @@ export async function showObligations(ctx: Context, financeService: FinanceServi
     };
     const icon = catIcons[o.category] || "📌";
     const dayLabel = t(lang, "obligations_day_label", { day: o.dueDayOfMonth });
-    message += `${icon} *${escapeMarkdown(o.name)}*: ${formatted} (${dayLabel})\n`;
+    const paidMark = !hasCards || o.source === "credit_limit" ? "" : unpaidIds.includes(o.id) ? " ⏳" : " ✅";
+    message += `${icon} *${escapeMarkdown(o.name)}*: ${formatted} (${dayLabel})${paidMark}\n`;
   }
+  if (hasCards) message += "\n" + t(lang, "obligations_paid_legend");
 
   message += "\n" + t(lang, "obligations_delete_hint");
 
   await ctx.reply(message, {
     parse_mode: "Markdown",
-    reply_markup: createObligationsKeyboard(obligations, lang),
+    reply_markup: createObligationsKeyboard(obligations, lang, unpaidIds),
   });
 }
 
 export async function showDebts(ctx: Context, financeService: FinanceService) {
-  const userId = String(ctx.from?.id);
-  if (userId) dialogueManager.clearSession(userId);
+  const userId = householdIdOf(ctx);
+  dialogueManager.clearSession(memberIdOf(ctx));
   const profile = await financeService.getProfile(userId);
   if (!profile) {
     await replyNotConfigured(ctx);
@@ -105,7 +117,7 @@ export async function showDetectedCreditsMenu(
   ctx: Context,
   financeService: FinanceService
 ) {
-  const userId = String(ctx.from?.id);
+  const userId = householdIdOf(ctx);
   if (!userId) return;
 
   const profile = await financeService.getProfile(userId);
@@ -196,8 +208,8 @@ export async function showDebtSnowball(
   financeService: FinanceService,
   strategy: "snowball" | "avalanche" = "snowball"
 ) {
-  const userId = String(ctx.from?.id);
-  if (userId) dialogueManager.clearSession(userId);
+  const userId = householdIdOf(ctx);
+  dialogueManager.clearSession(memberIdOf(ctx));
   const profile = await financeService.getProfile(userId);
   if (!profile) {
     await replyNotConfigured(ctx);

@@ -12,6 +12,8 @@ import {
 } from "./keyboards.js";
 import { FinanceEngine } from "../engine/finance.js";
 import { LoginAttemptLimiter, passwordsMatch } from "../security/auth.js";
+import { householdMiddleware } from "./household-context.js";
+import { parseInviteCode } from "./handlers/views/family.js";
 import {
   SupportedLanguage,
   escapeMarkdown,
@@ -56,7 +58,11 @@ export function createBot(
     });
   });
 
-  // Access control middleware: optional Telegram ID allowlist, then optional password
+  // Every update is tied to its shared budget (household) before anything else runs
+  bot.use(householdMiddleware(financeService));
+
+  // Access control middleware: optional Telegram ID allowlist, then optional password.
+  // Family members invited by an allowed user and the holder of a valid invite link get in too.
   const allowedUserIds = new Set(env.ALLOWED_USER_IDS);
   const requiredPassword = env.BOT_PASSWORD?.trim() || "";
 
@@ -69,6 +75,14 @@ export function createBot(
         return;
       }
       const lang = languageFromTelegram(ctx.from?.language_code);
+
+      if (await financeService.household.isMemberOfAnyHousehold(userId)) {
+        return next();
+      }
+      const inviteCode = parseInviteCode(ctx.message?.text);
+      if (inviteCode && (await financeService.household.isInviteUsable(inviteCode))) {
+        return next();
+      }
 
       if (allowedUserIds.size > 0 && !allowedUserIds.has(userId)) {
         if (ctx.callbackQuery) {

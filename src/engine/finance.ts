@@ -420,6 +420,12 @@ export class FinanceEngine {
       subscriptions: { icon: "📺", key: "category_subscriptions" },
       general: { icon: "📦", key: "category_general" },
       saved: { icon: "💎", key: "category_saved" },
+      transfers: { icon: "👥", key: "category_transfers" },
+      cash: { icon: "💵", key: "category_cash" },
+      loans: { icon: "🏦", key: "category_loans" },
+      income: { icon: "💰", key: "category_income" },
+      cashback: { icon: "🎁", key: "category_cashback" },
+      savings: { icon: "🫙", key: "category_savings" },
     };
 
     const item = map[category];

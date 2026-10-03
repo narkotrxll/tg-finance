@@ -39,14 +39,29 @@ export function createStatusInlineKeyboard(lang: SupportedLanguage = "en"): Inli
 }
 
 /**
+ * First-run choice: link Monobank (recommended, nothing to type) or enter the income by hand.
+ */
+export function createOnboardingKeyboard(lang: SupportedLanguage = "en"): InlineKeyboard {
+  return new InlineKeyboard()
+    .text(t(lang, "onboarding_btn_monobank"), "mono:add")
+    .row()
+    .text(t(lang, "onboarding_btn_manual"), "menu:setup_income");
+}
+
+/**
  * Inline keyboard for obligations list.
  */
 export function createObligationsKeyboard(
   obligations: FixedObligation[],
-  lang: SupportedLanguage = "en"
+  lang: SupportedLanguage = "en",
+  unpaidIds: number[] = []
 ): InlineKeyboard {
   const kb = new InlineKeyboard();
 
+  // "Already paid this month" for bills the bank import did not recognize
+  for (const o of obligations.filter((x) => unpaidIds.includes(x.id))) {
+    kb.text(t(lang, "obl_btn_mark_paid", { name: o.name }), `obl:paid:${o.id}`).row();
+  }
   for (const o of obligations) {
     kb.text(`${t(lang, "btn_delete")}: ${o.name}`, `del_fixed:${o.id}`).row();
   }
@@ -169,7 +184,13 @@ export function createGoalsKeyboard(
 
   for (const g of goals) {
     const percent = g.targetAmount > 0 ? Math.round((g.currentAmount / g.targetAmount) * 100) : 0;
-    kb.text(`${t(lang, "btn_deposit")} "${g.name}" (${percent}%)`, `goal_dep:${g.id}`).row();
+    if (g.jarAccountRef) {
+      kb.text(`🫙 "${g.name}" (${percent}%)`, `goal_jar:${g.id}`).row();
+    } else {
+      kb.text(`${t(lang, "btn_deposit")} "${g.name}" (${percent}%)`, `goal_dep:${g.id}`)
+        .text(t(lang, "goal_btn_link_jar"), `goal_jar:${g.id}`)
+        .row();
+    }
   }
 
   kb.text(t(lang, "btn_create_goal"), "goal:create").row();
@@ -239,6 +260,8 @@ export function createSettingsKeyboard(profile: FinancialProfile): InlineKeyboar
     .text(t(lang, "settings_sched_btn"), "menu:setup_income")
     .row()
     .text(t(lang, "menu_monobank"), "menu:monobank")
+    .row()
+    .text(t(lang, "menu_family"), "menu:family")
     .row()
     .text(t(lang, "settings_back_status"), "menu:status");
 }
@@ -408,7 +431,8 @@ export function createMonobankKeyboard(
     .text(t(lang, "mono_btn_sync"), "mono:sync")
     .row();
 
-  if (accounts.length > 0) {
+  if (accounts.some((a) => !a.isJar)) {
+    kb.text(t(lang, "mono_btn_tracking"), "mono:tracking").row();
     kb.text(t(lang, "mono_btn_delete"), "mono:del_menu").row();
   }
 

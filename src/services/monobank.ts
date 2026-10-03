@@ -12,12 +12,23 @@ export interface MonobankAccountInfo {
   iban?: string;
 }
 
+export interface MonobankJarInfo {
+  id: string;
+  sendId?: string;
+  title: string;
+  description?: string;
+  currencyCode: number;
+  balance: number;
+  goal?: number;
+}
+
 export interface MonobankClientInfo {
   clientId: string;
   name: string;
   webHookUrl?: string;
   permissions?: string;
   accounts: MonobankAccountInfo[];
+  jars?: MonobankJarInfo[];
 }
 
 export interface MonobankStatementItem {
@@ -38,6 +49,15 @@ export interface MonobankStatementItem {
   counterEdrpou?: string;
   counterIban?: string;
   counterName?: string;
+}
+
+export interface MonobankCurrencyRate {
+  currencyCodeA: number;
+  currencyCodeB: number;
+  date: number;
+  rateBuy?: number;
+  rateSell?: number;
+  rateCross?: number;
 }
 
 export interface DetectedCreditItem {
@@ -129,6 +149,39 @@ export class MonobankService {
     }
 
     const data = (await response.json()) as MonobankStatementItem[];
+    return Array.isArray(data) ? data : [];
+  }
+
+  /**
+   * Asks Monobank to POST every new operation of this client to `url` (instant updates).
+   * Monobank checks the URL with a GET first and turns the webhook off after repeated failures.
+   */
+  public static async setWebhook(token: string, url: string): Promise<void> {
+    const response = await fetch(`${this.BASE_URL}/personal/webhook`, {
+      method: "POST",
+      headers: {
+        "X-Token": token.trim(),
+        "Content-Type": "application/json",
+        "User-Agent": "AntiImpulseFinanceBot/2.0",
+      },
+      body: JSON.stringify({ webHookUrl: url }),
+    });
+    if (response.status === 429) throw new Error("RATE_LIMIT");
+    if (response.status === 403) throw new Error("INVALID_TOKEN");
+    if (!response.ok) {
+      const errText = await response.text().catch(() => "");
+      throw new Error(`Monobank webhook error: ${response.status} ${errText}`);
+    }
+  }
+
+  /** Public exchange rates (no token, rate-limited by Monobank to about one call per 5 minutes). */
+  public static async getCurrencyRates(): Promise<MonobankCurrencyRate[]> {
+    const response = await fetch(`${this.BASE_URL}/bank/currency`, {
+      headers: { "User-Agent": "AntiImpulseFinanceBot/2.0" },
+    });
+    if (response.status === 429) throw new Error("RATE_LIMIT");
+    if (!response.ok) throw new Error(`Monobank currency error: ${response.status}`);
+    const data = (await response.json()) as MonobankCurrencyRate[];
     return Array.isArray(data) ? data : [];
   }
 

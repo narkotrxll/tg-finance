@@ -106,6 +106,45 @@ export function initDatabaseTables(sqlite: Database.Database): void {
       created_at INTEGER NOT NULL
     );
 
+    CREATE TABLE IF NOT EXISTS household_members (
+      user_id TEXT PRIMARY KEY,
+      household_id TEXT NOT NULL,
+      role TEXT NOT NULL DEFAULT 'member',
+      display_name TEXT,
+      partner_alerts TEXT NOT NULL DEFAULT 'large',
+      joined_at INTEGER NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS household_invites (
+      code TEXT PRIMARY KEY,
+      household_id TEXT NOT NULL,
+      created_by TEXT NOT NULL,
+      expires_at INTEGER NOT NULL,
+      used_by TEXT,
+      used_at INTEGER
+    );
+
+    CREATE TABLE IF NOT EXISTS merchant_rules (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      household_id TEXT NOT NULL,
+      match_field TEXT NOT NULL,
+      match_value TEXT NOT NULL,
+      category TEXT,
+      kind TEXT,
+      is_salary INTEGER NOT NULL DEFAULT 0,
+      label TEXT,
+      created_at INTEGER NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS obligation_payments (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      obligation_id INTEGER NOT NULL REFERENCES fixed_obligations(id) ON DELETE CASCADE,
+      household_id TEXT NOT NULL,
+      period_key TEXT NOT NULL,
+      transaction_id INTEGER,
+      created_at INTEGER NOT NULL
+    );
+
     CREATE INDEX IF NOT EXISTS idx_daily_budgets_user_date ON daily_budgets(user_id, date);
     CREATE INDEX IF NOT EXISTS idx_transactions_user ON transactions(user_id);
     CREATE INDEX IF NOT EXISTS idx_transactions_external_id ON transactions(external_id);
@@ -113,6 +152,9 @@ export function initDatabaseTables(sqlite: Database.Database): void {
     CREATE INDEX IF NOT EXISTS idx_financial_goals_user ON financial_goals(user_id);
     CREATE INDEX IF NOT EXISTS idx_extra_incomes_user ON extra_incomes(user_id);
     CREATE INDEX IF NOT EXISTS idx_monobank_accounts_user ON monobank_accounts(user_id);
+    CREATE INDEX IF NOT EXISTS idx_household_members_household ON household_members(household_id);
+    CREATE INDEX IF NOT EXISTS idx_merchant_rules_household ON merchant_rules(household_id);
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_obligation_payments_period ON obligation_payments(obligation_id, period_key);
   `);
 
   // Safe migration additions for existing databases
@@ -131,6 +173,31 @@ export function initDatabaseTables(sqlite: Database.Database): void {
     `ALTER TABLE transactions ADD COLUMN external_id TEXT`,
     `ALTER TABLE transactions ADD COLUMN source TEXT NOT NULL DEFAULT 'manual'`,
     `ALTER TABLE transactions ADD COLUMN card_label TEXT`,
+    `ALTER TABLE transactions ADD COLUMN kind TEXT NOT NULL DEFAULT 'expense'`,
+    `ALTER TABLE transactions ADD COLUMN direction TEXT NOT NULL DEFAULT 'out'`,
+    `ALTER TABLE transactions ADD COLUMN member_id TEXT`,
+    `ALTER TABLE transactions ADD COLUMN account_ref INTEGER`,
+    `ALTER TABLE transactions ADD COLUMN mcc INTEGER`,
+    `ALTER TABLE transactions ADD COLUMN counter_iban TEXT`,
+    `ALTER TABLE transactions ADD COLUMN counter_name TEXT`,
+    `ALTER TABLE transactions ADD COLUMN is_hold INTEGER NOT NULL DEFAULT 0`,
+    `ALTER TABLE transactions ADD COLUMN original_amount INTEGER`,
+    `ALTER TABLE transactions ADD COLUMN original_currency INTEGER`,
+    `ALTER TABLE transactions ADD COLUMN obligation_id INTEGER`,
+    `ALTER TABLE transactions ADD COLUMN cash_covered INTEGER NOT NULL DEFAULT 0`,
+    `ALTER TABLE transactions ADD COLUMN is_salary INTEGER NOT NULL DEFAULT 0`,
+    `ALTER TABLE transactions ADD COLUMN rule_id INTEGER`,
+    `ALTER TABLE fixed_obligations ADD COLUMN source TEXT NOT NULL DEFAULT 'manual'`,
+    `ALTER TABLE fixed_obligations ADD COLUMN match_pattern TEXT`,
+    `ALTER TABLE financial_goals ADD COLUMN jar_account_ref INTEGER`,
+    `ALTER TABLE monobank_accounts ADD COLUMN member_id TEXT`,
+    `ALTER TABLE monobank_accounts ADD COLUMN iban TEXT`,
+    `ALTER TABLE monobank_accounts ADD COLUMN account_type TEXT`,
+    `ALTER TABLE monobank_accounts ADD COLUMN is_jar INTEGER NOT NULL DEFAULT 0`,
+    `ALTER TABLE monobank_accounts ADD COLUMN is_tracked INTEGER NOT NULL DEFAULT 1`,
+    `ALTER TABLE monobank_accounts ADD COLUMN balance INTEGER`,
+    `ALTER TABLE monobank_accounts ADD COLUMN credit_limit INTEGER NOT NULL DEFAULT 0`,
+    `ALTER TABLE monobank_accounts ADD COLUMN balance_updated_at INTEGER`,
   ];
 
   for (const sql of safeAddColumns) {
@@ -143,4 +210,31 @@ export function initDatabaseTables(sqlite: Database.Database): void {
       }
     }
   }
+
+  // Indexes on columns that older databases get from the ALTERs above
+  sqlite.exec(`
+    CREATE INDEX IF NOT EXISTS idx_transactions_user_created ON transactions(user_id, created_at);
+    CREATE INDEX IF NOT EXISTS idx_transactions_account ON transactions(account_ref);
+  `);
+
+  // A bank operation is stored once per budget, even if the webhook and polling deliver it together
+  try {
+    sqlite.exec(`
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_transactions_user_external
+        ON transactions(user_id, external_id) WHERE external_id IS NOT NULL;
+    `);
+  } catch (error) {
+    console.warn("Could not create the unique index on bank operations (duplicates in old data?):", error);
+  }
+
+  // One-time data fixes, safe to repeat
+  sqlite.exec(`
+    -- Monobank cards linked before family access: the person who linked them is the owner
+    UPDATE monobank_accounts SET member_id = user_id WHERE member_id IS NULL;
+    UPDATE transactions SET member_id = user_id WHERE member_id IS NULL;
+    -- Older versions imported a used credit limit as a regular debt
+    UPDATE fixed_obligations SET source = 'credit_limit'
+      WHERE source = 'manual' AND category = 'debt'
+        AND (name LIKE 'Кредитний ліміт%' OR name LIKE 'Кредитный лимит%' OR lower(name) LIKE 'credit limit%');
+  `);
 }

@@ -1,0 +1,136 @@
+// Buttons under card operation messages: teach the bot a category, "not spending",
+// "this is a salary" or "this paid the rent". Every answer is remembered for the merchant.
+import type { CallbackQueryContext, Context } from "grammy";
+import type { FinanceService } from "../../engine/service.js";
+import type { Transaction, TransactionKind } from "../../db/schema.js";
+import { FinanceEngine } from "../../engine/finance.js";
+import { householdIdOf, memberIdOf } from "../household-context.js";
+import {
+  PICKABLE_CATEGORIES,
+  createBankTxKeyboard,
+  createCategoryPickerForTx,
+  createKindPickerForTx,
+  createObligationPickerForTx,
+  formatBankNotification,
+} from "../bank_notifications.js";
+import { SupportedLanguage, t } from "../../i18n/translations.js";
+import { showIncomeOverview } from "./views/status.js";
+
+const SETTABLE_KINDS: TransactionKind[] = ["transfer", "savings", "expense", "income"];
+
+/** Re-renders the operation message with its current data and the normal buttons. */
+async function refreshMessage(ctx: Context, financeService: FinanceService, tx: Transaction, lang: SupportedLanguage) {
+  const profile = await financeService.getProfile(tx.userId);
+  const members = await financeService.household.getMembers(tx.userId);
+  const obligations = await financeService.getFixedObligations(tx.userId);
+  const payerName = members.length > 1 ? members.find((m) => m.userId === tx.memberId)?.displayName : null;
+  const spending = tx.kind === "expense" || tx.kind === "cash_withdrawal" || tx.kind === "refund";
+  const telemetry = spending ? await financeService.getFinancialTelemetry(tx.userId) : null;
+  const text = formatBankNotification({
+    tx,
+    lang,
+    currency: profile?.currency || "UAH",
+    memberName: payerName,
+    telemetry,
+    obligationName: tx.obligationId ? obligations.find((o) => o.id === tx.obligationId)?.name : null,
+  });
+  try {
+    await ctx.editMessageText(text, {
+      parse_mode: "Markdown",
+      reply_markup: createBankTxKeyboard(tx, lang, obligations.length > 0),
+    });
+  } catch {}
+}
+
+export async function handleBankTxCallback(
+  ctx: CallbackQueryContext<Context>,
+  financeService: FinanceService,
+  data: string,
+  lang: SupportedLanguage
+): Promise<void> {
+  const [, action, txIdStr, arg] = data.split(":");
+  const txId = parseInt(txIdStr, 10);
+  const householdId = householdIdOf(ctx);
+  const tx = Number.isFinite(txId) ? await financeService.getTransaction(txId) : null;
+  if (!tx || tx.userId !== householdId) {
+    await ctx.answerCallbackQuery({ text: t(lang, "tx_not_found") });
+    return;
+  }
+  const bank = financeService.bank;
+
+  switch (action) {
+    case "back":
+      await ctx.answerCallbackQuery();
+      return refreshMessage(ctx, financeService, tx, lang);
+
+    case "cat":
+      await ctx.answerCallbackQuery();
+      await ctx.editMessageReplyMarkup({ reply_markup: createCategoryPickerForTx(tx.id, lang) }).catch(() => {});
+      return;
+
+    case "setcat": {
+      if (!PICKABLE_CATEGORIES.includes(arg as (typeof PICKABLE_CATEGORIES)[number])) break;
+      const count = await bank.setCategory(tx, arg);
+      const meta = FinanceEngine.getCategoryMeta(arg, lang);
+      await ctx.answerCallbackQuery({ text: t(lang, "tx_category_set", { category: meta.title, count }) });
+      return refreshMessage(ctx, financeService, (await financeService.getTransaction(tx.id)) ?? tx, lang);
+    }
+
+    case "kind":
+      await ctx.answerCallbackQuery();
+      await ctx.editMessageReplyMarkup({ reply_markup: createKindPickerForTx(tx, lang) }).catch(() => {});
+      return;
+
+    case "setkind": {
+      if (!SETTABLE_KINDS.includes(arg as TransactionKind)) break;
+      const updated = await bank.setKind(tx, arg as TransactionKind);
+      const key =
+        arg === "transfer" ? "tx_kind_set_transfer" : arg === "savings" ? "tx_kind_set_savings" : "tx_kind_set_back";
+      await ctx.answerCallbackQuery({ text: t(lang, key) });
+      return refreshMessage(ctx, financeService, updated ?? tx, lang);
+    }
+
+    case "sal":
+    case "sal2": {
+      const members = await financeService.household.getMembers(householdId);
+      const receiver = members.find((m) => m.userId === tx.memberId)?.displayName;
+      const label = receiver ? t(lang, "salary_label_member", { name: receiver }) : t(lang, "salary_label_default");
+      const count = await bank.markSalary(tx, label);
+      await ctx.answerCallbackQuery({ text: t(lang, "tx_salary_set", { count }), show_alert: true });
+      if (action === "sal2") {
+        // Pressed in the income list: show the list again
+        await ctx.deleteMessage().catch(() => {});
+        return showIncomeOverview(ctx, financeService);
+      }
+      return refreshMessage(ctx, financeService, (await financeService.getTransaction(tx.id)) ?? tx, lang);
+    }
+
+    case "unsal":
+      await bank.unmarkSalary(tx);
+      await ctx.answerCallbackQuery({ text: t(lang, "tx_salary_unset") });
+      return refreshMessage(ctx, financeService, (await financeService.getTransaction(tx.id)) ?? tx, lang);
+
+    case "obl": {
+      const obligations = (await financeService.getFixedObligations(householdId)).filter(
+        (o) => o.source !== "credit_limit"
+      );
+      await ctx.answerCallbackQuery();
+      await ctx
+        .editMessageReplyMarkup({ reply_markup: createObligationPickerForTx(tx.id, obligations, lang) })
+        .catch(() => {});
+      return;
+    }
+
+    case "setobl": {
+      const linked = await bank.linkObligation(tx, parseInt(arg, 10), true);
+      if (!linked) break;
+      const name = (await financeService.getFixedObligations(householdId)).find((o) => o.id === linked.obligationId)?.name;
+      await ctx.answerCallbackQuery({ text: t(lang, "tx_obligation_set", { name: name || "" }) });
+      return refreshMessage(ctx, financeService, linked, lang);
+    }
+  }
+
+  // Unknown or stale button
+  console.warn(`Ignored bank button "${data}" from ${memberIdOf(ctx)}`);
+  await ctx.answerCallbackQuery();
+}

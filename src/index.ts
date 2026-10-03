@@ -10,6 +10,7 @@ import { DigestManager } from "./scheduler/digests.js";
 import { MonobankSyncScheduler } from "./scheduler/monobank_sync.js";
 import { createBot } from "./bot/bot.js";
 import { registerCommandMenu } from "./bot/commands-menu.js";
+import { monobankWebhookPath, startHttpServer } from "./server/http.js";
 
 async function main() {
   console.log("==================================================");
@@ -71,12 +72,14 @@ async function main() {
   // 4. Initialize Telegram Bot
   const bot = createBot(env.TELEGRAM_BOT_TOKEN, financeService, cooldownManager, monobankScheduler);
 
-  // 5. Setup Digest Notification Sender
-  digestManager.setHandler(async (userId, message) => {
-    try {
-      await bot.api.sendMessage(userId, message, { parse_mode: "Markdown" });
-    } catch (err) {
-      console.error(`Error sending scheduled digest to user ${userId}:`, err);
+  // 5. Setup Digest Notification Sender (every member of a household gets the summary)
+  digestManager.setHandler(async (householdId, message) => {
+    for (const memberId of await financeService.household.getMemberIds(householdId)) {
+      try {
+        await bot.api.sendMessage(memberId, message, { parse_mode: "Markdown" });
+      } catch (err) {
+        console.error(`Error sending scheduled digest to user ${memberId}:`, err);
+      }
     }
   });
 
@@ -84,15 +87,31 @@ async function main() {
   digestManager.start(60000);
 
   // 6. Setup Monobank Instant Alert Notification Sender & Start Poller
-  monobankScheduler.setNotificationSender(async (userId, message) => {
+  monobankScheduler.setNotificationSender(async (userId, message, keyboard) => {
     try {
-      await bot.api.sendMessage(userId, message, { parse_mode: "Markdown" });
+      await bot.api.sendMessage(userId, message, { parse_mode: "Markdown", reply_markup: keyboard });
     } catch (err) {
       console.error(`Error sending Monobank alert to user ${userId}:`, err);
     }
   });
 
-  monobankScheduler.start(65000);
+  // 6b. Optional webhook: instant card notifications when this computer has a public HTTPS address
+  let httpServer: Awaited<ReturnType<typeof startHttpServer>> | null = null;
+  if (env.PUBLIC_URL) {
+    try {
+      httpServer = await startHttpServer({
+        host: env.HTTP_HOST,
+        port: env.HTTP_PORT,
+        onMonobankWebhook: (payload) => monobankScheduler.handleWebhook(payload),
+      });
+      monobankScheduler.setWebhookUrl(`${env.PUBLIC_URL}${monobankWebhookPath()}`);
+      console.log(`🌐 Webhook server on http://${env.HTTP_HOST}:${env.HTTP_PORT} (public: ${env.PUBLIC_URL})`);
+    } catch (err: any) {
+      console.error(`⚠️  Could not start the webhook server (${err?.message || err}). Falling back to polling.`);
+    }
+  }
+
+  monobankScheduler.start();
 
   // 7. Graceful shutdown handler
   const shutdown = async (signal: string) => {
@@ -100,6 +119,7 @@ async function main() {
     cooldownManager.stop();
     digestManager.stop();
     monobankScheduler.stop();
+    httpServer?.close();
     try {
       await bot.stop();
     } catch (e) {

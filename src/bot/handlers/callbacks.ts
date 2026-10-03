@@ -1,4 +1,5 @@
-import { CallbackQueryContext, Context } from "grammy";
+import { householdIdOf, memberIdOf } from "../household-context.js";
+import { CallbackQueryContext, Context, InlineKeyboard } from "grammy";
 import { FinanceService } from "../../engine/service.js";
 import { FinanceEngine } from "../../engine/finance.js";
 import { CooldownManager } from "../../scheduler/cooldown.js";
@@ -23,7 +24,13 @@ import {
   showMonobankMenu,
   startAddMonobankWizard,
   showMonobankDeleteMenu,
+  showMonobankTrackingMenu,
+  showFamily,
+  createFamilyInvite,
+  setPartnerAlerts,
+  removeFamilyMember,
 } from "./commands.js";
+import { handleBankTxCallback } from "./bank-tx-callbacks.js";
 import {
   createDueDayPickerKeyboard,
   createPaydayPickerKeyboard,
@@ -51,13 +58,14 @@ export function registerCallbackHandlers(
     const data = ctx.callbackQuery.data;
     if (!data) return;
 
-    const userId = String(ctx.from?.id);
+    const userId = householdIdOf(ctx);
+    const memberId = memberIdOf(ctx);
     const profile = await financeService.getProfile(userId);
     const lang = (profile?.language as SupportedLanguage) || languageFromTelegram(ctx.from?.language_code);
 
     // DIALOGUE SESSION TERMINATION
     if (data === "dialogue:end") {
-      dialogueManager.clearSession(userId);
+      dialogueManager.clearSession(memberId);
       await ctx.answerCallbackQuery({ text: t(lang, "dialogue_end_btn") });
       try {
         await ctx.editMessageReplyMarkup({ reply_markup: undefined });
@@ -68,14 +76,87 @@ export function registerCallbackHandlers(
       return;
     }
 
+    // CARD OPERATION BUTTONS (category, not spending, salary, bill)
+    if (data.startsWith("btx:")) {
+      return handleBankTxCallback(ctx, financeService, data, lang);
+    }
+
+    // FAMILY
+    if (data === "menu:family") {
+      await ctx.answerCallbackQuery();
+      return showFamily(ctx, financeService);
+    }
+    if (data === "fam:invite") {
+      await ctx.answerCallbackQuery();
+      return createFamilyInvite(ctx, financeService);
+    }
+    if (data.startsWith("fam:alerts:")) {
+      const mode = data.split(":")[2];
+      if (mode === "all" || mode === "large" || mode === "off") {
+        await ctx.answerCallbackQuery({ text: t(lang, "family_alerts_saved") });
+        return setPartnerAlerts(ctx, financeService, mode);
+      }
+    }
+    if (data.startsWith("fam:remove:")) {
+      await ctx.answerCallbackQuery();
+      return removeFamilyMember(ctx, financeService, data.split(":")[2]);
+    }
+    if (data === "fam:leave") {
+      await ctx.answerCallbackQuery();
+      return removeFamilyMember(ctx, financeService, memberId);
+    }
+
+    // BILL PAID WITHOUT A RECOGNIZED CARD PAYMENT
+    if (data.startsWith("obl:paid:")) {
+      const obligationId = parseInt(data.split(":")[2], 10);
+      const ok = await financeService.bank.markObligationPaid(userId, obligationId);
+      await ctx.answerCallbackQuery({ text: ok ? t(lang, "obl_marked_paid") : t(lang, "tx_not_found") });
+      try {
+        await ctx.deleteMessage();
+      } catch (e) {}
+      return showObligations(ctx, financeService);
+    }
+
+    // GOAL ↔ MONOBANK JAR
+    if (data.startsWith("goal_jar:")) {
+      const goalId = parseInt(data.split(":")[1], 10);
+      const jars = (await financeService.getMonobankAccounts(userId)).filter((a) => a.isJar);
+      await ctx.answerCallbackQuery();
+      if (jars.length === 0) {
+        await ctx.reply(t(lang, "goal_no_jars"), { parse_mode: "Markdown" });
+        return;
+      }
+      const kb = new InlineKeyboard();
+      for (const jar of jars) kb.text(`🫙 ${jar.accountName}`, `goal_jarset:${goalId}:${jar.id}`).row();
+      kb.text(t(lang, "goal_btn_unlink_jar"), `goal_jarset:${goalId}:0`).row();
+      kb.text(t(lang, "btn_back"), "menu:goals");
+      try {
+        await ctx.editMessageReplyMarkup({ reply_markup: kb });
+      } catch (e) {
+        await ctx.reply(t(lang, "goal_pick_jar"), { reply_markup: kb });
+      }
+      return;
+    }
+    if (data.startsWith("goal_jarset:")) {
+      const [, goalIdStr, jarIdStr] = data.split(":");
+      const jarId = parseInt(jarIdStr, 10);
+      const goal = await financeService.linkGoalToJar(parseInt(goalIdStr, 10), userId, jarId > 0 ? jarId : null);
+      await ctx.answerCallbackQuery({ text: goal ? t(lang, jarId > 0 ? "goal_jar_linked" : "goal_jar_unlinked") : t(lang, "tx_not_found") });
+      return showGoals(ctx, financeService);
+    }
+
     // MENU NAVIGATION BUTTONS (Clear active dialogue session)
     if (data.startsWith("menu:") || data.startsWith("goal:") || data.startsWith("wiz") || data.startsWith("set_lang:") || data.startsWith("mono:")) {
-      dialogueManager.clearSession(userId);
+      dialogueManager.clearSession(memberId);
     }
 
     if (data === "menu:status") {
       await ctx.answerCallbackQuery();
       return showStatus(ctx, financeService);
+    }
+    if (data === "menu:obligations") {
+      await ctx.answerCallbackQuery();
+      return showObligations(ctx, financeService);
     }
     if (data === "menu:stats") {
       await ctx.answerCallbackQuery();
@@ -202,7 +283,7 @@ export function registerCallbackHandlers(
       const target = obligations.find((o) => o.id === obligationId);
       const name = target?.name || t(lang, "debt_default_name");
 
-      wizardStore.setState(userId, {
+      wizardStore.setState(memberId, {
         step: "awaiting_debt_balance",
         data: {
           obligationId,
@@ -227,6 +308,19 @@ export function registerCallbackHandlers(
     if (data === "mono:add") {
       await ctx.answerCallbackQuery();
       return startAddMonobankWizard(ctx, financeService);
+    }
+    if (data === "mono:tracking") {
+      await ctx.answerCallbackQuery();
+      return showMonobankTrackingMenu(ctx, financeService);
+    }
+    if (data.startsWith("mono:toggle:")) {
+      const accountRowId = parseInt(data.split(":")[2], 10);
+      const account = await financeService.getMonobankAccount(accountRowId, userId);
+      if (account) {
+        await financeService.bank.setAccountTracked(accountRowId, userId, !account.isTracked);
+      }
+      await ctx.answerCallbackQuery();
+      return showMonobankTrackingMenu(ctx, financeService);
     }
     if (data === "mono:del_menu") {
       await ctx.answerCallbackQuery();
@@ -344,7 +438,7 @@ export function registerCallbackHandlers(
 
     // WIZARD CANCEL
     if (data === "wiz:cancel") {
-      wizardStore.clearState(userId);
+      wizardStore.clearState(memberId);
       await ctx.answerCallbackQuery({ text: t(lang, "wizard_cancelled") });
       try {
         await ctx.editMessageText(t(lang, "wizard_cancelled"));
@@ -384,7 +478,7 @@ export function registerCallbackHandlers(
       }
 
       if (type === "biweekly") {
-        wizardStore.setState(userId, {
+        wizardStore.setState(memberId, {
           step: "awaiting_biweekly_anchor",
           data: { incomeCents: amountCents },
         });
@@ -396,7 +490,7 @@ export function registerCallbackHandlers(
       }
 
       if (type === "twice_monthly") {
-        wizardStore.setState(userId, {
+        wizardStore.setState(memberId, {
           step: "awaiting_twice_second_day",
           data: { incomeCents: amountCents, paydayDay: 1 },
         });
@@ -525,7 +619,7 @@ export function registerCallbackHandlers(
     if (data.startsWith("goal_dep:")) {
       const [, goalIdStr] = data.split(":");
       const goalId = parseInt(goalIdStr, 10);
-      wizardStore.setState(userId, {
+      wizardStore.setState(memberId, {
         step: "awaiting_goal_deposit_amount",
         data: { goalId },
       });
@@ -577,13 +671,23 @@ export function registerCallbackHandlers(
     }
 
     const tx = await financeService.getTransaction(txId);
-    if (!tx) {
+    if (!tx || tx.userId !== userId) {
       await ctx.answerCallbackQuery({ text: t(lang, "tx_not_found") });
       return;
     }
 
     const currency = profile?.currency || "UAH";
     const formattedAmount = FinanceEngine.formatCents(tx.amount, currency);
+
+    // ACTION: DROP A TYPED DUPLICATE OF A CARD PAYMENT
+    if (action === "dup") {
+      await financeService.discardPendingTransaction(txId, userId);
+      await ctx.answerCallbackQuery({ text: t(lang, "manual_duplicate_dropped") });
+      try {
+        await ctx.editMessageText(t(lang, "manual_duplicate_dropped"));
+      } catch (e) {}
+      return;
+    }
 
     // ACTION: APPROVE
     if (action === "approve") {

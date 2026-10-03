@@ -76,6 +76,26 @@ export interface FinancialTelemetry {
   streakCount: number;
   paydayScheduleType: PaydayScheduleType;
   isFloatingPayday?: boolean;
+  /**
+   * "balance": the limit comes from the real money on linked cards;
+   * "income": from the monthly income typed in the setup (no cards linked).
+   */
+  budgetMode: "income" | "balance";
+  /** Present in balance mode. */
+  bank?: BankBudgetDetails;
+  /** Today's spending per household member (Telegram ID → cents); manual entries without a member are "". */
+  spentTodayByMember?: Record<string, number>;
+}
+
+export interface BankBudgetDetails {
+  availableOnCards: number; // own money on tracked cards
+  reservedObligations: number; // bills due before the binding date, not paid yet
+  savingsReserve: number; // planned savings not moved to a jar yet this month
+  bindingLabel: string; // whose salary / which payday the limit must last until
+  salaryRecognized: boolean;
+  unallocatedCash: number;
+  upcomingIncomes: Array<{ label: string; amount: number; date: Date }>;
+  upcomingObligations: Array<{ id?: number; label: string; amount: number; date: Date; overdue?: boolean }>;
 }
 
 export interface CategoryStat {

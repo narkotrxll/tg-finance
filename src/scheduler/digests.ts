@@ -1,6 +1,6 @@
 import { FinanceService } from "../engine/service.js";
 import { FinanceEngine } from "../engine/finance.js";
-import { SupportedLanguage, escapeMarkdown, t } from "../i18n/translations.js";
+import { DATE_LOCALES, SupportedLanguage, escapeMarkdown, t } from "../i18n/translations.js";
 
 export type DigestSendHandler = (userId: string, message: string) => Promise<void>;
 
@@ -27,6 +27,8 @@ export class DigestManager {
       const profiles = await this.financeService.getAllProfilesWithDigests();
 
       for (const profile of profiles) {
+        // Someone who joined a partner's household gets the shared digest, not one for an old solo budget
+        if (!(await this.financeService.household.isActiveBudget(profile.userId))) continue;
         const tz = profile.timezone || "Europe/Kyiv";
         const now = new Date();
 
@@ -109,6 +111,20 @@ export class DigestManager {
       lines.push(t(lang, "digest_line_streak", { count: telemetry.streakCount }));
     }
 
+    // Bills due in the next 3 days (balance mode knows exactly which are still unpaid)
+    const soon = (telemetry.bank?.upcomingObligations || []).filter(
+      (o) => o.date.getTime() - Date.now() < 3 * 24 * 60 * 60 * 1000
+    );
+    for (const bill of soon.slice(0, 3)) {
+      lines.push(
+        t(lang, bill.overdue ? "digest_line_bill_overdue" : "digest_line_bill_soon", {
+          name: escapeMarkdown(bill.label),
+          amount: FinanceEngine.formatCents(bill.amount, currency),
+          date: bill.date.toLocaleDateString(DATE_LOCALES[lang], { day: "numeric", month: "long" }),
+        })
+      );
+    }
+
     const goals = await this.financeService.getGoals(userId);
     if (goals.length > 0) {
       const topGoal = goals[0];
@@ -143,6 +159,18 @@ export class DigestManager {
       t(lang, isWithin ? "digest_within_limit" : "digest_over_limit", { amount: diff }),
       t(lang, "digest_line_streak", { count: streak }),
     ];
+
+    // Who spent what today, when the budget is shared
+    const members = await this.financeService.household.getMembers(userId);
+    if (members.length > 1 && telemetry.spentTodayByMember) {
+      const parts = members
+        .map((m) => {
+          const spent = telemetry.spentTodayByMember![m.userId] || 0;
+          return `${escapeMarkdown(m.displayName || "—")}: ${FinanceEngine.formatCents(spent, currency)}`;
+        })
+        .join(" · ");
+      lines.push(t(lang, "digest_line_by_member", { parts }));
+    }
 
     return `${lines.join("\n")}\n\n${t(lang, "digest_evening_footer")}`;
   }

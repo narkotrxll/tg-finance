@@ -43,6 +43,21 @@ const envSchema = z.object({
     .optional()
     .transform((val) => (val ? parseFloat(val) : 15)),
   LOG_LEVEL: z.enum(["debug", "info", "warn", "error"]).default("info"),
+  // Public HTTPS address of this computer (e.g. a Tailscale Funnel or Cloudflare Tunnel URL).
+  // Enables instant Monobank notifications (webhook). Empty = poll Monobank about once a minute.
+  PUBLIC_URL: z
+    .string()
+    .optional()
+    .transform((val) => (val || "").trim().replace(/\/+$/, "")),
+  // Local HTTP server for the webhook; the tunnel forwards PUBLIC_URL to it.
+  HTTP_PORT: z
+    .string()
+    .optional()
+    .transform((val) => {
+      const port = val ? parseInt(val, 10) : NaN;
+      return Number.isInteger(port) && port > 0 && port < 65536 ? port : 8787;
+    }),
+  HTTP_HOST: z.string().default("127.0.0.1"),
 }).transform((e) => ({
   ...e,
   LLM_ENABLED: e.LLM_ENABLED ?? e.LLM_BASE_URL.trim() !== "",

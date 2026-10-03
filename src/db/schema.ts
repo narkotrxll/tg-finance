@@ -1,5 +1,23 @@
 import { sqliteTable, text, integer } from "drizzle-orm/sqlite-core";
 
+/**
+ * expense — a purchase or a payment to someone outside the household;
+ * refund — money returned by a merchant (reduces spending);
+ * income — salary, cashback, money from other people;
+ * transfer — between the household's own cards (ignored by the budget);
+ * savings — to or from a jar / currency savings (ignored by spending);
+ * cash_withdrawal — ATM; counted as spending, cash expenses typed later re-label it.
+ */
+export const TRANSACTION_KINDS = [
+  "expense",
+  "refund",
+  "income",
+  "transfer",
+  "savings",
+  "cash_withdrawal",
+] as const;
+export type TransactionKind = (typeof TRANSACTION_KINDS)[number];
+
 export const financialProfile = sqliteTable("financial_profile", {
   userId: text("user_id").primaryKey(),
   currency: text("currency").notNull().default("UAH"),
@@ -45,6 +63,15 @@ export const fixedObligations = sqliteTable("fixed_obligations", {
     enum: ["debt", "housing", "utilities", "sub"],
   }).notNull(),
   totalBalance: integer("total_balance"), // in cents (optional remaining balance)
+  // Where the obligation came from: typed by hand or imported from Monobank.
+  // A used credit limit is already visible in the card balance, so the balance-based budget skips it.
+  source: text("source", {
+    enum: ["manual", "credit_limit", "installment", "external_bank"],
+  })
+    .notNull()
+    .default("manual"),
+  // Normalized merchant text that identifies the bank payment of this obligation.
+  matchPattern: text("match_pattern"),
 });
 
 export const dailyBudgets = sqliteTable("daily_budgets", {
@@ -83,6 +110,23 @@ export const transactions = sqliteTable("transactions", {
   externalId: text("external_id"),
   source: text("source").default("manual"),
   cardLabel: text("card_label"),
+  // What the money movement is. Only expenses, refunds and cash withdrawals change spending.
+  kind: text("kind", { enum: TRANSACTION_KINDS }).notNull().default("expense"),
+  direction: text("direction", { enum: ["out", "in"] }).notNull().default("out"),
+  // Telegram ID of the household member who paid (or received) the money.
+  memberId: text("member_id"),
+  accountRef: integer("account_ref"), // monobank_accounts.id
+  mcc: integer("mcc"),
+  counterIban: text("counter_iban"),
+  counterName: text("counter_name"),
+  isHold: integer("is_hold", { mode: "boolean" }).notNull().default(false),
+  originalAmount: integer("original_amount"), // in the card currency when it is not UAH
+  originalCurrency: integer("original_currency"), // ISO 4217 numeric
+  obligationId: integer("obligation_id"), // fixed obligation paid by this transaction
+  // Part of a manual expense paid with cash that was already counted at the ATM withdrawal.
+  cashCovered: integer("cash_covered").notNull().default(0),
+  isSalary: integer("is_salary", { mode: "boolean" }).notNull().default(false),
+  ruleId: integer("rule_id"), // merchant rule that classified this transaction
   createdAt: integer("created_at", { mode: "timestamp" })
     .notNull()
     .$defaultFn(() => new Date()),
@@ -126,6 +170,8 @@ export const financialGoals = sqliteTable("financial_goals", {
   name: text("name").notNull(),
   targetAmount: integer("target_amount").notNull(), // in cents
   currentAmount: integer("current_amount").notNull().default(0), // in cents
+  // Monobank jar whose balance is the goal progress (monobank_accounts.id).
+  jarAccountRef: integer("jar_account_ref"),
   createdAt: integer("created_at", { mode: "timestamp" })
     .notNull()
     .$defaultFn(() => new Date()),
@@ -161,6 +207,77 @@ export const monobankAccounts = sqliteTable("monobank_accounts", {
   maskedPan: text("masked_pan"),
   currencyCode: integer("currency_code").notNull().default(980),
   lastSyncTime: integer("last_sync_time"), // Unix seconds
+  // Household member who linked the card (their Telegram ID).
+  memberId: text("member_id"),
+  iban: text("iban"),
+  accountType: text("account_type"), // black, white, platinum, iron, fop, yellow, eAid, jar...
+  isJar: integer("is_jar", { mode: "boolean" }).notNull().default(false),
+  // Untracked accounts are ignored by the budget (e.g. a business or a currency account).
+  isTracked: integer("is_tracked", { mode: "boolean" }).notNull().default(true),
+  balance: integer("balance"), // minor units of the account currency, includes the credit limit
+  creditLimit: integer("credit_limit").notNull().default(0),
+  balanceUpdatedAt: integer("balance_updated_at"), // Unix seconds
+  createdAt: integer("created_at", { mode: "timestamp" })
+    .notNull()
+    .$defaultFn(() => new Date()),
+});
+
+/**
+ * Family access. The household ID is the Telegram ID of the owner, whose financial_profile
+ * row holds the shared budget. Members see and change the same data.
+ */
+export const householdMembers = sqliteTable("household_members", {
+  userId: text("user_id").primaryKey(),
+  householdId: text("household_id").notNull(),
+  role: text("role", { enum: ["owner", "member"] }).notNull().default("member"),
+  displayName: text("display_name"),
+  // Which of the partner's card payments this member is told about right away.
+  partnerAlerts: text("partner_alerts", { enum: ["all", "large", "off"] })
+    .notNull()
+    .default("large"),
+  joinedAt: integer("joined_at", { mode: "timestamp" })
+    .notNull()
+    .$defaultFn(() => new Date()),
+});
+
+export const householdInvites = sqliteTable("household_invites", {
+  code: text("code").primaryKey(),
+  householdId: text("household_id").notNull(),
+  createdBy: text("created_by").notNull(),
+  expiresAt: integer("expires_at").notNull(), // Unix ms
+  usedBy: text("used_by"),
+  usedAt: integer("used_at"), // Unix ms
+});
+
+/**
+ * What the household taught the bot about a merchant or a counterparty:
+ * a category, a kind ("this is a transfer between us") or "this is a salary".
+ */
+export const merchantRules = sqliteTable("merchant_rules", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  householdId: text("household_id").notNull(),
+  matchField: text("match_field", {
+    enum: ["counter_iban", "counter_edrpou", "description"],
+  }).notNull(),
+  matchValue: text("match_value").notNull(),
+  category: text("category"),
+  kind: text("kind", { enum: TRANSACTION_KINDS }),
+  isSalary: integer("is_salary", { mode: "boolean" }).notNull().default(false),
+  label: text("label"), // e.g. "Salary (Anna)"
+  createdAt: integer("created_at", { mode: "timestamp" })
+    .notNull()
+    .$defaultFn(() => new Date()),
+});
+
+/** A fixed obligation that was paid for a given month ("YYYY-MM"). */
+export const obligationPayments = sqliteTable("obligation_payments", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  obligationId: integer("obligation_id")
+    .notNull()
+    .references(() => fixedObligations.id, { onDelete: "cascade" }),
+  householdId: text("household_id").notNull(),
+  periodKey: text("period_key").notNull(),
+  transactionId: integer("transaction_id"),
   createdAt: integer("created_at", { mode: "timestamp" })
     .notNull()
     .$defaultFn(() => new Date()),
@@ -195,3 +312,9 @@ export type NewAuthorizedUser = typeof authorizedUsers.$inferInsert;
 
 export type MonobankAccount = typeof monobankAccounts.$inferSelect;
 export type NewMonobankAccount = typeof monobankAccounts.$inferInsert;
+
+export type HouseholdMember = typeof householdMembers.$inferSelect;
+export type HouseholdInvite = typeof householdInvites.$inferSelect;
+export type MerchantRule = typeof merchantRules.$inferSelect;
+export type NewMerchantRule = typeof merchantRules.$inferInsert;
+export type ObligationPayment = typeof obligationPayments.$inferSelect;

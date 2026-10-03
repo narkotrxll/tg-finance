@@ -1,4 +1,5 @@
 // First steps of the text-input wizards (the following steps live in ../wizard-steps.ts).
+import { memberIdOf } from "../../household-context.js";
 import type { Context } from "grammy";
 import type { FinanceService } from "../../../engine/service.js";
 import { wizardStore } from "../../wizard.js";
@@ -15,9 +16,9 @@ async function startWizard(
   step: WizardStep,
   promptKey: keyof TranslationDictionary
 ) {
-  const userId = String(ctx.from?.id);
-  dialogueManager.clearSession(userId);
-  wizardStore.setState(userId, { step });
+  const memberId = memberIdOf(ctx);
+  dialogueManager.clearSession(memberId);
+  wizardStore.setState(memberId, { step });
   const lang = await userLanguage(ctx, financeService);
   return ctx.reply(t(lang, promptKey), { parse_mode: "Markdown" });
 }

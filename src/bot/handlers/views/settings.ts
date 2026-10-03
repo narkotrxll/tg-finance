@@ -1,4 +1,5 @@
 // Settings, language and savings-mode screens.
+import { householdIdOf, memberIdOf } from "../../household-context.js";
 import type { Context } from "grammy";
 import type { FinanceService } from "../../../engine/service.js";
 import { FinanceEngine } from "../../../engine/finance.js";
@@ -14,8 +15,8 @@ import {
 import { replyNotConfigured } from "./common.js";
 
 export async function showSettings(ctx: Context, financeService: FinanceService) {
-  const userId = String(ctx.from?.id);
-  if (userId) dialogueManager.clearSession(userId);
+  const userId = householdIdOf(ctx);
+  dialogueManager.clearSession(memberIdOf(ctx));
   const profile = await financeService.getProfile(userId);
   if (!profile) {
     await replyNotConfigured(ctx);
@@ -58,8 +59,8 @@ export async function showSettings(ctx: Context, financeService: FinanceService)
 }
 
 export async function showLanguageMenu(ctx: Context, financeService: FinanceService) {
-  const userId = String(ctx.from?.id);
-  if (userId) dialogueManager.clearSession(userId);
+  const userId = householdIdOf(ctx);
+  dialogueManager.clearSession(memberIdOf(ctx));
   const profile = await financeService.getProfile(userId);
   const lang = (profile?.language as SupportedLanguage) || languageFromTelegram(ctx.from?.language_code);
 
@@ -81,8 +82,8 @@ export async function showLanguageMenu(ctx: Context, financeService: FinanceServ
 }
 
 export async function showSavingsModeMenu(ctx: Context, financeService: FinanceService) {
-  const userId = String(ctx.from?.id);
-  if (userId) dialogueManager.clearSession(userId);
+  const userId = householdIdOf(ctx);
+  dialogueManager.clearSession(memberIdOf(ctx));
   const profile = await financeService.getProfile(userId);
   if (!profile) {
     await replyNotConfigured(ctx);

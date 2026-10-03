@@ -15,7 +15,8 @@ A Telegram bot that helps you stop overspending. Tell it your income and fixed b
 - ⏰ **Impulse cool-down** — over-budget purchases show how much your next days get cut, and the bot asks again after 15 minutes.
 - 🎯 **Goals and piggy banks** with progress.
 - 💳 **Debts and a payoff plan** (snowball and avalanche).
-- 🏦 **Monobank** — card purchases are added automatically, loans and installments imported in one tap.
+- 🏦 **Monobank, nothing to type** — every card and jar from one token; the daily limit follows the real money on the cards, the bot learns your salary day and amount, recognizes transfers between your own cards, jar top-ups, refunds, cash and bills paid by card.
+- 👨‍👩‍👧 **Family access** — one shared budget for two (or more) people via an invite link; each links their own card, the bot shows who spent what.
 - 🌅 **Reports** — morning brief at 09:00 and evening summary at 22:00.
 - 🌐 **English, Ukrainian, Russian** — picked from your Telegram language.
 - 🧠 **Optional AI mentor** — local (Ollama) or cloud. The bot fully works without AI.
@@ -108,6 +109,7 @@ Every option is documented in [`.env.example`](.env.example). The main ones:
 | `LLM_ENABLED`, `LLM_BASE_URL`, `LLM_MODEL` | AI connection (see above) |
 | `COOLDOWN_MINUTES` | pause before an impulse purchase (15 by default) |
 | `DATABASE_URL` | database file path |
+| `PUBLIC_URL` | optional public HTTPS address for instant Monobank notifications (see below) |
 
 > ⚠️ Without `ALLOWED_USER_IDS` or `BOT_PASSWORD`, anyone who finds the bot can use it.
 
@@ -127,6 +129,7 @@ Also available from the **Menu** button next to the message field.
 | `/list_fixed` | fixed monthly payments |
 | `/income` | add extra income |
 | `/monobank` | linked Monobank cards |
+| `/family`, `/invite` | shared budget, invite link for your partner |
 | `/settings`, `/language` | settings and language |
 | `/cancel` | cancel the current action |
 | `/help` | help |
@@ -135,9 +138,35 @@ Also available from the **Menu** button next to the message field.
 
 1. Open [api.monobank.ua](https://api.monobank.ua) and scan the QR code with the Monobank app.
 2. Copy your personal token.
-3. In the bot: **Settings → Monobank Cards → Add Card**, send the token.
+3. In the bot: **Settings → Monobank Cards → Link Monobank** (or the button on the first start), send the token.
 
-The bot deletes the message with the token right away and stores the token encrypted. You can link several cards (e.g. yours and your partner's) for a shared budget.
+One token links all your cards and jars. The bot deletes the message with the token right away and stores the token encrypted; the token can only read statements.
+
+What happens next:
+
+- **The daily limit follows the real money.** Own money on the tracked cards − bills still due before the next salary − planned savings, divided by the days until the salary. With two salaries on different days the money has to last until the bigger one.
+- **The salary is learned.** Tap *“💼 This is a salary”* under the first salary notification: the bot finds earlier payments from the same employer and from then on knows the day and the amount.
+- **Not every movement is spending.** Transfers between your cards and your partner's, jar top-ups and buying currency do not count; refunds reduce spending; an ATM withdrawal counts once (cash purchases typed later use that cash).
+- **Bills paid by card** (rent, internet, installments) are matched to fixed obligations and do not cut the daily limit twice. Tap *“📌 This is a fixed bill”* once and the bot recognizes it next month.
+- **Teach it once.** *“🏷 Category”* and *“🚫 Not spending”* under a notification apply to the merchant's history and all future payments.
+- **Which accounts count** — **Monobank Cards → Which accounts count** (a business or currency account is off by default).
+
+## Family: one budget for two
+
+1. The person who set up the budget opens **Settings → Family → Invite partner** (or `/invite`) and sends the link.
+2. The partner opens it and taps *Start* — they are in the shared budget right away (`ALLOWED_USER_IDS` does not have to list them).
+3. The partner links their own Monobank card.
+
+You share the daily limit, goals, bills and analytics; the status and the evening summary show who spent what. Each person chooses which of the partner's payments they are notified about: all, large ones (1,000 ₴+) or none.
+
+## Instant notifications from your own computer (optional)
+
+Without extra setup the bot asks Monobank for new operations about once a minute. For notifications within a second Monobank needs a public HTTPS address (a webhook). The bot can stay on your computer — expose only its small webhook server:
+
+1. Install [Tailscale](https://tailscale.com/download) and run `tailscale funnel --bg 8787`. It prints an address like `https://my-pc.tail1234.ts.net`; the TLS connection ends on your computer.
+2. Put that address into `.env` as `PUBLIC_URL=` and restart the bot.
+
+The webhook path contains a secret derived from your encryption key. If the computer is off, nothing is lost: after a restart the bot loads everything it missed (up to 31 days at a time) and sends one short summary instead of a flood of messages.
 
 ## Your data and backups
 

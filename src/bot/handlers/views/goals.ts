@@ -1,4 +1,5 @@
 // Savings goals (piggy banks).
+import { householdIdOf, memberIdOf } from "../../household-context.js";
 import type { Context } from "grammy";
 import type { FinanceService } from "../../../engine/service.js";
 import { FinanceEngine } from "../../../engine/finance.js";
@@ -8,8 +9,8 @@ import { SupportedLanguage, escapeMarkdown, t } from "../../../i18n/translations
 import { replyNotConfigured } from "./common.js";
 
 export async function showGoals(ctx: Context, financeService: FinanceService) {
-  const userId = String(ctx.from?.id);
-  if (userId) dialogueManager.clearSession(userId);
+  const userId = householdIdOf(ctx);
+  dialogueManager.clearSession(memberIdOf(ctx));
   const profile = await financeService.getProfile(userId);
   if (!profile) {
     await replyNotConfigured(ctx);
