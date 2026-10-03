@@ -1,0 +1,53 @@
+# Start the bot:                    docker compose up -d --build
+# Start the bot with local AI:      docker compose --profile ollama up -d --build
+# Logs:                             docker compose logs -f bot
+# Stop:                             docker compose down
+#
+# Settings are read from .env (create it with `npm run setup` or copy .env.example).
+
+services:
+  bot:
+    build: .
+    image: tg-finance
+    container_name: tg-finance-bot
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      # Database and encryption key live in ./data on your computer
+      DATABASE_URL: /app/data/finance.db
+    volumes:
+      - ./data:/app/data
+    extra_hosts:
+      # Lets the bot reach Ollama installed directly on your computer:
+      # LLM_BASE_URL=http://host.docker.internal:11434/v1
+      - "host.docker.internal:host-gateway"
+
+  # --- Optional local AI (enabled with --profile ollama) ---
+  # In .env set: LLM_ENABLED=true and LLM_BASE_URL=http://ollama:11434/v1
+  ollama:
+    image: ollama/ollama:latest
+    container_name: tg-finance-ollama
+    profiles: ["ollama"]
+    restart: unless-stopped
+    volumes:
+      - ollama-models:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  # Downloads the model from LLM_MODEL once (first start may take a few minutes)
+  ollama-pull:
+    image: ollama/ollama:latest
+    profiles: ["ollama"]
+    depends_on:
+      ollama:
+        condition: service_healthy
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+    entrypoint: ["ollama", "pull", "${LLM_MODEL:-qwen2.5:3b}"]
+    restart: "no"
+
+volumes:
+  ollama-models:

@@ -1,0 +1,21 @@
+node_modules
+dist
+data
+logs
+tests
+.git
+.github
+.vscode
+.idea
+
+# Secrets and local databases never go into the image
+.env
+.env.*
+!.env.example
+.encryption-key
+*.db
+*.db-*
+
+# Windows helper scripts are not used inside the container
+scripts/*.bat
+scripts/*.vbs
