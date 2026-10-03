@@ -479,4 +479,11 @@ export const en: TranslationDictionary = {
   webapp_menu_button: "💰 Budget",
   btn_open_app: "📱 Open in the app",
   webapp_intro: "📱 *Budget app* — today's limit, every operation, analytics and plans on one screen. Open it with the *💰 Budget* button next to the message field.",
+  // Variable bills
+  tx_obligation_set_variable: "Linked to “{name}”. The amount differs from the typed one, so this bill is now variable: actual payments count, there can be several per month (water, gas, power), and the usual amount is learned from past months.",
+  tx_obligation_also_linked: "Also linked {count} earlier payment(s).",
+  btn_tx_not_obligation: "✖️ Not a fixed bill",
+  tx_obligation_unset: "Unlinked: it counts as everyday spending again, and this merchant is no longer matched.",
+  obl_variable_amount: "≈ {amount} (varies)",
+  obl_paid_partial: "paid {paid}",
 };

@@ -70,8 +70,14 @@ export const fixedObligations = sqliteTable("fixed_obligations", {
   })
     .notNull()
     .default("manual"),
-  // Normalized merchant text that identifies the bank payment of this obligation.
+  // Normalized merchant texts (one per line) that identify the bank payments of this obligation,
+  // e.g. water, gas and electricity companies for "Utilities".
   matchPattern: text("match_pattern"),
+  // "variable": the amount changes every month (utilities) — the budget learns it from the
+  // payments and accepts several payments per month; `amount` is then only the first estimate.
+  amountMode: text("amount_mode", { enum: ["fixed", "variable"] })
+    .notNull()
+    .default("fixed"),
 });
 
 export const dailyBudgets = sqliteTable("daily_budgets", {

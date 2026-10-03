@@ -98,7 +98,13 @@ export interface Stats {
 export interface Bill {
   id: number;
   name: string;
+  /** Expected per month: learned from the payments for a variable bill. */
   amount: number;
+  typedAmount: number;
+  variable: boolean;
+  /** Card payments linked this month. */
+  paidAmount: number;
+  learnedMerchants: number;
   category: string;
   dueDay: number;
   source: string;
@@ -169,11 +175,17 @@ export const api = {
   addCash: (body: { amount: number; title: string; category: string; force?: boolean }) =>
     request<{ tx: Tx }>("POST", "/api/transactions", body),
   updateTx: (id: number, body: Record<string, unknown>) =>
-    request<{ tx: Tx; affected: number }>("POST", `/api/transactions/${id}`, body),
+    request<{ tx: Tx; affected: number; link: { becameVariable: boolean; alsoLinked: number } | null }>(
+      "POST",
+      `/api/transactions/${id}`,
+      body
+    ),
   deleteTx: (id: number) => request<{ ok: true }>("DELETE", `/api/transactions/${id}`),
   stats: (period: "current" | "previous") => request<Stats>("GET", `/api/stats?period=${period}`),
   plans: () => request<Plans>("GET", "/api/plans"),
   billPaid: (id: number) => request<{ ok: true }>("POST", `/api/bills/${id}/paid`),
+  setBillMode: (id: number, amountMode: "fixed" | "variable") =>
+    request<{ ok: true }>("POST", `/api/bills/${id}`, { amountMode }),
   createGoal: (body: { name: string; target: number; jarId?: number | null }) =>
     request<{ id: number }>("POST", "/api/goals", body),
   updateGoal: (id: number, body: { jarId?: number | null; deposit?: number }) =>

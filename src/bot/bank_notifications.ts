@@ -108,6 +108,9 @@ function createBankTxActions(tx: Transaction, lang: SupportedLanguage, hasObliga
     if (hasObligations && tx.kind === "expense" && !tx.obligationId) {
       kb.row().text(t(lang, "btn_tx_obligation"), `btx:obl:${tx.id}`);
     }
+    if (tx.obligationId) {
+      kb.row().text(t(lang, "btn_tx_not_obligation"), `btx:unobl:${tx.id}`);
+    }
     return kb;
   }
   // transfers, savings, cash: only "this is actually spending"

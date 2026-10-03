@@ -121,12 +121,20 @@ export async function handleBankTxCallback(
       return;
     }
 
+    case "unobl": {
+      const updated = await bank.unlinkObligation(tx);
+      await ctx.answerCallbackQuery({ text: t(lang, "tx_obligation_unset") });
+      return refreshMessage(ctx, financeService, updated, lang);
+    }
+
     case "setobl": {
       const linked = await bank.linkObligation(tx, parseInt(arg, 10), true);
       if (!linked) break;
-      const name = (await financeService.getFixedObligations(householdId)).find((o) => o.id === linked.obligationId)?.name;
-      await ctx.answerCallbackQuery({ text: t(lang, "tx_obligation_set", { name: name || "" }) });
-      return refreshMessage(ctx, financeService, linked, lang);
+      const name = (await financeService.getFixedObligations(householdId)).find((o) => o.id === linked.tx.obligationId)?.name || "";
+      let text = t(lang, linked.becameVariable ? "tx_obligation_set_variable" : "tx_obligation_set", { name });
+      if (linked.alsoLinked > 0) text += " " + t(lang, "tx_obligation_also_linked", { count: linked.alsoLinked });
+      await ctx.answerCallbackQuery({ text, show_alert: linked.becameVariable || linked.alsoLinked > 0 });
+      return refreshMessage(ctx, financeService, linked.tx, lang);
     }
   }
 

@@ -189,6 +189,7 @@ export function initDatabaseTables(sqlite: Database.Database): void {
     `ALTER TABLE transactions ADD COLUMN rule_id INTEGER`,
     `ALTER TABLE fixed_obligations ADD COLUMN source TEXT NOT NULL DEFAULT 'manual'`,
     `ALTER TABLE fixed_obligations ADD COLUMN match_pattern TEXT`,
+    `ALTER TABLE fixed_obligations ADD COLUMN amount_mode TEXT NOT NULL DEFAULT 'fixed'`,
     `ALTER TABLE financial_goals ADD COLUMN jar_account_ref INTEGER`,
     `ALTER TABLE monobank_accounts ADD COLUMN member_id TEXT`,
     `ALTER TABLE monobank_accounts ADD COLUMN iban TEXT`,
@@ -215,6 +216,7 @@ export function initDatabaseTables(sqlite: Database.Database): void {
   sqlite.exec(`
     CREATE INDEX IF NOT EXISTS idx_transactions_user_created ON transactions(user_id, created_at);
     CREATE INDEX IF NOT EXISTS idx_transactions_account ON transactions(account_ref);
+    CREATE INDEX IF NOT EXISTS idx_transactions_obligation ON transactions(obligation_id);
   `);
 
   // A bank operation is stored once per budget, even if the webhook and polling deliver it together

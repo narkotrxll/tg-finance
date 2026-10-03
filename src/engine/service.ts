@@ -349,8 +349,9 @@ export class FinanceService {
     if (!profile) return null;
     const lang = (profile.language as SupportedLanguage) || "en";
 
-    const obligations = await this.getFixedObligations(userId);
-    const totalFixedObligations = obligations.reduce((sum, o) => sum + o.amount, 0);
+    // Variable bills (utilities) count with the amount learned from their payments
+    const obligations = await this.bank.getObligationsWithPayments(userId, currentDate);
+    const totalFixedObligations = obligations.reduce((sum, o) => sum + o.expectedAmount, 0);
     const totalDebtMinimums = obligations
       .filter((o) => o.category === "debt")
       .reduce((sum, o) => sum + o.amount, 0);
@@ -439,14 +440,16 @@ export class FinanceService {
         .reduce((sum, t) => sum + (t.direction === "out" ? t.amount : -t.amount), 0);
       const savingsReserve = Math.max(0, profile.mandatorySavings - savedThisMonth);
 
-      const cashflowObligations = (await this.bank.getObligationsWithPayments(userId))
+      const cashflowObligations = obligations
         .filter((o) => o.source !== "credit_limit")
         .map((o) => ({
           id: o.id,
           name: o.name,
-          amount: o.amount,
+          amount: o.expectedAmount,
           dueDayOfMonth: o.dueDayOfMonth,
           paidPeriods: o.paidPeriods,
+          paidAmounts: o.paidAmounts,
+          variable: o.isVariable,
         }));
 
       // Only card spending is already reflected in the balance; add it back for a stable daily limit

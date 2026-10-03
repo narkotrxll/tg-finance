@@ -31,21 +31,37 @@ export async function showObligations(ctx: Context, financeService: FinanceServi
     return;
   }
 
-  const totalCents = obligations.reduce((acc, o) => acc + o.amount, 0);
-  const formattedTotal = FinanceEngine.formatCents(totalCents, profile.currency);
-
-  // Paid this month: matched to a card payment or marked by hand
+  // Paid this month: matched card payments or marked by hand; utilities may be paid in parts
   const withPayments = await financeService.bank.getObligationsWithPayments(userId);
+  const state = new Map(withPayments.map((o) => [o.id, o]));
   const now = new Date();
   const monthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+  const paidNow = (id: number) => state.get(id)?.paidAmounts.get(monthKey) || 0;
+  const isPaid = (id: number) => {
+    const o = state.get(id);
+    if (!o) return false;
+    return o.paidPeriods.has(monthKey) || (o.isVariable ? paidNow(id) >= o.expectedAmount : paidNow(id) > 0);
+  };
   const hasCards = (await financeService.getMonobankAccounts(userId)).some((a) => !a.isJar);
   const unpaidIds = hasCards
-    ? withPayments.filter((o) => o.source !== "credit_limit" && !o.paidPeriods.has(monthKey)).map((o) => o.id)
+    ? withPayments.filter((o) => o.source !== "credit_limit" && !isPaid(o.id)).map((o) => o.id)
     : [];
+
+  const totalCents = withPayments.reduce((acc, o) => acc + o.expectedAmount, 0);
+  const formattedTotal = FinanceEngine.formatCents(totalCents, profile.currency);
 
   let message = t(lang, "obligations_title", { total: formattedTotal }) + "\n\n";
   for (const o of obligations) {
-    const formatted = FinanceEngine.formatCents(o.amount, profile.currency);
+    const learned = state.get(o.id);
+    const amount = learned?.expectedAmount ?? o.amount;
+    let formatted = FinanceEngine.formatCents(amount, profile.currency);
+    if (learned?.isVariable) {
+      formatted = t(lang, "obl_variable_amount", { amount: formatted });
+      const partial = paidNow(o.id);
+      if (partial > 0 && partial < amount) {
+        formatted += ", " + t(lang, "obl_paid_partial", { paid: FinanceEngine.formatCents(partial, profile.currency) });
+      }
+    }
     const catIcons: Record<string, string> = {
       debt: "💳",
       housing: "🏠",

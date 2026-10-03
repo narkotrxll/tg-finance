@@ -282,12 +282,16 @@ export function createApiHandler(options: ApiOptions) {
         await fs.bank.unmarkSalary(tx);
       }
     }
-    if (body.obligationId !== undefined) {
+    let link: { becameVariable: boolean; alsoLinked: number } | null = null;
+    if (body.obligationId === null) {
+      await fs.bank.unlinkObligation(await requireTx(ctx, id));
+    } else if (body.obligationId !== undefined) {
       tx = await requireTx(ctx, id);
       const linked = await fs.bank.linkObligation(tx, parseId(String(body.obligationId)), true);
       if (!linked) throw new ApiError(404, "not_found");
+      link = { becameVariable: linked.becameVariable, alsoLinked: linked.alsoLinked };
     }
-    return { tx: txDto(await requireTx(ctx, id)), affected };
+    return { tx: txDto(await requireTx(ctx, id)), affected, link };
   }
 
   async function deleteTransaction(ctx: RequestContext, id: number) {
@@ -375,17 +379,24 @@ export function createApiHandler(options: ApiOptions) {
     const bills = obligations
       .map((o) => {
         const thisMonth = dateInMonth(today.getFullYear(), today.getMonth(), o.dueDayOfMonth || 1);
-        const paid = o.paidPeriods.has(key);
+        const paid =
+          o.paidPeriods.has(key) ||
+          (o.isVariable ? (o.paidAmounts.get(key) || 0) >= o.expectedAmount : (o.paidAmounts.get(key) || 0) > 0);
         const next = paid ? dateInMonth(today.getFullYear(), today.getMonth() + 1, o.dueDayOfMonth || 1) : thisMonth;
         return {
           id: o.id,
           name: o.name,
-          amount: o.amount,
+          amount: o.expectedAmount,
+          typedAmount: o.amount,
+          variable: o.isVariable,
+          paidAmount: o.paidAmounts.get(key) || 0,
+          learnedMerchants: o.patterns.length,
           category: o.category,
           dueDay: o.dueDayOfMonth,
           source: o.source,
           paidThisMonth: o.source === "credit_limit" ? null : paid,
-          overdue: o.source !== "credit_limit" && !paid && thisMonth.getTime() < today.getTime(),
+          overdue:
+            o.source !== "credit_limit" && !paid && !(o.paidAmounts.get(key) || 0) && thisMonth.getTime() < today.getTime(),
           nextDate: next.toISOString(),
           totalBalance: o.totalBalance,
         };
@@ -464,6 +475,13 @@ export function createApiHandler(options: ApiOptions) {
     return { ok: true };
   }
 
+  async function updateBill(ctx: RequestContext, id: number) {
+    const mode = ctx.body.amountMode;
+    if (mode !== "fixed" && mode !== "variable") throw new ApiError(400, "bad_value");
+    if (!(await fs.bank.setObligationAmountMode(ctx.householdId, id, mode))) throw new ApiError(404, "not_found");
+    return { ok: true };
+  }
+
   async function createGoal(ctx: RequestContext) {
     const name = String(ctx.body.name || "").trim().slice(0, 60);
     if (!name) throw new ApiError(400, "bad_name");
@@ -501,6 +519,7 @@ export function createApiHandler(options: ApiOptions) {
     ["GET", /^\/api\/stats$/, (ctx) => stats(ctx)],
     ["GET", /^\/api\/plans$/, (ctx) => plans(ctx)],
     ["POST", /^\/api\/bills\/(\d+)\/paid$/, (ctx, m) => markBillPaid(ctx, parseId(m[1]))],
+    ["POST", /^\/api\/bills\/(\d+)$/, (ctx, m) => updateBill(ctx, parseId(m[1]))],
     ["POST", /^\/api\/goals$/, (ctx) => createGoal(ctx)],
     ["POST", /^\/api\/goals\/(\d+)$/, (ctx, m) => updateGoal(ctx, parseId(m[1]))],
     ["DELETE", /^\/api\/goals\/(\d+)$/, (ctx, m) => deleteGoal(ctx, parseId(m[1]))],

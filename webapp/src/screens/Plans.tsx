@@ -1,6 +1,6 @@
 // Fixed bills of the month and savings goals (optionally following a Monobank jar).
 import { useEffect, useState } from "preact/hooks";
-import { api, type Plans as PlansData } from "../api";
+import { api, type Bill, type Plans as PlansData } from "../api";
 import { useApp } from "../context";
 import { longDate, money, percent } from "../format";
 import { t } from "../i18n";
@@ -13,6 +13,71 @@ const BILL_ICONS: Record<string, string> = { debt: "💳", housing: "🏠", util
 function parseMoney(text: string): number {
   const value = parseFloat(text.replace(/\s/g, "").replace(",", "."));
   return Number.isFinite(value) && value > 0 ? Math.round(value * 100) : 0;
+}
+
+/** What is still to pay this month: the rest of a variable bill, the whole fixed one. */
+function billRest(b: Bill): number {
+  return b.variable ? Math.max(0, b.amount - b.paidAmount) : b.amount;
+}
+
+function BillSheet(props: { bill: Bill; onClose: () => void }) {
+  const app = useApp();
+  const [variable, setVariable] = useState(props.bill.variable);
+  const b = props.bill;
+
+  const toggle = async () => {
+    const next = !variable;
+    setVariable(next);
+    haptic("select");
+    await api.setBillMode(b.id, next ? "variable" : "fixed");
+    app.changed();
+  };
+
+  const markPaid = async () => {
+    await api.billPaid(b.id);
+    haptic("success");
+    app.toast(t("marked_paid"));
+    app.changed();
+    props.onClose();
+  };
+
+  return (
+    <Sheet title={b.name} onClose={props.onClose}>
+      <div class="card">
+        <div class="stat-value">{variable ? t("bill_expected", { amount: money(b.amount) }) : money(b.amount)}</div>
+        <div class="stat-sub">{longDate(b.nextDate)}</div>
+        {b.paidAmount > 0 && (
+          <div class="stat-sub">{t("bill_paid_of", { paid: money(b.paidAmount), amount: money(b.amount) })}</div>
+        )}
+        {variable && b.typedAmount !== b.amount && (
+          <div class="stat-sub">{t("bill_typed", { amount: money(b.typedAmount) })}</div>
+        )}
+      </div>
+
+      {b.source !== "credit_limit" && (
+        <>
+          <div class="card" style={{ marginTop: 12 }}>
+            <button class="row" style={{ padding: 0, minHeight: 0 }} onClick={toggle}>
+              <span class="grow">{t("bill_variable")}</span>
+              <span class={`switch${variable ? " on" : ""}`} role="switch" aria-checked={variable} />
+            </button>
+            <div class="small muted" style={{ marginTop: 8 }}>
+              {t("bill_variable_hint")}
+            </div>
+          </div>
+          <p class="small muted" style={{ margin: "12px 4px" }}>
+            {b.learnedMerchants > 0 ? t("bill_merchants", { n: b.learnedMerchants }) + ". " : ""}
+            {t("bill_how_to_link")}
+          </p>
+          {b.paidThisMonth === false && (
+            <button class="btn secondary block" onClick={markPaid}>
+              {t("bill_mark_month_paid")}
+            </button>
+          )}
+        </>
+      )}
+    </Sheet>
+  );
 }
 
 function GoalSheet(props: { plans: PlansData; goalId: number | null; onClose: () => void }) {
@@ -125,6 +190,7 @@ export function Plans() {
   const [data, setData] = useState<PlansData | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [goalSheet, setGoalSheet] = useState<number | null | undefined>(undefined);
+  const [billSheet, setBillSheet] = useState<number | null>(null);
 
   const load = () =>
     api
@@ -164,25 +230,36 @@ export function Plans() {
             <>
               <div class="section-title">
                 <span>{t("bills_due")}</span>
-                <span class="num">{money(due.reduce((s, b) => s + b.amount, 0))}</span>
+                <span class="num">{money(due.reduce((sum, b) => sum + billRest(b), 0))}</span>
               </div>
               <div class="card flush">
                 {due.map((b) => (
-                  <div class="row" key={b.id}>
+                  <button class="row" key={b.id} onClick={() => setBillSheet(b.id)}>
                     <span class="icon-bubble">{BILL_ICONS[b.category] || "📌"}</span>
                     <span class="grow">
                       <div class="title">{b.name}</div>
                       <div class={`subtitle${b.overdue ? " bad" : ""}`}>
-                        {b.overdue ? t("bill_overdue") : longDate(b.nextDate)}
+                        {b.variable && b.paidAmount > 0
+                          ? t("bill_paid_short", { paid: money(b.paidAmount) })
+                          : b.overdue
+                          ? t("bill_overdue")
+                          : longDate(b.nextDate)}
                       </div>
                     </span>
                     <span class="side">
-                      <span class="amount">{money(b.amount)}</span>
-                      <button class="link-btn" onClick={() => markPaid(b.id)}>
+                      <span class="amount">{b.variable ? t("bill_expected", { amount: money(b.amount) }) : money(b.amount)}</span>
+                      <span
+                        class="link-btn"
+                        role="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          markPaid(b.id);
+                        }}
+                      >
                         {t("mark_paid")}
-                      </button>
+                      </span>
                     </span>
-                  </div>
+                  </button>
                 ))}
               </div>
             </>
@@ -192,7 +269,7 @@ export function Plans() {
               <div class="section-title">{t("bills_paid")}</div>
               <div class="card flush">
                 {paid.map((b) => (
-                  <div class="row" key={b.id}>
+                  <button class="row" key={b.id} onClick={() => setBillSheet(b.id)}>
                     <span class="icon-bubble">{b.paidThisMonth === null ? BILL_ICONS[b.category] || "📌" : "✅"}</span>
                     <span class="grow">
                       <div class="title">{b.name}</div>
@@ -200,8 +277,8 @@ export function Plans() {
                         {b.paidThisMonth === null ? t("bill_in_balance") : t("next_payment", { date: longDate(b.nextDate) })}
                       </div>
                     </span>
-                    <span class="amount muted">{money(b.amount)}</span>
-                  </div>
+                    <span class="amount muted">{money(b.variable && b.paidAmount > 0 ? b.paidAmount : b.amount)}</span>
+                  </button>
                 ))}
               </div>
             </>
@@ -240,6 +317,9 @@ export function Plans() {
       )}
 
       {goalSheet !== undefined && <GoalSheet plans={data} goalId={goalSheet} onClose={() => setGoalSheet(undefined)} />}
+      {billSheet !== null && data.bills.some((b) => b.id === billSheet) && (
+        <BillSheet bill={data.bills.find((b) => b.id === billSheet)!} onClose={() => setBillSheet(null)} />
+      )}
     </>
   );
 }

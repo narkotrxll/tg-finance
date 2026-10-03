@@ -244,6 +244,28 @@ describe("Mini App API", () => {
     expect(invite.json.link).toMatch(/^https:\/\/t\.me\/family_budget_bot\?start=join_/);
   });
 
+  it("handles a utility bill with a changing amount", async () => {
+    const bill = await fs.addFixedObligation({ userId: OWNER, name: "Комуналка", amountCents: 300_000, category: "utilities", dueDayOfMonth: 28 });
+    const water = await bankExpense(120_000, "Київводоканал", OWNER, 4900);
+
+    const linked = await call("POST", `/api/transactions/${water.id}`, PARTNER, { obligationId: bill.id });
+    expect(linked.json.link).toEqual({ becameVariable: true, alsoLinked: 0 });
+    expect(linked.json.tx.obligationId).toBe(bill.id);
+
+    let plans = await call("GET", "/api/plans");
+    expect(plans.json.bills[0]).toMatchObject({ variable: true, paidAmount: 120_000, amount: 300_000, paidThisMonth: false, learnedMerchants: 1 });
+
+    expect((await call("POST", `/api/bills/${bill.id}`, OWNER, { amountMode: "fixed" })).json.ok).toBe(true);
+    plans = await call("GET", "/api/plans");
+    expect(plans.json.bills[0]).toMatchObject({ variable: false, paidThisMonth: true });
+    expect((await call("POST", `/api/bills/${bill.id}`, OWNER, { amountMode: "weird" })).status).toBe(400);
+
+    const unlinked = await call("POST", `/api/transactions/${water.id}`, OWNER, { obligationId: null });
+    expect(unlinked.json.tx.obligationId).toBeNull();
+    plans = await call("GET", "/api/plans");
+    expect(plans.json.bills[0].learnedMerchants).toBe(0);
+  });
+
   it("serves the app files and keeps requests inside the build folder", async () => {
     const index = await call("GET", "/app/", null);
     expect(index.status).toBe(200);

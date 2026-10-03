@@ -231,6 +231,90 @@ describe("Family budget with two Monobank cards", () => {
     expect(novRent.obligationId).toBe(rent.id);
   });
 
+  describe("bills with a changing amount (utilities)", () => {
+    const at = (month: number, day: number) => Math.floor(new Date(2026, month - 1, day, 12).getTime() / 1000);
+    const find = async (id: string) => (await fs.getRecentTransactions(OWNER, 200)).find((tx) => tx.externalId === id)!;
+    const utilities = async (state?: Awaited<ReturnType<typeof fs.bank.getObligationsWithPayments>>) =>
+      (state ?? (await fs.bank.getObligationsWithPayments(OWNER))).find((o) => o.name === "Комуналка")!;
+
+    it("learns every utility company from one tap each and sets aside only the unpaid rest", async () => {
+      const mine = await linkCard(OWNER, "acc_owner", "UA111", 5_000_000);
+      const bill = await fs.addFixedObligation({ userId: OWNER, name: "Комуналка", amountCents: 300_000, category: "utilities", dueDayOfMonth: 20 });
+
+      // Water: far from the typed 3 000 → the bill becomes variable
+      await sync(mine, [item({ id: "water_oct", amount: -120_000, mcc: 4900, description: "Київводоканал", time: at(10, 2) })]);
+      const water = await fs.bank.linkObligation(await find("water_oct"), bill.id, true);
+      expect(water).toMatchObject({ becameVariable: true, alsoLinked: 0 });
+
+      // Gas is another company: one more tap, the first one is not forgotten
+      await sync(mine, [item({ id: "gas_oct", amount: -150_000, mcc: 4900, description: "Нафтогаз", time: at(10, 3) })]);
+      await fs.bank.linkObligation(await find("gas_oct"), bill.id, true);
+      expect((await utilities()).patterns).toEqual(["київводоканал", "нафтогаз"]);
+
+      // Neither payment cuts the daily limit; only 300 of the expected 3 000 is still set aside
+      const telemetry = (await fs.getFinancialTelemetry(OWNER))!;
+      expect(telemetry.todaySpent).toBe(0);
+      const reserved = telemetry.bank!.upcomingObligations.find((o) => o.id === bill.id && o.date.getMonth() === 9);
+      expect(reserved?.amount).toBe(30_000);
+    });
+
+    it("finds next month's payments by itself, whatever their amount, and learns the usual total", async () => {
+      const mine = await linkCard(OWNER, "acc_owner", "UA111", 5_000_000);
+      const bill = await fs.addFixedObligation({ userId: OWNER, name: "Комуналка", amountCents: 300_000, category: "utilities", dueDayOfMonth: 20 });
+      await sync(mine, [item({ id: "water_oct", amount: -120_000, mcc: 4900, description: "Київводоканал", time: at(10, 2) })]);
+      await fs.bank.linkObligation(await find("water_oct"), bill.id, true);
+
+      vi.setSystemTime(new Date(2026, 10, 3, 12));
+      await sync(mine, [
+        item({ id: "water_nov", amount: -95_000, mcc: 4900, description: "Київводоканал", time: at(11, 2) }),
+        item({ id: "water_nov_2", amount: -40_000, mcc: 4900, description: "Київводоканал", time: at(11, 3) }),
+      ]);
+      expect((await find("water_nov")).obligationId).toBe(bill.id);
+      expect((await find("water_nov_2")).obligationId).toBe(bill.id); // a second payment in the month counts too
+
+      // October is finished: the expected amount is now what was really paid, not the typed 3 000
+      expect((await utilities()).expectedAmount).toBe(120_000);
+    });
+
+    it("links last month's payments to the same company right away", async () => {
+      const mine = await linkCard(OWNER, "acc_owner", "UA111", 5_000_000);
+      const bill = await fs.addFixedObligation({ userId: OWNER, name: "Комуналка", amountCents: 300_000, category: "utilities", dueDayOfMonth: 20 });
+      await sync(mine, [
+        item({ id: "power_sep", amount: -210_000, mcc: 4900, description: "YASNO", time: at(9, 12) }),
+        item({ id: "power_oct", amount: -180_000, mcc: 4900, description: "YASNO", time: at(10, 2) }),
+      ]);
+      const result = await fs.bank.linkObligation(await find("power_oct"), bill.id, true);
+      expect(result?.alsoLinked).toBe(1);
+      expect((await find("power_sep")).obligationId).toBe(bill.id);
+      expect((await utilities()).expectedAmount).toBe(210_000);
+    });
+
+    it("forgets a wrongly linked company", async () => {
+      const mine = await linkCard(OWNER, "acc_owner", "UA111", 5_000_000);
+      const bill = await fs.addFixedObligation({ userId: OWNER, name: "Комуналка", amountCents: 300_000, category: "utilities", dueDayOfMonth: 20 });
+      await sync(mine, [item({ id: "shop", amount: -60_000, mcc: 5411, description: "Сільпо", time: at(10, 2) })]);
+      await fs.bank.linkObligation(await find("shop"), bill.id, true);
+      await fs.bank.unlinkObligation(await find("shop"));
+      expect((await find("shop")).obligationId).toBeNull();
+      expect((await utilities()).patterns).toEqual([]);
+
+      await sync(mine, [item({ id: "shop2", amount: -50_000, mcc: 5411, description: "Сільпо", time: at(10, 3) })]);
+      expect((await find("shop2")).obligationId).toBeNull();
+    });
+
+    it("keeps a fixed bill fixed: one payment a month, close to the usual amount", async () => {
+      const mine = await linkCard(OWNER, "acc_owner", "UA111", 5_000_000);
+      const rent = await fs.addFixedObligation({ userId: OWNER, name: "Оренда", amountCents: 1_500_000, category: "housing", dueDayOfMonth: 3 });
+      await sync(mine, [item({ id: "rent_oct", amount: -1_500_000, mcc: 4829, description: "Переказ: Іван", time: at(10, 2) })]);
+      const result = await fs.bank.linkObligation(await find("rent_oct"), rent.id, true);
+      expect(result?.becameVariable).toBe(false);
+
+      // Another transfer to the landlord the same month is not the rent
+      await sync(mine, [item({ id: "extra", amount: -1_500_000, mcc: 4829, description: "Переказ: Іван", time: at(10, 3) })]);
+      expect((await find("extra")).obligationId).toBeNull();
+    });
+  });
+
   it("counts an ATM withdrawal once, even when the cash purchases are typed later", async () => {
     const mine = await linkCard(OWNER, "acc_owner", "UA111", 1_000_000);
     await sync(mine, [item({ amount: -100000, mcc: 6011, description: "Банкомат" })]);

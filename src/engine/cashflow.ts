@@ -27,10 +27,15 @@ export interface IncomeStream {
 export interface CashflowObligation {
   id: number;
   name: string;
+  /** Expected monthly amount (learned from the payments for a variable bill). */
   amount: number;
   dueDayOfMonth: number;
-  /** "YYYY-MM" keys of months already paid. */
+  /** "YYYY-MM" keys of months marked as fully paid. */
   paidPeriods: Set<string>;
+  /** Card payments linked to this bill, per "YYYY-MM". */
+  paidAmounts?: Map<string, number>;
+  /** Utilities and the like: paid in parts, only the unpaid rest is set aside. */
+  variable?: boolean;
 }
 
 export interface CashflowEvent {
@@ -167,14 +172,20 @@ export function upcomingObligationEvents(
     for (let offset = 0; offset <= 2; offset++) {
       const due = dateInMonth(todayMidnight.getFullYear(), todayMidnight.getMonth() + offset, o.dueDayOfMonth || 1);
       if (due.getTime() >= horizon.getTime()) break;
-      if (o.paidPeriods.has(periodKey(due))) continue;
-      const overdue = due.getTime() < todayMidnight.getTime();
+      const key = periodKey(due);
+      if (o.paidPeriods.has(key)) continue;
+      const paid = o.paidAmounts?.get(key) || 0;
+      // A fixed bill is paid by one payment; a variable one only once the expected amount is reached
+      const amount = o.variable ? o.amount - paid : paid > 0 ? 0 : o.amount;
+      if (amount <= 0) continue;
+      const late = due.getTime() < todayMidnight.getTime();
       events.push({
-        date: overdue ? todayMidnight : due,
+        date: late ? todayMidnight : due,
         label: o.name,
-        amount: o.amount,
+        amount,
         obligationId: o.id,
-        overdue,
+        // Partly paid utilities are not "missing", just not finished
+        overdue: late && paid === 0,
       });
     }
   }

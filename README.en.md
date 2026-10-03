@@ -149,6 +149,7 @@ What happens next:
 - **The salary is learned.** Tap *“💼 This is a salary”* under the first salary notification: the bot finds earlier payments from the same employer and from then on knows the day and the amount.
 - **Not every movement is spending.** Transfers between your cards and your partner's, jar top-ups and buying currency do not count; refunds reduce spending; an ATM withdrawal counts once (cash purchases typed later use that cash).
 - **Bills paid by card** (rent, internet, installments) are matched to fixed obligations and do not cut the daily limit twice. Tap *“📌 This is a fixed bill”* once and the bot recognizes it next month.
+- **Bills that change every month** (utilities). When a linked payment is far from the typed amount, the bill becomes variable: actual payments count (several per month — water, gas, power — each payee is linked once), the expected amount is the average of recent months, and only the unpaid rest is set aside until payday. Switch it by hand in the Mini App (Plans → the bill).
 - **Teach it once.** *“🏷 Category”* and *“🚫 Not spending”* under a notification apply to the merchant's history and all future payments.
 - **Which accounts count** — **Monobank Cards → Which accounts count** (a business or currency account is off by default).
 

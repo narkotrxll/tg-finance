@@ -513,6 +513,14 @@ export interface TranslationDictionary {
   webapp_menu_button: string;
   btn_open_app: string;
   webapp_intro: string;
+
+  // Variable bills
+  tx_obligation_set_variable: string;
+  tx_obligation_also_linked: string;
+  btn_tx_not_obligation: string;
+  tx_obligation_unset: string;
+  obl_variable_amount: string;
+  obl_paid_partial: string;
 }
 
 export const translations: Record<SupportedLanguage, TranslationDictionary> = { en, uk, ru };

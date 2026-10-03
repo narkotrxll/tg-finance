@@ -1,6 +1,6 @@
 // Bank side of the budget: linked accounts, imported operations, what the household taught
 // the bot (rules), transfers between the partners' cards, bills paid by card and salaries.
-import { and, desc, eq, gte, inArray, lte, ne } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNotNull, isNull, lte, ne } from "drizzle-orm";
 import type { DatabaseInstance } from "../db/index.js";
 import {
   fixedObligations,
@@ -25,8 +25,36 @@ import {
 } from "../services/bank_classifier.js";
 import { currencyRates, UAH } from "../services/currency.js";
 import { periodKey, type SalaryRecord } from "./cashflow.js";
+import { isCounted, spendingAmount } from "./ledger.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+
+export interface ObligationState extends FixedObligation {
+  /** Months marked as fully paid ("YYYY-MM"). */
+  paidPeriods: Set<string>;
+  /** Linked card payments per month. */
+  paidAmounts: Map<string, number>;
+  /** What to set aside per month: learned from the payments for a variable bill. */
+  expectedAmount: number;
+  isVariable: boolean;
+  patterns: string[];
+}
+
+export interface LinkResult {
+  tx: Transaction;
+  /** The payment was far from the typed amount: the bill is now treated as variable. */
+  becameVariable: boolean;
+  /** Earlier payments to the same merchant that were linked as well. */
+  alsoLinked: number;
+}
+
+/** Learned merchants of a bill (stored one per line). */
+export function patternsOf(o: Pick<FixedObligation, "matchPattern">): string[] {
+  return (o.matchPattern || "")
+    .split("\n")
+    .map((p) => p.trim())
+    .filter(Boolean);
+}
 
 export interface RecordOperationParams {
   householdId: string;
@@ -358,54 +386,171 @@ export class BankLedgerService {
     return new Set(rows.map((r) => r.periodKey));
   }
 
-  public async getObligationsWithPayments(
-    householdId: string
-  ): Promise<Array<FixedObligation & { paidPeriods: Set<string> }>> {
-    const obligations = await this.db.select().from(fixedObligations).where(eq(fixedObligations.userId, householdId));
-    const result = [];
-    for (const o of obligations) {
-      result.push({ ...o, paidPeriods: await this.getPaidPeriods(o.id) });
+  /** Card payments linked to each bill, summed per month (last ~7 months). */
+  private async getLinkedAmounts(householdId: string, now = new Date()): Promise<Map<number, Map<string, number>>> {
+    const rows = await this.db
+      .select()
+      .from(transactions)
+      .where(
+        and(
+          eq(transactions.userId, householdId),
+          isNotNull(transactions.obligationId),
+          gte(transactions.createdAt, new Date(now.getTime() - 220 * DAY_MS))
+        )
+      );
+    const result = new Map<number, Map<string, number>>();
+    for (const tx of rows) {
+      const amount = spendingAmount(tx);
+      if (!tx.obligationId || amount === 0) continue;
+      const months = result.get(tx.obligationId) || new Map<string, number>();
+      const key = periodKey(tx.createdAt);
+      months.set(key, (months.get(key) || 0) + amount);
+      result.set(tx.obligationId, months);
     }
     return result;
   }
 
   /**
-   * Links a card payment to a fixed obligation when the merchant matches (a learned pattern,
-   * or the obligation name in the description) and the amount is close. Such a payment does not
-   * reduce the daily limit: the budget had already set the money aside.
+   * Every bill with what is known about it: months marked as paid, linked card payments per month
+   * and the amount to expect. A variable bill (utilities) expects the average of its last three
+   * finished months; until there is history, the amount typed when it was created.
+   */
+  public async getObligationsWithPayments(householdId: string, now = new Date()): Promise<ObligationState[]> {
+    const obligations = await this.db.select().from(fixedObligations).where(eq(fixedObligations.userId, householdId));
+    const linked = await this.getLinkedAmounts(householdId, now);
+    const currentKey = periodKey(now);
+    const result: ObligationState[] = [];
+    for (const o of obligations) {
+      const paidAmounts = linked.get(o.id) || new Map<string, number>();
+      const variable = o.amountMode === "variable";
+      let expectedAmount = o.amount;
+      if (variable) {
+        const finished = [...paidAmounts.entries()]
+          .filter(([key, amount]) => key < currentKey && amount > 0)
+          .sort(([a], [b]) => b.localeCompare(a))
+          .slice(0, 3)
+          .map(([, amount]) => amount);
+        if (finished.length > 0) {
+          expectedAmount = Math.round(finished.reduce((sum, v) => sum + v, 0) / finished.length);
+        }
+      }
+      result.push({
+        ...o,
+        paidPeriods: await this.getPaidPeriods(o.id),
+        paidAmounts,
+        expectedAmount,
+        isVariable: variable,
+        patterns: patternsOf(o),
+      });
+    }
+    return result;
+  }
+
+  /** Does this payment look like the bill? A learned merchant, or the bill's name in the description. */
+  private matches(o: FixedObligation, tx: Pick<Transaction, "itemName" | "amount">): boolean {
+    if (o.source === "credit_limit") return false;
+    const merchant = normalizeMerchant(tx.itemName);
+    // Utilities change every month: the merchant alone decides
+    const close = (tolerance: number) =>
+      o.amountMode === "variable" || o.amount <= 0 || Math.abs(tx.amount - o.amount) <= o.amount * tolerance;
+    const byPattern = patternsOf(o).some((p) => merchant.includes(p)) && close(0.3);
+    const nameText = normalizeMerchant(o.name);
+    const byName = nameText.length >= 4 && merchant.includes(nameText) && close(0.15);
+    return byPattern || byName;
+  }
+
+  /**
+   * Links a new card payment to a bill it matches. Such a payment does not reduce the daily limit:
+   * the budget had already set the money aside. A variable bill accepts several payments a month
+   * (water, gas and electricity); a fixed one only the first.
    */
   private async matchObligation(tx: Transaction): Promise<Transaction | null> {
     const obligations = await this.db.select().from(fixedObligations).where(eq(fixedObligations.userId, tx.userId));
-    const merchant = normalizeMerchant(tx.itemName);
     const key = periodKey(tx.createdAt);
-
     for (const o of obligations) {
-      if (o.source === "credit_limit") continue;
-      const amountClose = (tolerance: number) => o.amount <= 0 || Math.abs(tx.amount - o.amount) <= o.amount * tolerance;
-      const byPattern = o.matchPattern ? merchant.includes(o.matchPattern) && amountClose(0.3) : false;
-      const nameText = normalizeMerchant(o.name);
-      const byName = nameText.length >= 4 && merchant.includes(nameText) && amountClose(0.15);
-      if (!byPattern && !byName) continue;
-      if ((await this.getPaidPeriods(o.id)).has(key)) continue;
-      return this.linkObligation(tx, o.id, false);
+      if (!this.matches(o, tx)) continue;
+      if (o.amountMode !== "variable" && (await this.getPaidPeriods(o.id)).has(key)) continue;
+      return (await this.linkObligation(tx, o.id, false))?.tx ?? null;
     }
     return null;
   }
 
-  /** Marks a transaction as the payment of an obligation; `learn` remembers the merchant for next months. */
-  public async linkObligation(tx: Transaction, obligationId: number, learn: boolean): Promise<Transaction | null> {
+  /**
+   * Marks a transaction as a payment of a bill. With `learn` (the person chose the bill):
+   * - the merchant is remembered, so next months' payments are found automatically;
+   * - a payment far from the typed amount turns the bill into a variable one (utilities);
+   * - earlier payments to the same merchant are linked too, so the usual amount is known right away.
+   */
+  public async linkObligation(tx: Transaction, obligationId: number, learn: boolean): Promise<LinkResult | null> {
     const rows = await this.db
       .select()
       .from(fixedObligations)
       .where(and(eq(fixedObligations.id, obligationId), eq(fixedObligations.userId, tx.userId)))
       .limit(1);
-    const obligation = rows[0];
+    let obligation = rows[0];
     if (!obligation) return null;
 
+    let becameVariable = false;
+    if (learn) {
+      const differs = obligation.amount > 0 && Math.abs(tx.amount - obligation.amount) > obligation.amount * 0.15;
+      const pattern = normalizeMerchant(tx.itemName);
+      const patterns = patternsOf(obligation);
+      becameVariable = obligation.amountMode !== "variable" && differs;
+      [obligation] = await this.db
+        .update(fixedObligations)
+        .set({
+          matchPattern: (patterns.includes(pattern) ? patterns : [...patterns, pattern]).join("\n"),
+          ...(becameVariable ? { amountMode: "variable" as const } : {}),
+        })
+        .where(eq(fixedObligations.id, obligationId))
+        .returning();
+    }
+
+    const [updated] = await this.db
+      .update(transactions)
+      .set({ obligationId })
+      .where(eq(transactions.id, tx.id))
+      .returning();
+    await this.recordFixedPayment(obligation, updated);
+
+    let alsoLinked = 0;
+    if (learn) {
+      // Earlier payments to the same merchant (from the imported history)
+      const pattern = normalizeMerchant(tx.itemName);
+      const history = await this.db
+        .select()
+        .from(transactions)
+        .where(
+          and(
+            eq(transactions.userId, tx.userId),
+            eq(transactions.kind, "expense"),
+            isNull(transactions.obligationId),
+            ne(transactions.id, tx.id),
+            gte(transactions.createdAt, new Date(Date.now() - 220 * DAY_MS))
+          )
+        );
+      for (const earlier of history) {
+        if (!isCounted(earlier) || !normalizeMerchant(earlier.itemName).includes(pattern)) continue;
+        if (!this.matches(obligation, earlier)) continue;
+        const [linkedTx] = await this.db
+          .update(transactions)
+          .set({ obligationId })
+          .where(eq(transactions.id, earlier.id))
+          .returning();
+        await this.recordFixedPayment(obligation, linkedTx);
+        alsoLinked++;
+      }
+    }
+    return { tx: updated, becameVariable, alsoLinked };
+  }
+
+  /** A fixed bill is paid for the month by its first payment; a variable one never "by itself". */
+  private async recordFixedPayment(obligation: FixedObligation, tx: Transaction): Promise<void> {
+    if (obligation.amountMode === "variable") return;
     await this.db
       .insert(obligationPayments)
       .values({
-        obligationId,
+        obligationId: obligation.id,
         householdId: tx.userId,
         periodKey: periodKey(tx.createdAt),
         transactionId: tx.id,
@@ -415,18 +560,41 @@ export class BankLedgerService {
         target: [obligationPayments.obligationId, obligationPayments.periodKey],
         set: { transactionId: tx.id },
       });
-    if (learn) {
+  }
+
+  /** "Not this bill": the payment counts as everyday spending again and the merchant is forgotten. */
+  public async unlinkObligation(tx: Transaction): Promise<Transaction> {
+    if (!tx.obligationId) return tx;
+    const rows = await this.db.select().from(fixedObligations).where(eq(fixedObligations.id, tx.obligationId)).limit(1);
+    const obligation = rows[0];
+    if (obligation) {
+      const merchant = normalizeMerchant(tx.itemName);
+      const kept = patternsOf(obligation).filter((p) => !merchant.includes(p));
       await this.db
         .update(fixedObligations)
-        .set({ matchPattern: normalizeMerchant(tx.itemName) })
-        .where(eq(fixedObligations.id, obligationId));
+        .set({ matchPattern: kept.length > 0 ? kept.join("\n") : null })
+        .where(eq(fixedObligations.id, obligation.id));
     }
+    await this.db.delete(obligationPayments).where(eq(obligationPayments.transactionId, tx.id));
     const [updated] = await this.db
       .update(transactions)
-      .set({ obligationId })
+      .set({ obligationId: null })
       .where(eq(transactions.id, tx.id))
       .returning();
     return updated;
+  }
+
+  public async setObligationAmountMode(
+    householdId: string,
+    obligationId: number,
+    mode: "fixed" | "variable"
+  ): Promise<boolean> {
+    const rows = await this.db
+      .update(fixedObligations)
+      .set({ amountMode: mode })
+      .where(and(eq(fixedObligations.id, obligationId), eq(fixedObligations.userId, householdId)))
+      .returning();
+    return rows.length > 0;
   }
 
   /** "Already paid" for this month without a matching card payment (paid in cash, by someone else...). */

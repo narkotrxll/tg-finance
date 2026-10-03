@@ -39,14 +39,17 @@ export function TxSheet(props: { tx: Tx | number; onClose: () => void }) {
   const isSpending = tx.kind === "expense" || tx.kind === "refund";
   const category = categoryOf(app.boot, tx.kind === "cash_withdrawal" ? "cash" : tx.category);
 
-  const update = async (body: Record<string, unknown>, message: (affected: number) => string) => {
+  const update = async (
+    body: Record<string, unknown>,
+    message: (affected: number, link: { becameVariable: boolean; alsoLinked: number } | null) => string
+  ) => {
     if (busy) return;
     setBusy(true);
     try {
       const res = await api.updateTx(tx.id, body);
       setTx(res.tx);
       haptic("success");
-      app.toast(message(res.affected));
+      app.toast(message(res.affected, res.link));
       app.changed();
     } catch {
       haptic("error");
@@ -100,7 +103,14 @@ export function TxSheet(props: { tx: Tx | number; onClose: () => void }) {
         {tx.obligationId && (
           <div class="row">
             <span class="grow muted">{t("bill_link")}</span>
-            <span>📌 {obligations.find((o) => o.id === tx.obligationId)?.name}</span>
+            <span class="side">
+              <span>📌 {obligations.find((o) => o.id === tx.obligationId)?.name}</span>
+              {bank && (
+                <button class="link-btn" disabled={busy} onClick={() => update({ obligationId: null }, () => t("unlinked_bill"))}>
+                  {t("unlink_bill")}
+                </button>
+              )}
+            </span>
           </div>
         )}
       </div>
@@ -192,7 +202,16 @@ export function TxSheet(props: { tx: Tx | number; onClose: () => void }) {
                 key={o.id}
                 class="row"
                 disabled={busy}
-                onClick={() => update({ obligationId: o.id }, () => t("linked_bill", { name: o.name }))}
+                onClick={() =>
+                  update({ obligationId: o.id }, (_, link) =>
+                    [
+                      t(link?.becameVariable ? "linked_bill_variable" : "linked_bill", { name: o.name }),
+                      link?.alsoLinked ? t("linked_bill_history", { n: link.alsoLinked }) : "",
+                    ]
+                      .filter(Boolean)
+                      .join(" ")
+                  )
+                }
               >
                 <span class="icon-bubble">📌</span>
                 <span class="grow">{o.name}</span>
