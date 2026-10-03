@@ -3,6 +3,7 @@ import { InlineKeyboard, type Context } from "grammy";
 import type { FinanceService } from "../../../engine/service.js";
 import { householdIdOf, memberIdOf, setHouseholdContext } from "../../household-context.js";
 import { createMainMenuKeyboard } from "../../keyboards.js";
+import { setMiniAppMenuButton } from "../../webapp-link.js";
 import { SupportedLanguage, escapeMarkdown, languageFromTelegram, t } from "../../../i18n/translations.js";
 import { replyNotConfigured } from "./common.js";
 
@@ -132,6 +133,7 @@ export async function handleJoin(ctx: Context, financeService: FinanceService, c
     t(householdLang, "family_join_success", { name: escapeMarkdown(owner?.displayName || "—") }),
     { parse_mode: "Markdown", reply_markup: createMainMenuKeyboard(householdLang) }
   );
+  if (ctx.chat) await setMiniAppMenuButton(ctx.api, householdLang, ctx.chat.id).catch(() => {});
   await ctx.reply(t(householdLang, "family_join_link_card"), {
     parse_mode: "Markdown",
     reply_markup: new InlineKeyboard().text(t(householdLang, "mono_btn_add_mine"), "mono:add"),

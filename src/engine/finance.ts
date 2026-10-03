@@ -426,6 +426,7 @@ export class FinanceEngine {
       income: { icon: "💰", key: "category_income" },
       cashback: { icon: "🎁", key: "category_cashback" },
       savings: { icon: "🫙", key: "category_savings" },
+      bills: { icon: "📌", key: "category_bills" },
     };
 
     const item = map[category];

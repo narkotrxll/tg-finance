@@ -381,6 +381,7 @@ export interface TranslationDictionary {
   category_loans: string;
   category_income: string;
   category_cashback: string;
+  category_bills: string;
   category_savings: string;
   bank_notify_expense: string;
   bank_notify_refund: string;
@@ -507,6 +508,11 @@ export interface TranslationDictionary {
   manual_duplicate_keep: string;
   manual_duplicate_drop: string;
   manual_duplicate_dropped: string;
+
+  // Mini App
+  webapp_menu_button: string;
+  btn_open_app: string;
+  webapp_intro: string;
 }
 
 export const translations: Record<SupportedLanguage, TranslationDictionary> = { en, uk, ru };

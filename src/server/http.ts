@@ -1,5 +1,5 @@
-// Small HTTP server for Monobank's webhook. Only needed when the computer is reachable from the
-// internet over HTTPS (PUBLIC_URL), e.g. through Tailscale Funnel; otherwise the bot polls.
+// HTTP server of the bot: Monobank's webhook, the Mini App and its API. Only needed when the
+// computer is reachable from the internet over HTTPS (PUBLIC_URL), e.g. through Tailscale Funnel.
 import http from "node:http";
 import { deriveSecret } from "../security/secrets.js";
 
@@ -7,6 +7,10 @@ export interface HttpServerOptions {
   host: string;
   port: number;
   onMonobankWebhook: (payload: unknown) => Promise<void>;
+  /** Mini App JSON API: returns false when the path is not an API route. */
+  handleApi?: (req: http.IncomingMessage, res: http.ServerResponse, url: URL) => Promise<boolean>;
+  /** Mini App files: returns false when the path is not an app file. */
+  serveStatic?: (req: http.IncomingMessage, res: http.ServerResponse, url: URL) => boolean;
 }
 
 const MAX_BODY_BYTES = 256 * 1024;
@@ -38,14 +42,20 @@ export function createHttpServer(options: HttpServerOptions): http.Server {
   const webhookPath = monobankWebhookPath();
 
   return http.createServer(async (req, res) => {
-    const url = (req.url || "/").split("?")[0];
+    let url: URL;
+    try {
+      url = new URL(req.url || "/", "http://localhost");
+    } catch {
+      res.writeHead(400).end();
+      return;
+    }
 
-    if (url === "/health") {
+    if (url.pathname === "/health") {
       res.writeHead(200, { "Content-Type": "text/plain" }).end("ok");
       return;
     }
 
-    if (url === webhookPath) {
+    if (url.pathname === webhookPath) {
       // Monobank checks the address with a GET before enabling the webhook
       if (req.method === "GET") {
         res.writeHead(200).end("ok");
@@ -65,6 +75,9 @@ export function createHttpServer(options: HttpServerOptions): http.Server {
         return;
       }
     }
+
+    if (options.handleApi && (await options.handleApi(req, res, url))) return;
+    if (options.serveStatic && options.serveStatic(req, res, url)) return;
 
     res.writeHead(404).end();
   });

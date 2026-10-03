@@ -14,6 +14,7 @@ RUN npm ci
 
 COPY tsconfig.json ./
 COPY src ./src
+COPY webapp ./webapp
 RUN npm run build && npm prune --omit=dev
 
 # ---- Runtime stage ----

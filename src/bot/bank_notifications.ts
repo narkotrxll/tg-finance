@@ -5,6 +5,7 @@ import type { Transaction } from "../db/schema.js";
 import type { FinancialTelemetry } from "../engine/types.js";
 import { FinanceEngine } from "../engine/finance.js";
 import { SupportedLanguage, escapeMarkdown, t } from "../i18n/translations.js";
+import { miniAppUrl } from "./webapp-link.js";
 
 /** Categories offered when a purchase is re-categorized (order = button order). */
 export const PICKABLE_CATEGORIES = [
@@ -85,8 +86,14 @@ export function formatBankNotification(input: BankNotificationInput): string {
   return lines.join("\n");
 }
 
-/** Buttons under a card operation message. */
+/** Buttons under a card operation message (plus "open in the app" when the Mini App is available). */
 export function createBankTxKeyboard(tx: Transaction, lang: SupportedLanguage, hasObligations: boolean): InlineKeyboard {
+  const kb = createBankTxActions(tx, lang, hasObligations);
+  const url = miniAppUrl(`tx=${tx.id}`);
+  return url ? kb.row().webApp(t(lang, "btn_open_app"), url) : kb;
+}
+
+function createBankTxActions(tx: Transaction, lang: SupportedLanguage, hasObligations: boolean): InlineKeyboard {
   const kb = new InlineKeyboard();
   if (tx.kind === "income") {
     if (tx.isSalary) {

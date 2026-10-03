@@ -16,6 +16,7 @@ A Telegram bot that helps you stop overspending. Tell it your income and fixed b
 - 🎯 **Goals and piggy banks** with progress.
 - 💳 **Debts and a payoff plan** (snowball and avalanche).
 - 🏦 **Monobank, nothing to type** — every card and jar from one token; the daily limit follows the real money on the cards, the bot learns your salary day and amount, recognizes transfers between your own cards, jar top-ups, refunds, cash and bills paid by card.
+- 📱 **Telegram Mini App** — today's limit, all activity with search and filters, analytics by category, day and partner, bills and goals. Opens with the “💰 Budget” button next to the message field; no passwords.
 - 👨‍👩‍👧 **Family access** — one shared budget for two (or more) people via an invite link; each links their own card, the bot shows who spent what.
 - 🌅 **Reports** — morning brief at 09:00 and evening summary at 22:00.
 - 🌐 **English, Ukrainian, Russian** — picked from your Telegram language.
@@ -34,7 +35,7 @@ Then choose how to run it.
 
 ### Option 1. Windows, no command line
 
-1. Install [Node.js](https://nodejs.org) 20 or newer (the LTS button).
+1. Install [Node.js](https://nodejs.org) 20.19 or newer (the LTS button).
 2. Download the project: green **Code → Download ZIP** button, then unzip.
 3. Double-click `scripts\setup.bat` — it installs dependencies and asks a few questions.
 4. Run `scripts\run-bot.bat`. To start with Windows: `scripts\install-autostart.bat`.
@@ -159,14 +160,19 @@ What happens next:
 
 You share the daily limit, goals, bills and analytics; the status and the evening summary show who spent what. Each person chooses which of the partner's payments they are notified about: all, large ones (1,000 ₴+) or none.
 
-## Instant notifications from your own computer (optional)
+## Mini App and instant notifications (optional)
 
-Without extra setup the bot asks Monobank for new operations about once a minute. For notifications within a second Monobank needs a public HTTPS address (a webhook). The bot can stay on your computer — expose only its small webhook server:
+Without extra setup the bot asks Monobank for new operations about once a minute and everything works in the chat. Give the computer a public HTTPS address and you also get:
+
+- **the Mini App** — a “💰 Budget” button next to the message field: *Today* (limit, who spent what, where the money is), *Activity* (search, filters, one-tap category and “not spending”), *Analytics* (by day with the limit line, by category, by partner, vs the previous period), *Plans* (this month's bills, goals with jars) and *More* (family, cards). Sign-in is Telegram's signature, no passwords; a card notification opens that operation in the app;
+- **instant notifications** — Monobank pushes every purchase within a second (webhook).
+
+The bot stays on your computer; only its small web server is exposed:
 
 1. Install [Tailscale](https://tailscale.com/download) and run `tailscale funnel --bg 8787`. It prints an address like `https://my-pc.tail1234.ts.net`; the TLS connection ends on your computer.
 2. Put that address into `.env` as `PUBLIC_URL=` and restart the bot.
 
-The webhook path contains a secret derived from your encryption key. If the computer is off, nothing is lost: after a restart the bot loads everything it missed (up to 31 days at a time) and sends one short summary instead of a flood of messages.
+The app is built together with the bot (`npm run build`); nothing else to install. The webhook path contains a secret derived from your encryption key. If the computer is off, nothing is lost: after a restart the bot loads everything it missed (up to 31 days at a time) and sends one short summary instead of a flood of messages.
 
 ## Your data and backups
 

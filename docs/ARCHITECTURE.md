@@ -57,7 +57,10 @@ src/
 │   ├── digests.ts            morning (09:00) and evening (22:00) summaries
 │   └── monobank_sync.ts      Monobank sync: per-token rate limit, safe cursor, holds, webhook, notifications
 ├── server/
-│   └── http.ts               optional webhook server (PUBLIC_URL)
+│   ├── http.ts               optional web server (PUBLIC_URL): Monobank webhook, Mini App, API
+│   ├── api.ts                Mini App JSON API (/api/*)
+│   ├── telegram-auth.ts      Mini App sign-in: Telegram initData signature check
+│   └── static.ts             serves the built Mini App at /app/
 ├── services/
 │   ├── monobank.ts           Monobank personal API, MCC → category, loan detection
 │   ├── bank_classifier.ts    expense / refund / income / transfer / savings / cash
@@ -65,7 +68,8 @@ src/
 │   └── charts.ts             doughnut chart via QuickChart
 ├── security/
 │   ├── secrets.ts            AES-256-GCM encryption of bank tokens at rest
-│   └── auth.ts               password comparison and brute-force limiter
+│   ├── auth.ts               password comparison and brute-force limiter
+│   └── access.ts             who may use the bot / Mini App (family, allowlist, password)
 └── i18n/
     ├── translations.ts       keys (TranslationDictionary), t(), language helpers
     └── locales/              en.ts, uk.ts, ru.ts
@@ -196,6 +200,19 @@ adds missing columns on every start, so old databases keep working after an upda
 The household ID is the owner's Telegram ID: their `financial_profile` row is the shared budget.
 `householdMiddleware` resolves it for every update; data is read with the household ID, while wizards and
 AI dialogues stay per person. Invite links (`/start join_<code>`) pass the allowlist and the password.
+
+## Mini App (`webapp/`, `src/server/`)
+
+- Frontend: Preact + Vite in `webapp/`, built by `npm run build` into `dist/webapp` (~25 KB gzipped) and served
+  by the bot at `PUBLIC_URL/app/`. Colors come from Telegram's theme variables; chart colors are validated
+  categorical slots (one per partner) and one hue for magnitude.
+- Sign-in: every API call sends `Authorization: tma <initData>`; `telegram-auth.ts` checks the HMAC with the bot
+  token (24 h freshness). The user is then resolved to their household and checked with the same rules as the bot.
+- API: `/api/bootstrap`, `/api/summary`, `/api/transactions` (feed, cash entry, re-labeling — the same
+  `bank_ledger` methods as the bot buttons), `/api/stats`, `/api/plans`, `/api/settings`, family and goals.
+- The bot sets the chat menu button to the app and adds "open in the app" to card notifications
+  (`?tx=<id>` opens that operation).
+- Development: run the bot with `PUBLIC_URL` set, then `npm run dev:webapp` (Vite proxies `/api` to the bot).
 
 ## AI pipeline (`src/llm/`)
 

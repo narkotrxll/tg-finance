@@ -51,7 +51,8 @@ export function spendingByCategory(txs: LedgerTx[]): Map<string, number> {
   };
   for (const tx of txs) {
     if (!isCounted(tx)) continue;
-    const category = tx.category || "general";
+    // A card payment of a fixed bill (rent paid by transfer...) is shown as a bill, not as its merchant
+    const category = tx.obligationId ? "bills" : tx.category || "general";
     if (tx.kind === "expense") {
       add(category, tx.amount);
       if (tx.cashCovered) add("cash", -tx.cashCovered);

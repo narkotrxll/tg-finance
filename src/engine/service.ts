@@ -1,4 +1,4 @@
-import { eq, and, gte, lte, desc, sum, ne } from "drizzle-orm";
+import { eq, and, gte, lte, desc, sum, ne, inArray } from "drizzle-orm";
 import { DatabaseInstance } from "../db/index.js";
 import {
   financialProfile,
@@ -63,6 +63,10 @@ export class FinanceService {
       .where(eq(financialProfile.userId, userId))
       .limit(1);
     return rows[0] || null;
+  }
+
+  public async getAllProfiles(): Promise<FinancialProfile[]> {
+    return this.db.select().from(financialProfile);
   }
 
   public async getAllProfilesWithDigests(): Promise<FinancialProfile[]> {
@@ -322,7 +326,9 @@ export class FinanceService {
       anchorDateStr: profile.paydayAnchorDate,
       secondDayOfMonth: profile.paydaySecondDay,
     });
-    const salaries = await this.bank.getSalaryRecords(userId, currentDate);
+    const salaries = (await this.bank.getSalaryRecords(userId, currentDate)).filter(
+      (s) => s.date.getTime() <= currentDate.getTime()
+    );
     const lastSalary = salaries.length > 0 ? salaries[salaries.length - 1].date : null;
     if (lastSalary && currentDate.getTime() - lastSalary.getTime() < 40 * 24 * 60 * 60 * 1000) {
       return FinanceEngine.normalizeToMidnight(lastSalary);
@@ -830,6 +836,56 @@ export class FinanceService {
       .limit(limit);
   }
 
+  /** Category of a purchase typed by hand (bank operations use bank.setCategory, which also learns). */
+  public async updateTransactionCategory(id: number, userId: string, category: string): Promise<boolean> {
+    const rows = await this.db
+      .update(transactions)
+      .set({ category })
+      .where(and(eq(transactions.id, id), eq(transactions.userId, userId)))
+      .returning();
+    return rows.length > 0;
+  }
+
+  /** A page of the operations feed, newest first. */
+  public async listTransactions(
+    userId: string,
+    options: {
+      offset?: number;
+      limit?: number;
+      memberId?: string | null;
+      filter?: "all" | "spending" | "income" | "other";
+      query?: string | null;
+      category?: string | null;
+    } = {}
+  ): Promise<Transaction[]> {
+    const conditions = [eq(transactions.userId, userId), ne(transactions.status, "pending_approval")];
+    if (options.memberId) conditions.push(eq(transactions.memberId, options.memberId));
+    if (options.category) conditions.push(eq(transactions.category, options.category));
+    if (options.filter === "spending") {
+      conditions.push(inArray(transactions.kind, ["expense", "refund", "cash_withdrawal"]));
+    } else if (options.filter === "income") {
+      conditions.push(eq(transactions.kind, "income"));
+    } else if (options.filter === "other") {
+      conditions.push(inArray(transactions.kind, ["transfer", "savings"]));
+    }
+    const rows = await this.db
+      .select()
+      .from(transactions)
+      .where(and(...conditions))
+      .orderBy(desc(transactions.createdAt), desc(transactions.id));
+    const query = options.query?.trim().toLowerCase();
+    const filtered = query ? rows.filter((r) => r.itemName.toLowerCase().includes(query)) : rows;
+    const offset = Math.max(0, options.offset ?? 0);
+    return filtered.slice(offset, offset + Math.min(100, Math.max(1, options.limit ?? 30)));
+  }
+
+  public async getTransactionsBetween(userId: string, from: Date, to: Date): Promise<Transaction[]> {
+    return this.db
+      .select()
+      .from(transactions)
+      .where(and(eq(transactions.userId, userId), gte(transactions.createdAt, from), lte(transactions.createdAt, to)));
+  }
+
   // ==========================================
   // FINANCIAL GOALS (TARGET PIGGY BANKS)
   // ==========================================
@@ -997,7 +1053,7 @@ export class FinanceService {
         const key = tx.memberId || "";
         byMember[key] = (byMember[key] || 0) + amount;
       }
-      const cat = tx.kind === "cash_withdrawal" ? "cash" : tx.category || "general";
+      const cat = tx.kind === "cash_withdrawal" ? "cash" : tx.obligationId ? "bills" : tx.category || "general";
       if (tx.kind !== "expense" && tx.kind !== "cash_withdrawal") continue;
       counts.set(cat, (counts.get(cat) || 0) + 1);
       const formattedItem = `${tx.itemName} (${FinanceEngine.formatCents(tx.amount, currency)})`;

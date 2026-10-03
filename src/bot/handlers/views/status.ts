@@ -16,6 +16,7 @@ import {
   t,
 } from "../../../i18n/translations.js";
 import { replyNotConfigured } from "./common.js";
+import { miniAppUrl } from "../../webapp-link.js";
 
 export async function showStatus(ctx: Context, financeService: FinanceService) {
   const userId = householdIdOf(ctx);
@@ -214,6 +215,8 @@ async function showBalanceStatus(ctx: Context, financeService: FinanceService, t
     .text(t(lang, "menu_monobank"), "menu:monobank")
     .row()
     .text(t(lang, "btn_refresh"), "menu:status");
+  const appUrl = miniAppUrl();
+  if (appUrl) kb.row().webApp(t(lang, "btn_open_app"), appUrl);
 
   const message = lines.join("\n");
   if (ctx.callbackQuery) {

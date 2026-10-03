@@ -11,6 +11,10 @@ import { MonobankSyncScheduler } from "./scheduler/monobank_sync.js";
 import { createBot } from "./bot/bot.js";
 import { registerCommandMenu } from "./bot/commands-menu.js";
 import { monobankWebhookPath, startHttpServer } from "./server/http.js";
+import { createApiHandler } from "./server/api.js";
+import { createStaticHandler, findWebappDir } from "./server/static.js";
+import { setMiniAppMenuButton } from "./bot/webapp-link.js";
+import { SupportedLanguage } from "./i18n/translations.js";
 
 async function main() {
   console.log("==================================================");
@@ -95,17 +99,31 @@ async function main() {
     }
   });
 
-  // 6b. Optional webhook: instant card notifications when this computer has a public HTTPS address
+  // 6b. Optional HTTP server when this computer has a public HTTPS address:
+  //     instant card notifications (Monobank webhook) and the Mini App
   let httpServer: Awaited<ReturnType<typeof startHttpServer>> | null = null;
   if (env.PUBLIC_URL) {
     try {
+      const webappDir = findWebappDir();
       httpServer = await startHttpServer({
         host: env.HTTP_HOST,
         port: env.HTTP_PORT,
         onMonobankWebhook: (payload) => monobankScheduler.handleWebhook(payload),
+        handleApi: createApiHandler({
+          financeService,
+          botToken: env.TELEGRAM_BOT_TOKEN,
+          access: { allowedUserIds: new Set(env.ALLOWED_USER_IDS), password: env.BOT_PASSWORD?.trim() || "" },
+          getBotUsername: () => (bot.isInited() ? bot.botInfo.username : null),
+        }),
+        serveStatic: createStaticHandler(webappDir),
       });
       monobankScheduler.setWebhookUrl(`${env.PUBLIC_URL}${monobankWebhookPath()}`);
-      console.log(`🌐 Webhook server on http://${env.HTTP_HOST}:${env.HTTP_PORT} (public: ${env.PUBLIC_URL})`);
+      console.log(`🌐 Web server on http://${env.HTTP_HOST}:${env.HTTP_PORT} (public: ${env.PUBLIC_URL})`);
+      console.log(
+        webappDir
+          ? `📱 Mini App: ${env.PUBLIC_URL}/app/`
+          : "⚠️  Mini App files not found — run `npm run build` to build them."
+      );
     } catch (err: any) {
       console.error(`⚠️  Could not start the webhook server (${err?.message || err}). Falling back to polling.`);
     }
@@ -156,6 +174,18 @@ async function main() {
     await bot.start({
       onStart: (botInfo) => {
         console.log(`✅ Anti-Impulse Bot online as @${botInfo.username}!`);
+        // "💰 Budget" button next to the message field: default for everyone, localized for known members
+        if (env.PUBLIC_URL) {
+          (async () => {
+            await setMiniAppMenuButton(bot.api, "en");
+            for (const profile of await financeService.getAllProfiles()) {
+              if (!(await financeService.household.isActiveBudget(profile.userId))) continue;
+              for (const memberId of await financeService.household.getMemberIds(profile.userId)) {
+                await setMiniAppMenuButton(bot.api, (profile.language as SupportedLanguage) || "en", memberId);
+              }
+            }
+          })().catch((err) => console.warn("⚠️  Could not set the Mini App menu button:", err?.message || err));
+        }
       },
     });
   }
