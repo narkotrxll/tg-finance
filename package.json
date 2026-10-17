@@ -16,17 +16,18 @@
   "type": "module",
   "main": "dist/index.js",
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   },
   "scripts": {
     "setup": "node scripts/setup.mjs",
     "dev": "tsx watch src/index.ts",
     "prebuild": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\"",
-    "build": "tsc",
+    "build": "tsc && vite build --config webapp/vite.config.ts",
     "start": "node dist/index.js",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p webapp",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "dev:webapp": "vite --config webapp/vite.config.ts"
   },
   "dependencies": {
     "better-sqlite3": "^13.0.3",
@@ -39,8 +40,10 @@
   "devDependencies": {
     "@types/better-sqlite3": "^9.6.0",
     "@types/node": "^22.20.2",
+    "preact": "^10.29.8",
     "tsx": "^4.23.13",
     "typescript": "^7.0.2",
+    "vite": "^8.3.2",
     "vitest": "^5.0.0"
   },
   "allowScripts": {

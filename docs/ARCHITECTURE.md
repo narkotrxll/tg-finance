@@ -25,7 +25,12 @@ src/
 │   └── index.ts              SQLite connection
 ├── engine/
 │   ├── finance.ts            pure math: payday calendar, DSTS, overdraft penalty, debt snowball
-│   ├── service.ts            FinanceService: database operations and "telemetry" for a user
+│   ├── cashflow.ts           pure math of the balance-based limit: income streams, bills, checkpoints
+│   ├── ledger.ts             how each transaction kind affects spending (one place for all sums)
+│   ├── time.ts               day / week boundaries in the household time zone
+│   ├── service.ts            FinanceService: database operations and "telemetry" for a budget
+│   ├── bank_ledger.ts        linked accounts, imported operations, rules, transfer pairs, bills, salary
+│   ├── household.ts          family access: members, invite links
 │   └── types.ts
 ├── llm/
 │   ├── client.ts             OpenAI-compatible client, pause after failures, startup check
@@ -34,7 +39,9 @@ src/
 │   ├── prompts.ts            system prompts
 │   └── session.ts            short in-memory dialogue history
 ├── bot/
-│   ├── bot.ts                grammY bot, access control (ALLOWED_USER_IDS / BOT_PASSWORD)
+│   ├── bot.ts                grammY bot, access control (ALLOWED_USER_IDS / BOT_PASSWORD / family)
+│   ├── household-context.ts  which shared budget an update belongs to
+│   ├── bank_notifications.ts card operation messages and their buttons
 │   ├── commands-menu.ts      commands shown in Telegram's "Menu" button
 │   ├── keyboards.ts          reply and inline keyboards
 │   ├── wizard.ts             in-memory state of multi-step wizards
@@ -48,13 +55,21 @@ src/
 ├── scheduler/
 │   ├── cooldown.ts           cool-down queue for over-budget purchases (SQLite-backed)
 │   ├── digests.ts            morning (09:00) and evening (22:00) summaries
-│   └── monobank_sync.ts      polling linked Monobank cards
+│   └── monobank_sync.ts      Monobank sync: per-token rate limit, safe cursor, holds, webhook, notifications
+├── server/
+│   ├── http.ts               optional web server (PUBLIC_URL): Monobank webhook, Mini App, API
+│   ├── api.ts                Mini App JSON API (/api/*)
+│   ├── telegram-auth.ts      Mini App sign-in: Telegram initData signature check
+│   └── static.ts             serves the built Mini App at /app/
 ├── services/
 │   ├── monobank.ts           Monobank personal API, MCC → category, loan detection
+│   ├── bank_classifier.ts    expense / refund / income / transfer / savings / cash
+│   ├── currency.ts           USD/EUR → UAH with Monobank's public rates
 │   └── charts.ts             doughnut chart via QuickChart
 ├── security/
 │   ├── secrets.ts            AES-256-GCM encryption of bank tokens at rest
-│   └── auth.ts               password comparison and brute-force limiter
+│   ├── auth.ts               password comparison and brute-force limiter
+│   └── access.ts             who may use the bot / Mini App (family, allowlist, password)
 └── i18n/
     ├── translations.ts       keys (TranslationDictionary), t(), language helpers
     └── locales/              en.ts, uk.ts, ru.ts
@@ -110,6 +125,40 @@ Debt ratio  = P / Minimum monthly debt payment × 100%
 Payday schedules: fixed day of month, last day of month, twice a month, every 14 days.
 The calendar handles month lengths, leap years and year boundaries.
 
+### Balance mode (Monobank linked)
+
+As soon as a tracked card has a known balance, the limit follows the real money
+(`src/engine/cashflow.ts`) instead of the typed income:
+
+```
+Start of day = Σ own money on tracked cards (balance − credit limit) + today's card spending
+For every expected income date E (each salary stream's next payment):
+  Free(E)  = Start of day + incomes before E − unpaid bills due before E − planned savings
+  Limit(E) = Free(E) / days until E
+DSTS = min over E of Limit(E)       (then the savings mode applies)
+```
+
+- *Income streams* come from salaries the household marked once ("💼 This is a salary"):
+  typical day = median day of recent payments, amount = the smallest recent one. An employer that pays
+  an advance and a salary becomes two streams. A late salary is still expected for 3 days.
+- *Bills* are fixed obligations not yet paid this month. A card payment is matched to a bill by a learned
+  merchant pattern or by the bill name (and a close amount); a used credit limit is skipped because the
+  card balance already shows it.
+- Adding today's card spending back keeps the limit stable during the day.
+- With two salaries on different days the minimum makes the money last until the bigger one.
+
+### What counts as spending (`src/engine/ledger.ts`)
+
+| Kind | Effect |
+|---|---|
+| `expense` | + amount (a typed cash purchase only adds what the withdrawn cash did not cover) |
+| `cash_withdrawal` | + amount |
+| `refund` | − amount |
+| `income`, `transfer`, `savings` | 0 |
+
+A payment linked to a fixed obligation does not reduce the daily limit (the money was set aside),
+but it is part of the analytics.
+
 ## Database (`src/db/schema.ts`)
 
 | Table | Purpose |
@@ -123,10 +172,47 @@ The calendar handles month lengths, leap years and year boundaries.
 | `financial_goals` | savings goals |
 | `extra_incomes` | bonuses, cashback, side income |
 | `authorized_users` | users who entered the correct password |
-| `monobank_accounts` | linked cards; tokens are encrypted (`enc:v1:…`) |
+| `monobank_accounts` | linked cards and jars, balances, which ones count; tokens are encrypted (`enc:v1:…`) |
+| `household_members` | family access: member → household (the owner's Telegram ID), partner alerts |
+| `household_invites` | one-time invite links (24 h) |
+| `merchant_rules` | what the household taught the bot: category, kind or "salary" per merchant / IBAN |
+| `obligation_payments` | which fixed obligation was paid in which month (and by which transaction) |
 
 Migrations are additive and idempotent: `initDatabaseTables()` creates missing tables and
 adds missing columns on every start, so old databases keep working after an update.
+
+## Monobank sync (`src/scheduler/monobank_sync.ts`)
+
+- Monobank allows one request per token per minute. Each tick gives every token at most one request:
+  a client-info refresh (balances, new jars, webhook check, every 30 min) or the statement of its most
+  overdue card.
+- The cursor (`last_sync_time`) moves only after every operation of the window was stored; windows that
+  return 500 operations are re-read in halves; the last 3 days are re-read every 6 hours so holds get
+  their final amount.
+- Operations older than 30 minutes are imported silently (first sync, catching up after downtime).
+- A payment to a person waits 3 minutes before the notification: if the partner's card receives the same
+  amount, both halves become a transfer and nobody is notified.
+- With `PUBLIC_URL` the bot registers a webhook at `PUBLIC_URL/mono/<secret>`; polling then only
+  double-checks twice an hour.
+
+## Family access
+
+The household ID is the owner's Telegram ID: their `financial_profile` row is the shared budget.
+`householdMiddleware` resolves it for every update; data is read with the household ID, while wizards and
+AI dialogues stay per person. Invite links (`/start join_<code>`) pass the allowlist and the password.
+
+## Mini App (`webapp/`, `src/server/`)
+
+- Frontend: Preact + Vite in `webapp/`, built by `npm run build` into `dist/webapp` (~25 KB gzipped) and served
+  by the bot at `PUBLIC_URL/app/`. Colors come from Telegram's theme variables; chart colors are validated
+  categorical slots (one per partner) and one hue for magnitude.
+- Sign-in: every API call sends `Authorization: tma <initData>`; `telegram-auth.ts` checks the HMAC with the bot
+  token (24 h freshness). The user is then resolved to their household and checked with the same rules as the bot.
+- API: `/api/bootstrap`, `/api/summary`, `/api/transactions` (feed, cash entry, re-labeling — the same
+  `bank_ledger` methods as the bot buttons), `/api/stats`, `/api/plans`, `/api/settings`, family and goals.
+- The bot sets the chat menu button to the app and adds "open in the app" to card notifications
+  (`?tx=<id>` opens that operation).
+- Development: run the bot with `PUBLIC_URL` set, then `npm run dev:webapp` (Vite proxies `/api` to the bot).
 
 ## AI pipeline (`src/llm/`)
 

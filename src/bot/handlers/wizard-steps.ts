@@ -1,3 +1,4 @@
+import { memberIdOf } from "../household-context.js";
 import type { Context } from "grammy";
 import type { FinanceService } from "../../engine/service.js";
 import type { FinancialProfile } from "../../db/schema.js";
@@ -10,7 +11,8 @@ import type { MonobankSyncScheduler } from "../../scheduler/monobank_sync.js";
 import { showStatus } from "./views/status.js";
 import { showGoals } from "./views/goals.js";
 import { showDebts } from "./views/debts.js";
-import { showMonobankMenu } from "./views/monobank.js";
+import { describeLinkedAccounts, showMonobankMenu } from "./views/monobank.js";
+import { accountTypeName } from "../../scheduler/monobank_sync.js";
 import { isCancelText } from "./menu-buttons.js";
 
 type ActiveWizard = NonNullable<ReturnType<typeof wizardStore.getState>>;
@@ -39,9 +41,10 @@ export async function handleWizardStep(input: WizardStepInput): Promise<boolean>
 
 async function runWizardStep(input: WizardStepInput): Promise<unknown> {
   const { ctx, text, userId, lang, profile, wizard, financeService, monobankScheduler } = input;
+  const memberId = memberIdOf(ctx);
 
   if (isCancelText(text)) {
-    wizardStore.clearState(userId);
+    wizardStore.clearState(memberId);
     await ctx.reply(t(lang, "wizard_cancelled"));
     return;
   }
@@ -55,7 +58,7 @@ async function runWizardStep(input: WizardStepInput): Promise<unknown> {
     }
 
     const customLimitCents = Math.round(num * 100);
-    wizardStore.clearState(userId);
+    wizardStore.clearState(memberId);
 
     const telemetry = await financeService.getFinancialTelemetry(userId);
     const cur = telemetry?.currency || "UAH";
@@ -89,7 +92,7 @@ async function runWizardStep(input: WizardStepInput): Promise<unknown> {
     return showStatus(ctx, financeService);
   }
 
-  // Step: awaiting Monobank Personal Token
+  // Step: awaiting Monobank Personal Token — links every card and jar of this person at once
   if (wizard.step === "awaiting_mono_token") {
     const token = text.trim();
     // The token is a secret: remove it from the chat history right away.
@@ -99,28 +102,31 @@ async function runWizardStep(input: WizardStepInput): Promise<unknown> {
       .catch(() => false);
     try {
       const clientInfo = await MonobankService.getClientInfo(token);
+      monobankScheduler?.noteTokenCall(token);
       if (!clientInfo.accounts || clientInfo.accounts.length === 0) {
         await ctx.reply(t(lang, "mono_invalid_token"), { parse_mode: "Markdown" });
         return;
       }
 
-      // Pick primary UAH account or first available
-      const account = clientInfo.accounts.find((a) => a.currencyCode === 980) || clientInfo.accounts[0];
-      const maskedPan = account.maskedPan && account.maskedPan.length > 0 ? account.maskedPan[0] : undefined;
-
-      wizardStore.setState(userId, {
-        step: "awaiting_mono_label",
-        data: {
-          monoToken: token,
-          monoAccountId: account.id,
-          monoMaskedPan: maskedPan,
-          monoCurrencyCode: account.currencyCode,
-        },
+      // Linking cards is enough to start: the budget then follows the real balance
+      await financeService.ensureProfile(userId, lang);
+      await financeService.bank.upsertClientAccounts({
+        householdId: userId,
+        memberId,
+        token,
+        clientInfo,
+        nameForType: (type) => accountTypeName(type, lang),
       });
+      wizardStore.clearState(memberId);
 
+      const accounts = (await financeService.getMonobankAccounts(userId)).filter((a) => a.memberId === memberId);
       const deletedNotice = tokenMessageDeleted ? t(lang, "mono_token_message_deleted") + "\n\n" : "";
-      await ctx.reply(deletedNotice + t(lang, "mono_prompt_label"), { parse_mode: "Markdown" });
-      return;
+      await ctx.reply(
+        deletedNotice +
+          t(lang, "mono_linked_success", { list: describeLinkedAccounts(accounts, lang) }),
+        { parse_mode: "Markdown" }
+      );
+      return showMonobankMenu(ctx, financeService);
     } catch (err: any) {
       if (err.message === "RATE_LIMIT") {
         await ctx.reply(t(lang, "mono_rate_limit"), { parse_mode: "Markdown" });
@@ -131,39 +137,9 @@ async function runWizardStep(input: WizardStepInput): Promise<unknown> {
     }
   }
 
-  // Step: awaiting Monobank Card Label
+  // Older chats may still be in the "name this card" step: names are automatic now
   if (wizard.step === "awaiting_mono_label") {
-    const label = text.trim();
-    const token = wizard.data?.monoToken!;
-    const accountId = wizard.data?.monoAccountId || "0";
-    const maskedPan = wizard.data?.monoMaskedPan;
-    const currencyCode = wizard.data?.monoCurrencyCode || 980;
-
-    const createdAccount = await financeService.addMonobankAccount({
-      userId,
-      token,
-      accountName: label,
-      accountId,
-      maskedPan,
-      currencyCode,
-    });
-
-    wizardStore.clearState(userId);
-
-    // Run silent initial sync in background
-    if (monobankScheduler) {
-      monobankScheduler.syncAccount(createdAccount, { notify: false }).catch((e) => {
-        console.error("Initial Monobank sync error:", e);
-      });
-    }
-
-    const cleanLabel = label.replace(/([*_`\[])/g, "\\$1");
-    const maskedDisplay = maskedPan ? `••${maskedPan.slice(-4)}` : "UAH";
-    await ctx.reply(
-      t(lang, "mono_card_added_success", { label: cleanLabel, maskedPan: maskedDisplay }),
-      { parse_mode: "Markdown" }
-    );
-
+    wizardStore.clearState(memberId);
     return showMonobankMenu(ctx, financeService);
   }
 
@@ -183,7 +159,7 @@ async function runWizardStep(input: WizardStepInput): Promise<unknown> {
       await financeService.updateFixedObligationBalance(obligationId, userId, balanceCents);
     }
 
-    wizardStore.clearState(userId);
+    wizardStore.clearState(memberId);
 
     const cleanName = name.replace(/([*_`\[])/g, "\\$1");
     await ctx.reply(
@@ -206,7 +182,7 @@ async function runWizardStep(input: WizardStepInput): Promise<unknown> {
     }
 
     const amountCents = Math.round(num * 100);
-    wizardStore.clearState(userId);
+    wizardStore.clearState(memberId);
 
     await ctx.reply(t(lang, "wizard_income_step2"), {
       parse_mode: "Markdown",
@@ -234,7 +210,7 @@ async function runWizardStep(input: WizardStepInput): Promise<unknown> {
       paydayAnchorDate: anchorDate,
     });
 
-    wizardStore.clearState(userId);
+    wizardStore.clearState(memberId);
     await ctx.reply(t(lang, "sched_biweekly_set", { date: anchorDate }), { parse_mode: "Markdown" });
     return showStatus(ctx, financeService);
   }
@@ -259,7 +235,7 @@ async function runWizardStep(input: WizardStepInput): Promise<unknown> {
       paydaySecondDay: num,
     });
 
-    wizardStore.clearState(userId);
+    wizardStore.clearState(memberId);
     await ctx.reply(t(lang, "sched_twice_set", { first: firstDay, second: num }), { parse_mode: "Markdown" });
     return showStatus(ctx, financeService);
   }
@@ -273,7 +249,7 @@ async function runWizardStep(input: WizardStepInput): Promise<unknown> {
     }
 
     const amountCents = Math.round(num * 100);
-    wizardStore.setState(userId, {
+    wizardStore.setState(memberId, {
       step: "awaiting_extra_income_source",
       data: { amountCents },
     });
@@ -286,7 +262,7 @@ async function runWizardStep(input: WizardStepInput): Promise<unknown> {
   if (wizard.step === "awaiting_extra_income_source") {
     const source = text.trim() || t(lang, "extra_income_default_source");
     const amountCents = wizard.data?.amountCents || 0;
-    wizardStore.clearState(userId);
+    wizardStore.clearState(memberId);
 
     await financeService.addExtraIncome({
       userId,
@@ -309,7 +285,7 @@ async function runWizardStep(input: WizardStepInput): Promise<unknown> {
       return;
     }
 
-    wizardStore.setState(userId, {
+    wizardStore.setState(memberId, {
       step: "awaiting_goal_target",
       data: { name },
     });
@@ -330,7 +306,7 @@ async function runWizardStep(input: WizardStepInput): Promise<unknown> {
 
     const name = wizard.data?.name || "Goal";
     const targetAmountCents = Math.round(num * 100);
-    wizardStore.clearState(userId);
+    wizardStore.clearState(memberId);
 
     await financeService.createGoal({
       userId,
@@ -352,12 +328,12 @@ async function runWizardStep(input: WizardStepInput): Promise<unknown> {
 
     const goalId = wizard.data?.goalId;
     if (!goalId) {
-      wizardStore.clearState(userId);
+      wizardStore.clearState(memberId);
       return;
     }
 
     const amountCents = Math.round(num * 100);
-    wizardStore.clearState(userId);
+    wizardStore.clearState(memberId);
 
     const updated = await financeService.depositToGoal(goalId, userId, amountCents);
     const formatted = FinanceEngine.formatCents(amountCents, profile?.currency || "UAH");
@@ -378,7 +354,7 @@ async function runWizardStep(input: WizardStepInput): Promise<unknown> {
       return;
     }
 
-    wizardStore.setState(userId, {
+    wizardStore.setState(memberId, {
       step: "awaiting_fixed_amount",
       data: { name },
     });
@@ -399,7 +375,7 @@ async function runWizardStep(input: WizardStepInput): Promise<unknown> {
 
     const name = wizard.data?.name || "Bill";
     const amountCents = Math.round(num * 100);
-    wizardStore.clearState(userId);
+    wizardStore.clearState(memberId);
 
     const tempId = `fix_${Date.now()}_${userId}`;
     wizardStore.setTemp(tempId, {

@@ -1,4 +1,4 @@
-import { eq, and, gte, lte, desc, sum } from "drizzle-orm";
+import { eq, and, gte, lte, desc, sum, ne, inArray } from "drizzle-orm";
 import { DatabaseInstance } from "../db/index.js";
 import {
   financialProfile,
@@ -11,6 +11,7 @@ import {
   financialGoals,
   extraIncomes,
   monobankAccounts,
+  obligationPayments,
   FinancialProfile,
   FixedObligation,
   DailyBudget,
@@ -29,7 +30,13 @@ import {
   SavingsMode,
   DebtSnowballPlan,
   DebtSnowballItem,
+  BankBudgetDetails,
 } from "./types.js";
+import { BankLedgerService } from "./bank_ledger.js";
+import { HouseholdService } from "./household.js";
+import { computeBalanceBudget, deriveIncomeStreams } from "./cashflow.js";
+import { discretionaryAmount, isCounted, spendingByCategory, sumSpending } from "./ledger.js";
+import { startOfLocalDay, startOfLocalWeek } from "./time.js";
 import { SupportedLanguage, t } from "../i18n/translations.js";
 import {
   MonobankService,
@@ -37,9 +44,17 @@ import {
   MonobankStatementItem,
 } from "../services/monobank.js";
 import { decryptSecret, encryptSecret, isEncryptedSecret } from "../security/secrets.js";
+import { normalizeMerchant } from "../services/bank_classifier.js";
+import { currencyRates } from "../services/currency.js";
 
 export class FinanceService {
-  constructor(private db: DatabaseInstance) {}
+  public readonly bank: BankLedgerService;
+  public readonly household: HouseholdService;
+
+  constructor(private db: DatabaseInstance) {
+    this.bank = new BankLedgerService(db);
+    this.household = new HouseholdService(db);
+  }
 
   public async getProfile(userId: string): Promise<FinancialProfile | null> {
     const rows = await this.db
@@ -48,6 +63,10 @@ export class FinanceService {
       .where(eq(financialProfile.userId, userId))
       .limit(1);
     return rows[0] || null;
+  }
+
+  public async getAllProfiles(): Promise<FinancialProfile[]> {
+    return this.db.select().from(financialProfile);
   }
 
   public async getAllProfilesWithDigests(): Promise<FinancialProfile[]> {
@@ -121,6 +140,22 @@ export class FinanceService {
     }
   }
 
+  /**
+   * Creates a minimal profile when someone starts by linking cards: with balances the budget
+   * needs no typed income, and the payday is learned from the first salary.
+   */
+  public async ensureProfile(userId: string, language: SupportedLanguage): Promise<FinancialProfile> {
+    const existing = await this.getProfile(userId);
+    if (existing) return existing;
+    return this.setIncome({
+      userId,
+      monthlyIncomeCents: 0,
+      paydayScheduleType: "last_day",
+      paydayDayOfMonth: 0,
+      language,
+    });
+  }
+
   public async updateProfileSettings(
     userId: string,
     updates: Partial<{
@@ -172,6 +207,8 @@ export class FinanceService {
     category: "debt" | "housing" | "utilities" | "sub";
     dueDayOfMonth?: number;
     totalBalanceCents?: number | null;
+    source?: FixedObligation["source"];
+    matchPattern?: string | null;
   }): Promise<FixedObligation> {
     const [created] = await this.db
       .insert(fixedObligations)
@@ -182,6 +219,8 @@ export class FinanceService {
         category: params.category,
         dueDayOfMonth: params.dueDayOfMonth || 1,
         totalBalance: params.totalBalanceCents ?? null,
+        source: params.source ?? "manual",
+        matchPattern: params.matchPattern ?? null,
       })
       .returning();
     return created;
@@ -276,7 +315,31 @@ export class FinanceService {
   }
 
   /**
+   * Start of the current budget period: the last recognized salary when there is one,
+   * otherwise the payday from the profile schedule.
+   */
+  public async getBudgetPeriodStart(userId: string, currentDate: Date = new Date()): Promise<Date | null> {
+    const profile = await this.getProfile(userId);
+    if (!profile) return null;
+    const paydayInfo = FinanceEngine.calculateDaysUntilPayday(currentDate, profile.paydayDayOfMonth, {
+      scheduleType: profile.paydayScheduleType as PaydayScheduleType,
+      anchorDateStr: profile.paydayAnchorDate,
+      secondDayOfMonth: profile.paydaySecondDay,
+    });
+    const salaries = (await this.bank.getSalaryRecords(userId, currentDate)).filter(
+      (s) => s.date.getTime() <= currentDate.getTime()
+    );
+    const lastSalary = salaries.length > 0 ? salaries[salaries.length - 1].date : null;
+    if (lastSalary && currentDate.getTime() - lastSalary.getTime() < 40 * 24 * 60 * 60 * 1000) {
+      return FinanceEngine.normalizeToMidnight(lastSalary);
+    }
+    return paydayInfo.currentPeriodStartDate;
+  }
+
+  /**
    * Computes full deterministic financial telemetry for a user at a given date.
+   * With linked cards the limit follows the real balance ("balance" mode);
+   * without them it is planned from the monthly income ("income" mode).
    */
   public async getFinancialTelemetry(
     userId: string,
@@ -284,112 +347,211 @@ export class FinanceService {
   ): Promise<FinancialTelemetry | null> {
     const profile = await this.getProfile(userId);
     if (!profile) return null;
+    const lang = (profile.language as SupportedLanguage) || "en";
 
-    const obligations = await this.getFixedObligations(userId);
-    const totalFixedObligations = obligations.reduce((sum, o) => sum + o.amount, 0);
+    // Variable bills (utilities) count with the amount learned from their payments
+    const obligations = await this.bank.getObligationsWithPayments(userId, currentDate);
+    const totalFixedObligations = obligations.reduce((sum, o) => sum + o.expectedAmount, 0);
     const totalDebtMinimums = obligations
       .filter((o) => o.category === "debt")
       .reduce((sum, o) => sum + o.amount, 0);
 
+    const scheduleOptions = {
+      scheduleType: profile.paydayScheduleType as PaydayScheduleType,
+      anchorDateStr: profile.paydayAnchorDate,
+      secondDayOfMonth: profile.paydaySecondDay,
+    };
     const paydayInfo = FinanceEngine.calculateDaysUntilPayday(
       currentDate,
       profile.paydayDayOfMonth,
-      {
-        scheduleType: profile.paydayScheduleType as PaydayScheduleType,
-        anchorDateStr: profile.paydayAnchorDate,
-        secondDayOfMonth: profile.paydaySecondDay,
-      }
+      scheduleOptions
     );
 
-    // Query extra incomes in current pay cycle
-    const extraIncomesRows = await this.db
-      .select()
-      .from(extraIncomes)
-      .where(
-        and(
-          eq(extraIncomes.userId, userId),
-          gte(extraIncomes.createdAt, paydayInfo.currentPeriodStartDate),
-          lte(extraIncomes.createdAt, new Date())
-        )
-      );
+    const tz = profile.timezone || "Europe/Kyiv";
+    const dayStart = startOfLocalDay(currentDate, tz);
+    const weekStart = startOfLocalWeek(currentDate, tz);
+    const upperBound = new Date(Math.max(Date.now(), currentDate.getTime()));
+    const { available, hasBalances } = await this.bank.getAvailableOnCards(userId);
+    const periodStart = hasBalances
+      ? (await this.getBudgetPeriodStart(userId, currentDate))!
+      : paydayInfo.currentPeriodStartDate;
 
-    const extraIncomesInPeriod = extraIncomesRows.reduce((acc, e) => acc + e.amount, 0);
-
-    const freeDisposable = FinanceEngine.calculateFreeDisposable(
-      profile.monthlyIncome,
-      totalFixedObligations,
-      profile.mandatorySavings,
-      extraIncomesInPeriod
+    const since = new Date(
+      Math.min(periodStart.getTime(), weekStart.getTime(), dayStart.getTime(), currentDate.getTime() - 40 * 86400000)
     );
-
-    // Sum all confirmed expenses in current pay cycle
-    const periodTransactions = await this.db
+    const recentTransactions = await this.db
       .select()
       .from(transactions)
       .where(
         and(
           eq(transactions.userId, userId),
-          gte(transactions.createdAt, paydayInfo.currentPeriodStartDate),
-          lte(transactions.createdAt, new Date())
+          gte(transactions.createdAt, since),
+          lte(transactions.createdAt, upperBound)
         )
       );
+    const at = (t: Transaction, from: Date) => t.createdAt.getTime() >= from.getTime();
+    const todayTxs = recentTransactions.filter((t) => at(t, dayStart));
+    const todaySpent = sumSpending(todayTxs);
+    const totalSpentInPeriod = sumSpending(recentTransactions.filter((t) => at(t, periodStart)));
+    const weeklySpent = sumSpending(recentTransactions.filter((t) => at(t, weekStart)));
 
-    const totalSpentInPeriod = periodTransactions
-      .filter((t) => t.status === "approved_spent" || t.status === "forced_override")
-      .reduce((acc, t) => acc + t.amount, 0);
-
-    const remainingFreeDisposable = Math.max(0, freeDisposable - totalSpentInPeriod);
+    const spentTodayByMember: Record<string, number> = {};
+    for (const tx of todayTxs) {
+      const amount = discretionaryAmount(tx);
+      if (amount === 0) continue;
+      const key = tx.memberId || "";
+      spentTodayByMember[key] = (spentTodayByMember[key] || 0) + amount;
+    }
 
     const savingsMode = (profile.savingsMode as SavingsMode) || "normal";
-    const { dailyLimit: dailySafeToSpend, savingsBufferCents } =
-      FinanceEngine.calculateDailyBudgetAndBuffer({
+    let monthlyIncome = profile.monthlyIncome;
+    let extraIncomesInPeriod = 0;
+    let freeDisposable: number;
+    let remainingFreeDisposable: number;
+    let dailySafeToSpend: number;
+    let savingsBufferCents: number;
+    let daysUntilPayday = paydayInfo.daysRemaining;
+    let nextPayday = paydayInfo.nextPaydayDate;
+    let bank: BankBudgetDetails | undefined;
+
+    if (hasBalances) {
+      // ===== BALANCE MODE: real money on the cards =====
+      const streams = deriveIncomeStreams(await this.bank.getSalaryRecords(userId, currentDate));
+      let fallbackDate = paydayInfo.nextPaydayDate;
+      if (streams.length === 0) {
+        // A large income shortly before payday means the salary came early: plan until the next one
+        const bigIncomeThreshold = Math.max(500000, Math.round(profile.monthlyIncome * 0.4));
+        const earlySalary = recentTransactions.some(
+          (t) =>
+            t.kind === "income" &&
+            t.direction === "in" &&
+            t.amount >= bigIncomeThreshold &&
+            t.createdAt.getTime() >= fallbackDate.getTime() - 7 * 86400000
+        );
+        if (earlySalary) {
+          fallbackDate = FinanceEngine.calculateDaysUntilPayday(fallbackDate, profile.paydayDayOfMonth, scheduleOptions)
+            .nextPaydayDate;
+        }
+      }
+
+      const monthStart = new Date(currentDate.getFullYear(), currentDate.getMonth(), 1);
+      const savedThisMonth = recentTransactions
+        .filter((t) => t.kind === "savings" && at(t, monthStart) && t.status === "approved_spent")
+        .reduce((sum, t) => sum + (t.direction === "out" ? t.amount : -t.amount), 0);
+      const savingsReserve = Math.max(0, profile.mandatorySavings - savedThisMonth);
+
+      const cashflowObligations = obligations
+        .filter((o) => o.source !== "credit_limit")
+        .map((o) => ({
+          id: o.id,
+          name: o.name,
+          amount: o.expectedAmount,
+          dueDayOfMonth: o.dueDayOfMonth,
+          paidPeriods: o.paidPeriods,
+          paidAmounts: o.paidAmounts,
+          variable: o.isVariable,
+        }));
+
+      // Only card spending is already reflected in the balance; add it back for a stable daily limit
+      const spentTodayOnCards = sumSpending(todayTxs.filter((t) => t.source === "monobank"));
+
+      const budget = computeBalanceBudget({
+        today: currentDate,
+        availableNow: available,
+        spentToday: spentTodayOnCards,
+        incomeStreams: streams,
+        fallbackPayday: {
+          date: fallbackDate,
+          label: t(lang, "payday_label"),
+          amount: profile.monthlyIncome,
+        },
+        obligations: cashflowObligations,
+        savingsReserve,
+        savingsMode,
+        customDailyLimit: profile.customDailyLimit,
+      });
+
+      if (streams.length > 0) {
+        monthlyIncome = streams.reduce((sum, s) => sum + s.expectedAmount, 0);
+      }
+      extraIncomesInPeriod = recentTransactions
+        .filter((t) => t.kind === "income" && !t.isSalary && at(t, periodStart) && t.status === "approved_spent")
+        .reduce((sum, t) => sum + t.amount, 0);
+
+      freeDisposable = budget.freeUntilBinding;
+      remainingFreeDisposable = Math.max(0, budget.freeUntilBinding - todaySpent);
+      dailySafeToSpend = budget.dailyLimit;
+      savingsBufferCents = budget.savingsBufferCents;
+      daysUntilPayday = budget.daysRemaining;
+      nextPayday = budget.bindingDate;
+      bank = {
+        availableOnCards: available,
+        reservedObligations: budget.reservedObligations,
+        savingsReserve,
+        bindingLabel: budget.bindingLabel,
+        salaryRecognized: streams.length > 0,
+        unallocatedCash: await this.bank.getUnallocatedCash(userId, currentDate),
+        upcomingIncomes: budget.incomes.map((e) => ({ label: e.label, amount: e.amount, date: e.date })),
+        upcomingObligations: budget.obligations.map((e) => ({
+          id: e.obligationId,
+          label: e.label,
+          amount: e.amount,
+          date: e.date,
+          overdue: e.overdue,
+        })),
+      };
+    } else {
+      // ===== INCOME MODE: planned from the monthly income =====
+      const extraIncomesRows = await this.db
+        .select()
+        .from(extraIncomes)
+        .where(
+          and(
+            eq(extraIncomes.userId, userId),
+            gte(extraIncomes.createdAt, paydayInfo.currentPeriodStartDate),
+            lte(extraIncomes.createdAt, upperBound)
+          )
+        );
+      extraIncomesInPeriod = extraIncomesRows.reduce((acc, e) => acc + e.amount, 0);
+
+      freeDisposable = FinanceEngine.calculateFreeDisposable(
+        profile.monthlyIncome,
+        totalFixedObligations,
+        profile.mandatorySavings,
+        extraIncomesInPeriod
+      );
+      remainingFreeDisposable = Math.max(0, freeDisposable - totalSpentInPeriod);
+
+      // The daily limit is fixed at the start of the day: today's purchases do not shrink it
+      const spentBeforeToday = totalSpentInPeriod - sumSpending(todayTxs.filter((t) => at(t, periodStart)));
+      const budget = FinanceEngine.calculateDailyBudgetAndBuffer({
         freeDisposableTotal: freeDisposable,
-        remainingFreeDisposable,
+        remainingFreeDisposable: Math.max(0, freeDisposable - spentBeforeToday),
         daysRemaining: paydayInfo.daysRemaining,
         savingsMode,
         customDailyLimitCents: profile.customDailyLimit,
       });
+      dailySafeToSpend = budget.dailyLimit;
+      savingsBufferCents = budget.savingsBufferCents;
+    }
 
-    // Calculate current week spent (from Monday 00:00)
-    const dayOfWeek = currentDate.getDay();
-    const diffToMonday = (dayOfWeek + 6) % 7;
-    const monday = new Date(currentDate);
-    monday.setDate(currentDate.getDate() - diffToMonday);
-    monday.setHours(0, 0, 0, 0);
+    const { weeklyLimit, weeklyRemaining } = FinanceEngine.calculateWeeklyMetrics(dailySafeToSpend, weeklySpent);
+    const remainingToday = Math.max(0, dailySafeToSpend - todaySpent);
 
-    const weeklySpent = periodTransactions
-      .filter(
-        (t) =>
-          (t.status === "approved_spent" || t.status === "forced_override") &&
-          new Date(t.createdAt).getTime() >= monday.getTime()
-      )
-      .reduce((acc, t) => acc + t.amount, 0);
+    // Keep the per-day record (used by streaks) in sync with the computed numbers
+    await this.syncDailyBudget(userId, this.getTodayDateString(currentDate, tz), dailySafeToSpend, todaySpent);
 
-    const { weeklyLimit, weeklyRemaining } = FinanceEngine.calculateWeeklyMetrics(
-      dailySafeToSpend,
-      weeklySpent
-    );
-
-    // Retrieve or create today's daily budget record
-    const todayStr = this.getTodayDateString(currentDate, profile.timezone);
-    const todayBudget = await this.getOrCreateDailyBudget(userId, todayStr, dailySafeToSpend);
-
-    const todaySpent = todayBudget.spentAmount;
-    const remainingToday = Math.max(0, todayBudget.baseAllowance - todaySpent);
-
-    // Total saved capital tally
     const savedRecords = await this.db
       .select({ total: sum(savedCapital.amount) })
       .from(savedCapital)
       .where(eq(savedCapital.userId, userId));
-
     const totalSavedCapital = savedRecords[0]?.total ? Number(savedRecords[0].total) : 0;
 
     return {
       currency: profile.currency,
       timezone: profile.timezone,
-      language: (profile.language as SupportedLanguage) || "en",
-      monthlyIncome: profile.monthlyIncome,
+      language: lang,
+      monthlyIncome,
       extraIncomesInPeriod,
       mandatorySavings: profile.mandatorySavings,
       savingsMode,
@@ -402,8 +564,8 @@ export class FinanceService {
       freeDisposableIncome: freeDisposable,
       totalSpentInPeriod,
       remainingFreeDisposable,
-      daysUntilPayday: paydayInfo.daysRemaining,
-      nextPayday: paydayInfo.nextPaydayDate,
+      daysUntilPayday,
+      nextPayday,
       dailySafeToSpend,
       todaySpent,
       remainingToday,
@@ -412,7 +574,21 @@ export class FinanceService {
       streakCount: profile.streakCount,
       paydayScheduleType: (profile.paydayScheduleType as PaydayScheduleType) || "monthly",
       isFloatingPayday: paydayInfo.isFloatingPayday,
+      budgetMode: hasBalances ? "balance" : "income",
+      bank,
+      spentTodayByMember,
     };
+  }
+
+  private async syncDailyBudget(userId: string, dateStr: string, allowance: number, spent: number): Promise<void> {
+    const budget = await this.getOrCreateDailyBudget(userId, dateStr, allowance);
+    const isOverdrawn = spent > allowance;
+    if (budget.baseAllowance !== allowance || budget.spentAmount !== spent || budget.isOverdrawn !== isOverdrawn) {
+      await this.db
+        .update(dailyBudgets)
+        .set({ baseAllowance: allowance, spentAmount: spent, isOverdrawn })
+        .where(eq(dailyBudgets.id, budget.id));
+    }
   }
 
   public async getOrCreateDailyBudget(
@@ -469,11 +645,14 @@ export class FinanceService {
     amountCents: number;
     itemName: string;
     category?: string;
+    /** Household member who typed it. */
+    memberId?: string;
   }): Promise<Transaction> {
     const [tx] = await this.db
       .insert(transactions)
       .values({
         userId: params.userId,
+        memberId: params.memberId ?? params.userId,
         amount: params.amountCents,
         itemName: params.itemName,
         category: params.category || "general",
@@ -494,6 +673,7 @@ export class FinanceService {
     return rows[0] || null;
   }
 
+  /** Last purchase typed in the chat (card operations are corrected with their own buttons). */
   public async getLastActiveTransaction(userId: string): Promise<Transaction | null> {
     const rows = await this.db
       .select()
@@ -501,12 +681,57 @@ export class FinanceService {
       .where(
         and(
           eq(transactions.userId, userId),
-          eq(transactions.status, "approved_spent")
+          eq(transactions.status, "approved_spent"),
+          ne(transactions.source, "monobank")
         )
       )
       .orderBy(desc(transactions.createdAt))
       .limit(1);
     return rows[0] || null;
+  }
+
+  /**
+   * A typed purchase is usually paid with cash that was already counted at the ATM:
+   * that part is marked as covered so it is not spent twice.
+   */
+  private async cashCoverage(tx: Transaction): Promise<number> {
+    if (tx.source === "monobank" || tx.kind !== "expense") return 0;
+    return Math.min(tx.amount, await this.bank.getUnallocatedCash(tx.userId));
+  }
+
+  /** A card payment with this amount in the last two hours (a typed purchase may repeat it). */
+  public async findRecentCardPayment(userId: string, amountCents: number): Promise<Transaction | null> {
+    const rows = await this.db
+      .select()
+      .from(transactions)
+      .where(
+        and(
+          eq(transactions.userId, userId),
+          eq(transactions.source, "monobank"),
+          eq(transactions.kind, "expense"),
+          eq(transactions.amount, amountCents),
+          gte(transactions.createdAt, new Date(Date.now() - 2 * 60 * 60 * 1000))
+        )
+      )
+      .orderBy(desc(transactions.createdAt))
+      .limit(1);
+    return rows[0] ?? null;
+  }
+
+  /** Drops a typed purchase that turned out to be a duplicate (not counted as "saved"). */
+  public async discardPendingTransaction(transactionId: number, userId: string): Promise<boolean> {
+    const rows = await this.db
+      .update(transactions)
+      .set({ status: "cancelled_mistake" })
+      .where(
+        and(
+          eq(transactions.id, transactionId),
+          eq(transactions.userId, userId),
+          eq(transactions.status, "pending_approval")
+        )
+      )
+      .returning();
+    return rows.length > 0;
   }
 
   public async approveTransaction(transactionId: number): Promise<Transaction | null> {
@@ -515,26 +740,9 @@ export class FinanceService {
 
     const [updatedTx] = await this.db
       .update(transactions)
-      .set({ status: "approved_spent" })
+      .set({ status: "approved_spent", cashCovered: await this.cashCoverage(tx) })
       .where(eq(transactions.id, transactionId))
       .returning();
-
-    const profile = await this.getProfile(tx.userId);
-    const tz = profile?.timezone || "Europe/Kyiv";
-    const todayStr = this.getTodayDateString(tx.createdAt, tz);
-
-    const telemetry = await this.getFinancialTelemetry(tx.userId, tx.createdAt);
-    const dsts = telemetry ? telemetry.dailySafeToSpend : tx.amount;
-    const dailyBudget = await this.getOrCreateDailyBudget(tx.userId, todayStr, dsts);
-
-    const newSpent = dailyBudget.spentAmount + tx.amount;
-    await this.db
-      .update(dailyBudgets)
-      .set({
-        spentAmount: newSpent,
-        isOverdrawn: newSpent > dailyBudget.baseAllowance,
-      })
-      .where(eq(dailyBudgets.id, dailyBudget.id));
 
     return updatedTx;
   }
@@ -580,34 +788,16 @@ export class FinanceService {
       .set({
         status: "forced_override",
         isImpulseOverride: true,
+        cashCovered: tx.status === "pending_approval" ? await this.cashCoverage(tx) : tx.cashCovered,
       })
       .where(eq(transactions.id, transactionId))
       .returning();
 
-    const profile = await this.getProfile(tx.userId);
-    const tz = profile?.timezone || "Europe/Kyiv";
-    const todayStr = this.getTodayDateString(tx.createdAt, tz);
-
-    const telemetry = await this.getFinancialTelemetry(tx.userId, tx.createdAt);
-    const dsts = telemetry ? telemetry.dailySafeToSpend : tx.amount;
-    const dailyBudget = await this.getOrCreateDailyBudget(tx.userId, todayStr, dsts);
-
-    const newSpent = dailyBudget.spentAmount + tx.amount;
-    await this.db
-      .update(dailyBudgets)
-      .set({
-        spentAmount: newSpent,
-        isOverdrawn: true,
-      })
-      .where(eq(dailyBudgets.id, dailyBudget.id));
-
     // Reset streak on forced override
-    if (profile) {
-      await this.db
-        .update(financialProfile)
-        .set({ streakCount: 0 })
-        .where(eq(financialProfile.userId, tx.userId));
-    }
+    await this.db
+      .update(financialProfile)
+      .set({ streakCount: 0 })
+      .where(eq(financialProfile.userId, tx.userId));
 
     await this.db
       .update(impulseCooldowns)
@@ -632,31 +822,10 @@ export class FinanceService {
 
     const [revertedTx] = await this.db
       .update(transactions)
-      .set({ status: "cancelled_mistake" })
+      .set({ status: "cancelled_mistake", obligationId: null })
       .where(eq(transactions.id, transactionId))
       .returning();
-
-    const profile = await this.getProfile(userId);
-    const tz = profile?.timezone || "Europe/Kyiv";
-    const todayStr = this.getTodayDateString(tx.createdAt, tz);
-
-    const existingBudget = await this.db
-      .select()
-      .from(dailyBudgets)
-      .where(and(eq(dailyBudgets.userId, userId), eq(dailyBudgets.date, todayStr)))
-      .limit(1);
-
-    if (existingBudget.length > 0) {
-      const budget = existingBudget[0];
-      const newSpent = Math.max(0, budget.spentAmount - tx.amount);
-      await this.db
-        .update(dailyBudgets)
-        .set({
-          spentAmount: newSpent,
-          isOverdrawn: newSpent > budget.baseAllowance,
-        })
-        .where(eq(dailyBudgets.id, budget.id));
-    }
+    await this.db.delete(obligationPayments).where(eq(obligationPayments.transactionId, transactionId));
 
     return revertedTx;
   }
@@ -668,6 +837,56 @@ export class FinanceService {
       .where(eq(transactions.userId, userId))
       .orderBy(desc(transactions.createdAt))
       .limit(limit);
+  }
+
+  /** Category of a purchase typed by hand (bank operations use bank.setCategory, which also learns). */
+  public async updateTransactionCategory(id: number, userId: string, category: string): Promise<boolean> {
+    const rows = await this.db
+      .update(transactions)
+      .set({ category })
+      .where(and(eq(transactions.id, id), eq(transactions.userId, userId)))
+      .returning();
+    return rows.length > 0;
+  }
+
+  /** A page of the operations feed, newest first. */
+  public async listTransactions(
+    userId: string,
+    options: {
+      offset?: number;
+      limit?: number;
+      memberId?: string | null;
+      filter?: "all" | "spending" | "income" | "other";
+      query?: string | null;
+      category?: string | null;
+    } = {}
+  ): Promise<Transaction[]> {
+    const conditions = [eq(transactions.userId, userId), ne(transactions.status, "pending_approval")];
+    if (options.memberId) conditions.push(eq(transactions.memberId, options.memberId));
+    if (options.category) conditions.push(eq(transactions.category, options.category));
+    if (options.filter === "spending") {
+      conditions.push(inArray(transactions.kind, ["expense", "refund", "cash_withdrawal"]));
+    } else if (options.filter === "income") {
+      conditions.push(eq(transactions.kind, "income"));
+    } else if (options.filter === "other") {
+      conditions.push(inArray(transactions.kind, ["transfer", "savings"]));
+    }
+    const rows = await this.db
+      .select()
+      .from(transactions)
+      .where(and(...conditions))
+      .orderBy(desc(transactions.createdAt), desc(transactions.id));
+    const query = options.query?.trim().toLowerCase();
+    const filtered = query ? rows.filter((r) => r.itemName.toLowerCase().includes(query)) : rows;
+    const offset = Math.max(0, options.offset ?? 0);
+    return filtered.slice(offset, offset + Math.min(100, Math.max(1, options.limit ?? 30)));
+  }
+
+  public async getTransactionsBetween(userId: string, from: Date, to: Date): Promise<Transaction[]> {
+    return this.db
+      .select()
+      .from(transactions)
+      .where(and(eq(transactions.userId, userId), gte(transactions.createdAt, from), lte(transactions.createdAt, to)));
   }
 
   // ==========================================
@@ -727,6 +946,32 @@ export class FinanceService {
     return updated;
   }
 
+  /** Goal progress follows a Monobank jar: whatever you put there counts towards the goal. */
+  public async linkGoalToJar(goalId: number, userId: string, jarAccountRef: number | null): Promise<FinancialGoal | null> {
+    const goal = await this.getGoal(goalId, userId);
+    if (!goal) return null;
+    if (jarAccountRef !== null) {
+      const jar = await this.getMonobankAccount(jarAccountRef, userId);
+      if (!jar || !jar.isJar) return null;
+    }
+    await this.db.update(financialGoals).set({ jarAccountRef }).where(eq(financialGoals.id, goalId));
+    await this.syncJarGoals(userId);
+    return this.getGoal(goalId, userId);
+  }
+
+  public async syncJarGoals(userId: string): Promise<void> {
+    const goals = (await this.getGoals(userId)).filter((g) => g.jarAccountRef);
+    if (goals.length === 0) return;
+    const accounts = await this.bank.getAccounts(userId);
+    for (const goal of goals) {
+      const jar = accounts.find((a) => a.id === goal.jarAccountRef);
+      if (!jar || jar.balance === null) continue;
+      const amount = currencyRates.toUah(jar.balance, jar.currencyCode);
+      if (amount === null || amount === goal.currentAmount) continue;
+      await this.db.update(financialGoals).set({ currentAmount: amount }).where(eq(financialGoals.id, goal.id));
+    }
+  }
+
   public async deleteGoal(goalId: number, userId: string): Promise<boolean> {
     const result = await this.db
       .delete(financialGoals)
@@ -776,22 +1021,11 @@ export class FinanceService {
     totalSpent: number;
     savedCapitalCents: number;
     savedCount: number;
+    /** Spending per household member (Telegram ID; "" for entries without one). */
+    byMember: Record<string, number>;
   }> {
     const profile = await this.getProfile(userId);
-    let start = startDate;
-
-    if (!start && profile) {
-      const paydayInfo = FinanceEngine.calculateDaysUntilPayday(
-        endDate,
-        profile.paydayDayOfMonth,
-        {
-          scheduleType: profile.paydayScheduleType as PaydayScheduleType,
-          anchorDateStr: profile.paydayAnchorDate,
-          secondDayOfMonth: profile.paydaySecondDay,
-        }
-      );
-      start = paydayInfo.currentPeriodStartDate;
-    }
+    const start = startDate ?? (await this.getBudgetPeriodStart(userId, endDate)) ?? undefined;
 
     const txRows = await this.db
       .select()
@@ -804,54 +1038,46 @@ export class FinanceService {
         )
       );
 
-    const validTxs = txRows.filter(
-      (t) => t.status === "approved_spent" || t.status === "forced_override"
-    );
-
     const savedTxs = txRows.filter((t) => t.status === "cancelled_saved");
     const savedCapitalCents = savedTxs.reduce((acc, t) => acc + t.amount, 0);
     const savedCount = savedTxs.length;
 
-    const totalSpent = validTxs.reduce((acc, t) => acc + t.amount, 0);
-    const categoryMap = new Map<
-      string,
-      { amount: number; count: number; items: string[] }
-    >();
-
     const currency = profile?.currency || "UAH";
+    const totals = spendingByCategory(txRows);
+    const totalSpent = Array.from(totals.values()).reduce((a, b) => a + b, 0);
 
-    for (const tx of validTxs) {
-      const cat = tx.category || "general";
-      const existing = categoryMap.get(cat) || {
-        amount: 0,
-        count: 0,
-        items: [],
-      };
-      existing.amount += tx.amount;
-      existing.count += 1;
-      const formattedItem = `${tx.itemName} (${FinanceEngine.formatCents(tx.amount, currency)})`;
-      if (!existing.items.includes(formattedItem)) {
-        existing.items.push(formattedItem);
+    const byMember: Record<string, number> = {};
+    const counts = new Map<string, number>();
+    const samples = new Map<string, string[]>();
+    for (const tx of [...txRows].sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())) {
+      if (!isCounted(tx)) continue;
+      const amount = sumSpending([tx], false);
+      if (amount !== 0) {
+        const key = tx.memberId || "";
+        byMember[key] = (byMember[key] || 0) + amount;
       }
-      categoryMap.set(cat, existing);
+      const cat = tx.kind === "cash_withdrawal" ? "cash" : tx.obligationId ? "bills" : tx.category || "general";
+      if (tx.kind !== "expense" && tx.kind !== "cash_withdrawal") continue;
+      counts.set(cat, (counts.get(cat) || 0) + 1);
+      const formattedItem = `${tx.itemName} (${FinanceEngine.formatCents(tx.amount, currency)})`;
+      const list = samples.get(cat) || [];
+      if (!list.includes(formattedItem)) list.push(formattedItem);
+      samples.set(cat, list);
     }
 
     const stats: CategoryStat[] = [];
-    for (const [cat, data] of categoryMap.entries()) {
-      const percentage = totalSpent > 0 ? Math.round((data.amount / totalSpent) * 100) : 0;
+    for (const [cat, amount] of totals.entries()) {
       stats.push({
         category: cat,
-        amountCents: data.amount,
-        percentage,
-        count: data.count,
-        sampleItems: data.items.slice(-3), // Show up to 3 most recent unique items
+        amountCents: amount,
+        percentage: totalSpent > 0 ? Math.round((amount / totalSpent) * 100) : 0,
+        count: counts.get(cat) || 0,
+        sampleItems: (samples.get(cat) || []).slice(-3), // up to 3 most recent unique items
       });
     }
-
-    // Sort descending by amount
     stats.sort((a, b) => b.amountCents - a.amountCents);
 
-    return { stats, totalSpent, savedCapitalCents, savedCount };
+    return { stats, totalSpent, savedCapitalCents, savedCount, byMember };
   }
 
   // ==========================================
@@ -867,6 +1093,9 @@ export class FinanceService {
     if (profile.lastStreakDate === todayStr) {
       return profile.streakCount;
     }
+
+    // Recomputes today's record (allowance and spending) before it is judged
+    await this.getFinancialTelemetry(userId);
 
     // Check today's budget
     const todayBudget = await this.db
@@ -955,11 +1184,22 @@ export class FinanceService {
     maskedPan?: string;
     currencyCode?: number;
     lastSyncTime?: number;
+    memberId?: string;
+    iban?: string;
+    balance?: number;
+    creditLimit?: number;
+    isJar?: boolean;
   }): Promise<MonobankAccount> {
     const [created] = await this.db
       .insert(monobankAccounts)
       .values({
         userId: params.userId,
+        memberId: params.memberId ?? params.userId,
+        iban: params.iban ?? null,
+        balance: params.balance ?? null,
+        creditLimit: params.creditLimit ?? 0,
+        balanceUpdatedAt: params.balance !== undefined ? Math.floor(Date.now() / 1000) : null,
+        isJar: params.isJar ?? false,
         token: encryptSecret(params.token.trim()),
         accountName: params.accountName.trim(),
         accountId: params.accountId,
@@ -1015,8 +1255,8 @@ export class FinanceService {
   }
 
   /**
-   * Records a confirmed Monobank card expense, updates daily budget, and returns telemetry context.
-   * Deduplicates by externalId.
+   * Records a card expense directly (deduplicated by externalId).
+   * The sync scheduler uses bank.recordOperation(); this is kept for simple imports and tests.
    */
   public async recordMonobankExpense(params: {
     userId: string;
@@ -1026,25 +1266,22 @@ export class FinanceService {
     externalId: string;
     cardLabel: string;
     transactionDate?: Date;
+    memberId?: string;
   }): Promise<{ transaction: Transaction; dsts: number; remainingToday: number } | null> {
-    // 1. Check deduplication
     const existing = await this.db
       .select()
       .from(transactions)
       .where(eq(transactions.externalId, params.externalId))
       .limit(1);
-
     if (existing.length > 0) {
       return null;
     }
 
-    const txDate = params.transactionDate || new Date();
-
-    // 2. Insert transaction
     const [tx] = await this.db
       .insert(transactions)
       .values({
         userId: params.userId,
+        memberId: params.memberId ?? null,
         amount: params.amountCents,
         itemName: params.itemName,
         category: params.category || "general",
@@ -1053,43 +1290,27 @@ export class FinanceService {
         externalId: params.externalId,
         source: "monobank",
         cardLabel: params.cardLabel,
-        createdAt: txDate,
+        kind: "expense",
+        direction: "out",
+        createdAt: params.transactionDate || new Date(),
       })
       .returning();
 
-    // 3. Update daily budget
-    const profile = await this.getProfile(params.userId);
-    const tz = profile?.timezone || "Europe/Kyiv";
-    const todayStr = this.getTodayDateString(txDate, tz);
-
-    const telemetry = await this.getFinancialTelemetry(params.userId, txDate);
-    const dsts = telemetry ? telemetry.dailySafeToSpend : params.amountCents;
-    const dailyBudget = await this.getOrCreateDailyBudget(params.userId, todayStr, dsts);
-
-    const newSpent = dailyBudget.spentAmount + params.amountCents;
-    await this.db
-      .update(dailyBudgets)
-      .set({
-        spentAmount: newSpent,
-        isOverdrawn: newSpent > dailyBudget.baseAllowance,
-      })
-      .where(eq(dailyBudgets.id, dailyBudget.id));
-
-    const remainingToday = Math.max(0, dsts - newSpent);
-
+    const telemetry = await this.getFinancialTelemetry(params.userId);
     return {
       transaction: tx,
-      dsts,
-      remainingToday,
+      dsts: telemetry?.dailySafeToSpend ?? 0,
+      remainingToday: telemetry?.remainingToday ?? 0,
     };
   }
 
   /**
-   * Scans all linked Monobank accounts for active credit limits, recurring installments,
-   * and loans (Sense Bank, A-Bank, Monobank installments).
+   * Finds credit limits in use, installments and loan payments in the linked cards.
+   * Works from the stored balances and the last 35 days of imported operations,
+   * so it never competes with the sync for Monobank's one-request-per-minute limit.
    */
   public async scanUserMonobankCredits(userId: string): Promise<DetectedCreditItem[]> {
-    const accounts = await this.getMonobankAccounts(userId);
+    const accounts = (await this.getMonobankAccounts(userId)).filter((a) => !a.isJar);
     if (accounts.length === 0) {
       return [];
     }
@@ -1099,81 +1320,39 @@ export class FinanceService {
     const profile = await this.getProfile(userId);
     const lang = (profile?.language as SupportedLanguage) || "en";
 
-    const nowSec = Math.floor(Date.now() / 1000);
-    const fromSec = nowSec - 30 * 86400; // 30 days back (Monobank API strict limit is 31 days)
+    const since = new Date(Date.now() - 35 * 24 * 60 * 60 * 1000);
+    const rows = await this.db
+      .select()
+      .from(transactions)
+      .where(and(eq(transactions.userId, userId), eq(transactions.source, "monobank"), gte(transactions.createdAt, since)));
 
-    const allStatements: (MonobankStatementItem & { cardLabel?: string })[] = [];
-
-    for (const acc of accounts) {
-      try {
-        const stmt = await MonobankService.getStatement({
-          token: acc.token,
-          accountId: acc.accountId || "0",
-          fromSec,
-          toSec: nowSec,
-        });
-        const labeled = stmt.map((s) => ({
-          ...s,
-          cardLabel: acc.accountName || (acc.maskedPan ? `••${acc.maskedPan.slice(-4)}` : undefined),
-        }));
-        allStatements.push(...labeled);
-      } catch (err) {
-        console.warn(`[Monobank Scan] Statement fetch warning for account ${acc.id}:`, err);
-      }
-    }
-
-    const mappedAccounts: Array<{
-      id: string;
-      name: string;
-      creditLimit: number;
-      balance: number;
-      maskedPan?: string[] | null;
-    }> = [];
-
-    const tokenGroups = new Map<string, typeof accounts>();
-    for (const acc of accounts) {
-      const list = tokenGroups.get(acc.token) || [];
-      list.push(acc);
-      tokenGroups.set(acc.token, list);
-    }
-
-    for (const [token, accs] of tokenGroups.entries()) {
-      try {
-        const clientInfo = await MonobankService.getClientInfo(token);
-        for (const infoAcc of clientInfo.accounts) {
-          if (infoAcc.currencyCode === 980) {
-            const matchedLocal = accs.find(
-              (a) =>
-                a.accountId === infoAcc.id ||
-                a.accountId === "0" ||
-                (a.maskedPan && infoAcc.maskedPan?.includes(a.maskedPan))
-            );
-            const name = matchedLocal?.accountName || infoAcc.maskedPan?.[0] || t(lang, "mono_card_default_name");
-            mappedAccounts.push({
-              id: infoAcc.id,
-              name,
-              creditLimit: infoAcc.creditLimit,
-              balance: infoAcc.balance,
-              maskedPan: infoAcc.maskedPan,
-            });
-          }
-        }
-      } catch (err) {
-        console.warn(`[Monobank Scan] clientInfo fetch note:`, err);
-        for (const acc of accs) {
-          mappedAccounts.push({
-            id: acc.accountId,
-            name: acc.accountName,
-            creditLimit: 0,
-            balance: 0,
-          });
-        }
-      }
-    }
+    const statementItems: (MonobankStatementItem & { cardLabel?: string })[] = rows.map((r) => ({
+      id: r.externalId || String(r.id),
+      time: Math.floor(r.createdAt.getTime() / 1000),
+      description: r.itemName,
+      mcc: r.mcc ?? 0,
+      originalMcc: r.mcc ?? 0,
+      amount: r.direction === "out" ? -r.amount : r.amount,
+      operationAmount: r.direction === "out" ? -r.amount : r.amount,
+      currencyCode: 980,
+      commissionRate: 0,
+      cashbackAmount: 0,
+      balance: 0,
+      hold: r.isHold,
+      cardLabel: r.cardLabel ?? undefined,
+    }));
 
     return MonobankService.detectCreditsAndInstallments({
-      accounts: mappedAccounts,
-      statementItems: allStatements,
+      accounts: accounts
+        .filter((a) => a.currencyCode === 980 && a.balance !== null)
+        .map((a) => ({
+          id: a.accountId,
+          name: a.accountName,
+          creditLimit: a.creditLimit || 0,
+          balance: a.balance ?? 0,
+          maskedPan: a.maskedPan ? [a.maskedPan] : null,
+        })),
+      statementItems,
       existingDebts,
       lang,
     });
@@ -1195,6 +1374,9 @@ export class FinanceService {
       category: "debt",
       dueDayOfMonth,
       totalBalanceCents: item.totalBalanceCents ?? null,
+      source: item.sourceType,
+      // Next month's card payment with the same text is recognized as this installment
+      matchPattern: item.sourceType === "credit_limit" ? null : normalizeMerchant(item.rawDescription),
     });
   }
 

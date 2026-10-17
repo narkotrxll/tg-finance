@@ -1,5 +1,7 @@
 // Status dashboard, spending analytics, transaction history and undo.
-import type { Context } from "grammy";
+import { householdIdOf, memberIdOf } from "../../household-context.js";
+import { InlineKeyboard, type Context } from "grammy";
+import type { FinancialTelemetry } from "../../../engine/types.js";
 import type { FinanceService } from "../../../engine/service.js";
 import { FinanceEngine } from "../../../engine/finance.js";
 import { createStatsKeyboard, createStatusInlineKeyboard } from "../../keyboards.js";
@@ -14,19 +16,19 @@ import {
   t,
 } from "../../../i18n/translations.js";
 import { replyNotConfigured } from "./common.js";
+import { miniAppUrl } from "../../webapp-link.js";
 
 export async function showStatus(ctx: Context, financeService: FinanceService) {
-  const userId = String(ctx.from?.id);
-  if (userId) dialogueManager.clearSession(userId);
+  const userId = householdIdOf(ctx);
+  dialogueManager.clearSession(memberIdOf(ctx));
   const telemetry = await financeService.getFinancialTelemetry(userId);
 
   if (!telemetry) {
-    const defaultLang: SupportedLanguage = languageFromTelegram(ctx.from?.language_code);
-    await ctx.reply(t(defaultLang, "status_not_setup"), {
-      parse_mode: "Markdown",
-      reply_markup: createStatusInlineKeyboard(defaultLang),
-    });
+    await replyNotConfigured(ctx);
     return;
+  }
+  if (telemetry.budgetMode === "balance") {
+    return showBalanceStatus(ctx, financeService, telemetry);
   }
 
   const lang = (telemetry.language as SupportedLanguage) || "en";
@@ -128,9 +130,107 @@ export async function showStatus(ctx: Context, financeService: FinanceService) {
   });
 }
 
+/** Dashboard when the limit follows the real money on the cards. */
+async function showBalanceStatus(ctx: Context, financeService: FinanceService, telemetry: FinancialTelemetry) {
+  const userId = householdIdOf(ctx);
+  const lang = telemetry.language;
+  const cur = telemetry.currency;
+  const bank = telemetry.bank!;
+  const fmt = (cents: number) => FinanceEngine.formatCents(cents, cur);
+  const dateFmt = (d: Date) => d.toLocaleDateString(DATE_LOCALES[lang], { day: "numeric", month: "long" });
+
+  const lines: string[] = [t(lang, "status_title"), ""];
+  if (telemetry.streakCount > 0) lines.push(t(lang, "status_streak", { count: telemetry.streakCount }).trim());
+
+  lines.push(
+    t(lang, "bstatus_today", { remaining: fmt(telemetry.remainingToday), limit: fmt(telemetry.dailySafeToSpend) })
+  );
+  const over = telemetry.todaySpent - telemetry.dailySafeToSpend;
+  let spentLine = t(lang, "bstatus_spent_today", { spent: fmt(telemetry.todaySpent) });
+  const members = await financeService.household.getMembers(userId);
+  if (members.length > 1 && telemetry.spentTodayByMember) {
+    const parts = members
+      .map((m) => `${escapeMarkdown(m.displayName || "—")} ${fmt(telemetry.spentTodayByMember![m.userId] || 0)}`)
+      .join(" · ");
+    spentLine += ` (${parts})`;
+  }
+  lines.push(spentLine);
+  if (over > 0) lines.push(t(lang, "bstatus_over", { over: fmt(over) }));
+  lines.push("");
+
+  lines.push(
+    t(lang, "bstatus_until", {
+      date: dateFmt(telemetry.nextPayday),
+      label: escapeMarkdown(bank.bindingLabel || t(lang, "payday_label")),
+      days: telemetry.daysUntilPayday,
+    })
+  );
+  lines.push(
+    t(lang, "bstatus_week", { spent: fmt(telemetry.weeklySpent), limit: fmt(telemetry.weeklyLimit) })
+  );
+  lines.push("");
+
+  lines.push(t(lang, "bstatus_on_cards", { amount: fmt(bank.availableOnCards) }));
+  const bindingTime = telemetry.nextPayday.getTime();
+  const reserved = bank.upcomingObligations.filter((o) => o.date.getTime() < bindingTime);
+  if (reserved.length > 0) {
+    lines.push(t(lang, "bstatus_reserved_bills", { amount: fmt(bank.reservedObligations) }));
+    for (const o of reserved.slice(0, 6)) {
+      const when = o.overdue ? t(lang, "bstatus_bill_overdue") : dateFmt(o.date);
+      lines.push(`   • ${escapeMarkdown(o.label)} — ${fmt(o.amount)} (${when})`);
+    }
+  }
+  if (bank.savingsReserve > 0) {
+    lines.push(t(lang, "bstatus_savings_reserve", { amount: fmt(bank.savingsReserve) }));
+  }
+  const incomesBefore = bank.upcomingIncomes.filter((e) => e.date.getTime() < bindingTime && e.amount > 0);
+  for (const income of incomesBefore) {
+    lines.push(
+      t(lang, "bstatus_income_expected", {
+        label: escapeMarkdown(income.label),
+        amount: fmt(income.amount),
+        date: dateFmt(income.date),
+      })
+    );
+  }
+  lines.push(t(lang, "bstatus_free", { amount: fmt(Math.max(0, telemetry.freeDisposableIncome)) }));
+  if (telemetry.savingsBufferCents > 0) {
+    lines.push(t(lang, "bstatus_buffer", { amount: fmt(telemetry.savingsBufferCents) }));
+  }
+  if (bank.unallocatedCash > 0) {
+    lines.push(t(lang, "bstatus_cash", { amount: fmt(bank.unallocatedCash) }));
+  }
+  if (!bank.salaryRecognized) {
+    lines.push("", t(lang, "bstatus_salary_hint"));
+  }
+
+  const kb = new InlineKeyboard();
+  for (const o of reserved.filter((x) => x.overdue && x.id).slice(0, 3)) {
+    kb.text(t(lang, "obl_btn_mark_paid", { name: o.label }), `obl:paid:${o.id}`).row();
+  }
+  kb.text(t(lang, "menu_analytics"), "menu:stats")
+    .text(t(lang, "menu_goals"), "menu:goals")
+    .row()
+    .text(t(lang, "bstatus_btn_bills"), "menu:obligations")
+    .text(t(lang, "menu_monobank"), "menu:monobank")
+    .row()
+    .text(t(lang, "btn_refresh"), "menu:status");
+  const appUrl = miniAppUrl();
+  if (appUrl) kb.row().webApp(t(lang, "btn_open_app"), appUrl);
+
+  const message = lines.join("\n");
+  if (ctx.callbackQuery) {
+    try {
+      await ctx.editMessageText(message, { parse_mode: "Markdown", reply_markup: kb });
+      return;
+    } catch (e) {}
+  }
+  await ctx.reply(message, { parse_mode: "Markdown", reply_markup: kb });
+}
+
 export async function showStats(ctx: Context, financeService: FinanceService) {
-  const userId = String(ctx.from?.id);
-  if (userId) dialogueManager.clearSession(userId);
+  const userId = householdIdOf(ctx);
+  dialogueManager.clearSession(memberIdOf(ctx));
   const profile = await financeService.getProfile(userId);
   if (!profile) {
     await replyNotConfigured(ctx);
@@ -138,7 +238,7 @@ export async function showStats(ctx: Context, financeService: FinanceService) {
   }
 
   const lang = (profile.language as SupportedLanguage) || "en";
-  const { stats, totalSpent, savedCapitalCents, savedCount } =
+  const { stats, totalSpent, savedCapitalCents, savedCount, byMember } =
     await financeService.getCategoryStatistics(userId);
   const formattedTotal = FinanceEngine.formatCents(totalSpent, profile.currency);
 
@@ -172,6 +272,15 @@ export async function showStats(ctx: Context, financeService: FinanceService) {
   // 2. EXPENSES HEADER
   const header = `${t(lang, "stats_expenses_header")} *${formattedTotal}*\n\n`;
   message += header;
+
+  // Who spent how much, when the budget is shared
+  const members = await financeService.household.getMembers(userId);
+  if (members.length > 1) {
+    const parts = members
+      .map((m) => `${escapeMarkdown(m.displayName || "—")}: ${FinanceEngine.formatCents(byMember[m.userId] || 0, profile.currency)}`)
+      .join(" · ");
+    message += `👥 ${parts}\n\n`;
+  }
 
   // 3. DETAILED CATEGORIES BREAKDOWN WITH SAMPLE ITEMS
   for (const s of stats) {
@@ -228,8 +337,8 @@ export async function showStats(ctx: Context, financeService: FinanceService) {
 }
 
 export async function showHistory(ctx: Context, financeService: FinanceService) {
-  const userId = String(ctx.from?.id);
-  if (userId) dialogueManager.clearSession(userId);
+  const userId = householdIdOf(ctx);
+  dialogueManager.clearSession(memberIdOf(ctx));
   const profile = await financeService.getProfile(userId);
   if (!profile) {
     await replyNotConfigured(ctx);
@@ -243,6 +352,7 @@ export async function showHistory(ctx: Context, financeService: FinanceService) 
     return;
   }
 
+  const names = await financeService.household.getMemberNames(userId);
   let message = t(lang, "history_title") + "\n\n";
   for (const tx of txs) {
     const formatted = FinanceEngine.formatCents(tx.amount, profile.currency);
@@ -263,12 +373,26 @@ export async function showHistory(ctx: Context, financeService: FinanceService) 
       statusKey = "history_status_undone";
     }
 
+    // Card operations: show what kind of movement it was instead of the approval status
+    if (tx.source === "monobank" && tx.status === "approved_spent") {
+      const kindView: Record<string, [string, keyof TranslationDictionary]> = {
+        expense: ["💳", "history_kind_expense"],
+        refund: ["↩️", "history_kind_refund"],
+        income: [tx.isSalary ? "💼" : "💰", tx.isSalary ? "history_kind_salary" : "history_kind_income"],
+        transfer: ["🔁", "history_kind_transfer"],
+        savings: ["🫙", "history_kind_savings"],
+        cash_withdrawal: ["🏧", "history_kind_cash"],
+      };
+      [statusIcon, statusKey] = kindView[tx.kind] || kindView.expense;
+    }
+    const who = names.size > 1 && tx.memberId && names.get(tx.memberId) ? ` · ${escapeMarkdown(names.get(tx.memberId)!)}` : "";
+
     message +=
       t(lang, "history_item", {
         icon: statusIcon,
         item: escapeMarkdown(tx.itemName),
         amount: formatted,
-        status: t(lang, statusKey),
+        status: t(lang, statusKey) + who,
         date: tx.createdAt.toLocaleDateString(DATE_LOCALES[lang]),
       }) + "\n\n";
   }
@@ -277,8 +401,8 @@ export async function showHistory(ctx: Context, financeService: FinanceService) 
 }
 
 export async function undoLastTransaction(ctx: Context, financeService: FinanceService) {
-  const userId = String(ctx.from?.id);
-  if (userId) dialogueManager.clearSession(userId);
+  const userId = householdIdOf(ctx);
+  dialogueManager.clearSession(memberIdOf(ctx));
   const profile = await financeService.getProfile(userId);
   const lang = (profile?.language as SupportedLanguage) || languageFromTelegram(ctx.from?.language_code);
 
@@ -295,4 +419,42 @@ export async function undoLastTransaction(ctx: Context, financeService: FinanceS
     t(lang, "undo_success", { amount: formatted, item: escapeMarkdown(lastTx.itemName) }),
     { parse_mode: "Markdown" }
   );
+}
+
+/**
+ * "Income" button when cards are linked: incomes arrive by themselves, this shows them
+ * and lets you mark the salary (the budget then plans until the next one).
+ */
+export async function showIncomeOverview(ctx: Context, financeService: FinanceService) {
+  const userId = householdIdOf(ctx);
+  dialogueManager.clearSession(memberIdOf(ctx));
+  const profile = await financeService.getProfile(userId);
+  if (!profile) {
+    await replyNotConfigured(ctx);
+    return;
+  }
+  const lang = (profile.language as SupportedLanguage) || "en";
+  const since = new Date(Date.now() - 45 * 24 * 60 * 60 * 1000);
+  const incomes = (await financeService.getRecentTransactions(userId, 200)).filter(
+    (tx) => tx.kind === "income" && tx.status === "approved_spent" && tx.createdAt >= since
+  );
+  const names = await financeService.household.getMemberNames(userId);
+
+  let message = t(lang, "income_overview_title") + "\n\n";
+  if (incomes.length === 0) {
+    message += t(lang, "income_overview_empty");
+  } else {
+    for (const tx of incomes.slice(0, 12)) {
+      const who = names.size > 1 && tx.memberId && names.get(tx.memberId) ? ` · ${escapeMarkdown(names.get(tx.memberId)!)}` : "";
+      message += `${tx.isSalary ? "💼" : "💰"} ${escapeMarkdown(tx.itemName)} — *${FinanceEngine.formatCents(tx.amount, profile.currency)}* (${tx.createdAt.toLocaleDateString(DATE_LOCALES[lang])}${who})\n`;
+    }
+    message += "\n" + t(lang, "income_overview_hint");
+  }
+
+  const kb = new InlineKeyboard();
+  for (const tx of incomes.filter((x) => !x.isSalary).slice(0, 5)) {
+    kb.text(t(lang, "income_btn_mark_salary", { name: tx.itemName.slice(0, 24), amount: FinanceEngine.formatCents(tx.amount, profile.currency) }), `btx:sal2:${tx.id}`).row();
+  }
+  kb.text(t(lang, "settings_back_status"), "menu:status");
+  await ctx.reply(message, { parse_mode: "Markdown", reply_markup: kb });
 }

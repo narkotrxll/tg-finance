@@ -15,6 +15,13 @@ services:
     environment:
       # Database and encryption key live in ./data on your computer
       DATABASE_URL: /app/data/finance.db
+      # Days, weeks and paydays are counted in this time zone
+      TZ: Europe/Kyiv
+      # Webhook server (only used when PUBLIC_URL is set in .env)
+      HTTP_HOST: 0.0.0.0
+    ports:
+      # Only on this computer; a tunnel (e.g. Tailscale Funnel) makes it public
+      - "127.0.0.1:8787:8787"
     volumes:
       - ./data:/app/data
     extra_hosts:

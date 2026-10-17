@@ -291,12 +291,21 @@ describe("Monobank Multi-Card Integration & Shared Statistics", () => {
 
       const imported = await scheduler.syncAccount(account, { notify: true });
 
-      // Only the debit of -650 UAH should be imported as an expense
-      expect(imported).toBe(1);
-      expect(sentNotifications.length).toBe(1);
-      expect(sentNotifications[0]).toContain("ОПЛАТА");
+      // Both operations are stored: the debit as spending, the incoming transfer as income
+      expect(imported).toBe(2);
+      expect(sentNotifications.length).toBe(2);
       expect(sentNotifications[0]).toContain("WOG Заправка");
       expect(sentNotifications[0]).toContain("650");
+      expect(sentNotifications[1]).toContain("Надходження");
+      expect(sentNotifications[1]).toContain("500");
+
+      const history = await financeService.getRecentTransactions("user_poll");
+      expect(history.find((tx) => tx.externalId === "tx_monobank_mock_1")?.kind).toBe("expense");
+      expect(history.find((tx) => tx.externalId === "tx_monobank_mock_2")?.kind).toBe("income");
+
+      // Income is not spending: only the 650 UAH purchase counts today
+      const telemetry = await financeService.getFinancialTelemetry("user_poll");
+      expect(telemetry?.todaySpent).toBe(65000);
     });
 
     it("should prevent duplicate polling within the 60-second rate limit window", async () => {

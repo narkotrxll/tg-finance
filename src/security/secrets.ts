@@ -1,4 +1,4 @@
-import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
+import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -75,4 +75,12 @@ export function decryptSecret(value: string): string | null {
   } catch {
     return null;
   }
+}
+
+/**
+ * A stable secret derived from the encryption key (e.g. the hidden path of the Monobank webhook).
+ * Changes only when the encryption key changes.
+ */
+export function deriveSecret(label: string, length = 32): string {
+  return createHmac("sha256", getKey()).update(label).digest("hex").slice(0, length);
 }
