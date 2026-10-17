@@ -59,3 +59,39 @@ jobs:
         working-directory: apps/desktop
       - run: npm run build
         working-directory: apps/desktop
+
+  # A Windows installer to try every change with, kept as a workflow artifact (not a release)
+  desktop-installer:
+    runs-on: windows-latest
+    needs: desktop
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            apps/desktop/package-lock.json
+
+      - run: npm ci
+      - run: npx tsc -b packages/core
+      - run: npm ci
+        working-directory: apps/desktop
+      - run: npm run build
+        working-directory: apps/desktop
+      - run: npx electron-builder --win --x64 --publish never
+        working-directory: apps/desktop
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Bublik-Setup-windows
+          path: apps/desktop/dist/*.exe
+          if-no-files-found: error
+          retention-days: 14

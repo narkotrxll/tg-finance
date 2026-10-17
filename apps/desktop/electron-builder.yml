@@ -1,6 +1,7 @@
 # Installers for Windows (NSIS), macOS (DMG) and Linux (AppImage): `npm run dist` on each system.
 appId: io.github.narkotrxll.bublik
 productName: Bublik
+executableName: bublik
 copyright: Copyright (c) 2026 narkotrxll
 directories:
   output: dist
@@ -8,6 +9,10 @@ directories:
 files:
   - out/**
   - package.json
+  # better-sqlite3 runs from its prebuilt binary: leave out its C sources and the other systems' binaries.
+  - "!node_modules/better-sqlite3/{deps,src,binding.gyp}{,/**}"
+  - "!node_modules/better-sqlite3/prebuilds/!(${platform}-${arch}).node"
+  - "!node_modules/node-addon-api{,/**}"
 asar: true
 # The SQLite engine is a native module; it has to be a real file outside app.asar.
 asarUnpack:

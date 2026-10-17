@@ -39,6 +39,7 @@ function contentSecurityPolicy(): Plugin {
 
 export default defineConfig({
   main: {
+    // Only the native SQLite module stays outside the bundle; drizzle-orm is bundled and tree-shaken.
     plugins: [externalizeDepsPlugin()],
     resolve: {
       alias: [coreAlias, { find: "@shared", replacement: shared }],
