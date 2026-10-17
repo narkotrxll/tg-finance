@@ -4,7 +4,7 @@
 
 A Telegram bot that helps you stop overspending. Tell it your income and fixed bills — every day it tells you how much you can safely spend. When a purchase goes over the limit, it shows what it will cost your next days and suggests a pause, so you don't buy on impulse.
 
-![Node.js 20+](https://img.shields.io/badge/node-%3E%3D20-339933?logo=node.js&logoColor=white)
+![Node.js 22+](https://img.shields.io/badge/node-%3E%3D22-339933?logo=node.js&logoColor=white)
 ![License: MIT](https://img.shields.io/badge/license-MIT-blue)
 ![Languages](https://img.shields.io/badge/languages-EN%20%7C%20UK%20%7C%20RU-orange)
 
@@ -35,7 +35,7 @@ Then choose how to run it.
 
 ### Option 1. Windows, no command line
 
-1. Install [Node.js](https://nodejs.org) 20.19 or newer (the LTS button).
+1. Install [Node.js](https://nodejs.org) 22 or newer (the LTS button).
 2. Download the project: green **Code → Download ZIP** button, then unzip.
 3. Double-click `scripts\setup.bat` — it installs dependencies and asks a few questions.
 4. Run `scripts\run-bot.bat`. To start with Windows: `scripts\install-autostart.bat`.
@@ -199,7 +199,7 @@ The database is upgraded automatically on start; your data is kept.
 
 **"AI server is not reachable" in the log.** Ollama isn't running or the model isn't downloaded. The bot keeps working with templates; set `LLM_ENABLED=false` if you don't need AI.
 
-**`npm install` fails building `better-sqlite3`.** Use Node.js LTS (20 or 22), or Docker.
+**`npm install` fails building `better-sqlite3`.** Use Node.js LTS (22 or 24), or Docker.
 
 **Can I run it on a server or a Raspberry Pi?** Yes — Docker is the easiest; without AI the bot needs very few resources.
 

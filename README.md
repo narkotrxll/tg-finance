@@ -4,7 +4,7 @@
 
 Telegram-бот, который помогает не тратить лишнего. Вы указываете доход и обязательные платежи, а бот каждый день говорит, сколько можно безопасно потратить сегодня. Если покупка выходит за лимит, бот объясняет, во что она обойдётся, и предлагает паузу, чтобы решение принималось не на эмоциях.
 
-![Node.js 20+](https://img.shields.io/badge/node-%3E%3D20-339933?logo=node.js&logoColor=white)
+![Node.js 22+](https://img.shields.io/badge/node-%3E%3D22-339933?logo=node.js&logoColor=white)
 ![License: MIT](https://img.shields.io/badge/license-MIT-blue)
 ![Languages](https://img.shields.io/badge/languages-EN%20%7C%20UK%20%7C%20RU-orange)
 
@@ -35,7 +35,7 @@ Telegram-бот, который помогает не тратить лишне�
 
 ### Вариант 1. Windows, без командной строки
 
-1. Установите [Node.js](https://nodejs.org) версии 20.19 или новее (кнопка LTS).
+1. Установите [Node.js](https://nodejs.org) версии 22 или новее (кнопка LTS).
 2. Скачайте проект: зелёная кнопка **Code → Download ZIP**, затем распакуйте архив.
 3. Дважды щёлкните `scripts\setup.bat`. Мастер установит зависимости и задаст несколько вопросов.
 4. Запустите `scripts\run-bot.bat`. Чтобы бот стартовал вместе с Windows, запустите `scripts\install-autostart.bat`.
@@ -201,7 +201,7 @@ npm install && npm run build   # или: docker compose up -d --build
 
 **В логе «AI server is not reachable».** Ollama не запущена или не скачана модель. Бот при этом работает на шаблонах. Если ИИ не нужен, укажите `LLM_ENABLED=false`.
 
-**`npm install` падает с ошибкой сборки `better-sqlite3`.** Поставьте Node.js LTS (20 или 22) либо используйте Docker.
+**`npm install` падает с ошибкой сборки `better-sqlite3`.** Поставьте Node.js LTS (22 или 24) либо используйте Docker.
 
 **Можно ли запустить на сервере или Raspberry Pi?** Да. Удобнее всего через Docker, а без ИИ боту хватает очень мало ресурсов.
 
