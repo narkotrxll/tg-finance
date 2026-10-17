@@ -1,6 +1,9 @@
 // Day boundaries in the household's time zone (the server may run in UTC).
 
-function localParts(date: Date, timeZone: string): { y: number; m: number; d: number; h: number; mi: number; s: number } {
+function localParts(
+  date: Date,
+  timeZone: string
+): { y: number; m: number; d: number; h: number; mi: number; s: number } {
   const parts = new Intl.DateTimeFormat("en-US", {
     timeZone,
     hourCycle: "h23",

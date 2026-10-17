@@ -120,9 +120,7 @@ describe("New Features: Biweekly, Goals, Extra Income, Undo, What-If & Stats", (
       const telemetryAfter = await financeService.getFinancialTelemetry(userId);
       expect(telemetryAfter?.extraIncomesInPeriod).toBe(1000000);
       expect(telemetryAfter?.freeDisposableIncome).toBe(4000000);
-      expect(telemetryAfter?.dailySafeToSpend).toBeGreaterThan(
-        telemetryBefore!.dailySafeToSpend
-      );
+      expect(telemetryAfter?.dailySafeToSpend).toBeGreaterThan(telemetryBefore!.dailySafeToSpend);
     });
   });
 

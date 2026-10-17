@@ -31,9 +31,12 @@ export const en: TranslationDictionary = {
   mode_hardcore_name: "🔴 Hardcore (-35% to savings)",
   mode_custom_name: "✏️ Custom Daily Limit",
   savings_menu_title: "🎯 *SAVINGS MODES & LIMITS*",
-  savings_menu_desc_normal: "🟢 *Normal Mode (100% for living)*\nAll free money after obligations is distributed evenly until payday.",
-  savings_menu_desc_moderate: "🟡 *Moderate Savings (-15% reserve)*\n15% of free money is automatically locked into your untouchable safety fund.",
-  savings_menu_desc_hardcore: "🔴 *Hardcore Savings (-35% reserve)*\n35% of free money is frozen for rapid debt payoff or aggressive wealth building.",
+  savings_menu_desc_normal:
+    "🟢 *Normal Mode (100% for living)*\nAll free money after obligations is distributed evenly until payday.",
+  savings_menu_desc_moderate:
+    "🟡 *Moderate Savings (-15% reserve)*\n15% of free money is automatically locked into your untouchable safety fund.",
+  savings_menu_desc_hardcore:
+    "🔴 *Hardcore Savings (-35% reserve)*\n35% of free money is frozen for rapid debt payoff or aggressive wealth building.",
   savings_menu_desc_custom: "✏️ *Custom Limit ({limit}/day)*\nFixed daily allowance set manually by you.",
   savings_mode_set_confirm: "Limits mode updated: {mode}",
 
@@ -56,7 +59,8 @@ export const en: TranslationDictionary = {
   btn_delete: "🗑 Delete",
 
   status_title: "📊 *FINANCIAL DASHBOARD & TELEMETRY*",
-  status_not_setup: "⚙️ *Let's set up the budget!*\n\nThe best way is to link Monobank: the bot sees the money on the cards, purchases and the salary by itself — nothing to type.\nOr enter your income and payday manually.",
+  status_not_setup:
+    "⚙️ *Let's set up the budget!*\n\nThe best way is to link Monobank: the bot sees the money on the cards, purchases and the salary by itself — nothing to type.\nOr enter your income and payday manually.",
   status_streak: "🔥 *Discipline Streak:* *{count} days* without overdraft\n\n",
   status_payday_sched: "📅 *Payday Schedule:*\n• Type: *{type}*\n• Days until payday: *{days} days* (next: {date})\n\n",
   status_days_remaining: "• Days until payday: *{days} days*",
@@ -64,7 +68,8 @@ export const en: TranslationDictionary = {
   status_daily_spend_now: "👉 Available today: *{remaining}* (Daily limit: {allowance})",
   status_spent_today: "• Spent today: *{spent}*",
   status_rem_today: "• Remaining for today: *{remaining}*",
-  status_savings_mode_note: "🛡️ *Savings Mode:* {mode} (Reserved cushion: *{buffer}*)\n_Your daily budget is already adjusted to keep these savings safe._\n\n",
+  status_savings_mode_note:
+    "🛡️ *Savings Mode:* {mode} (Reserved cushion: *{buffer}*)\n_Your daily budget is already adjusted to keep these savings safe._\n\n",
   status_weekly_headline: "📆 *WEEKLY BUDGET (7 DAYS):*",
   status_weekly_limit: "• Weekly limit: *{limit}*",
   status_weekly_spent: "• Spent this week: *{spent}*",
@@ -84,27 +89,36 @@ export const en: TranslationDictionary = {
   sched_last_day: "End of month (floating)",
 
   wizard_cancelled: "❌ Action cancelled.",
-  wizard_custom_limit_prompt: "✏️ *CUSTOM DAILY LIMIT*\n\nEnter your desired daily spending limit as a number (e.g. *500* or *800*):\n_The difference will accumulate as your monthly savings._",
+  wizard_custom_limit_prompt:
+    "✏️ *CUSTOM DAILY LIMIT*\n\nEnter your desired daily spending limit as a number (e.g. *500* or *800*):\n_The difference will accumulate as your monthly savings._",
   wizard_custom_limit_success: "✅ *Custom daily limit set: {amount} per day!*\nYour daily safe budget is locked in.",
-  wizard_custom_limit_warning: "\n\n⚠️ *Warning:* Your current budget allows a maximum of *{max}* per day. At *{amount}*, you may run out of money before payday!",
-  wizard_custom_limit_savings: "\n\n🐖 *Savings Forecast:* By adhering to this limit, you will save approximately *+{amount}* by your next payday!",
-  undo_success: "↩️ *Purchase undone!*\n*{amount}* for \"*{item}*\" has been returned to your budget.",
+  wizard_custom_limit_warning:
+    "\n\n⚠️ *Warning:* Your current budget allows a maximum of *{max}* per day. At *{amount}*, you may run out of money before payday!",
+  wizard_custom_limit_savings:
+    "\n\n🐖 *Savings Forecast:* By adhering to this limit, you will save approximately *+{amount}* by your next payday!",
+  undo_success: '↩️ *Purchase undone!*\n*{amount}* for "*{item}*" has been returned to your budget.',
   undo_not_found: "ℹ️ No recent active purchase found to undo.",
   impulse_saved_title: "💡 *IMPULSE CONQUERED!*",
-  impulse_saved_body: "You consciously declined spending *{amount}* on \"*{item}*\".\nThis money is preserved for your financial freedom.\n🐖 Total saved capital: *{total}*!",
+  impulse_saved_body:
+    'You consciously declined spending *{amount}* on "*{item}*".\nThis money is preserved for your financial freedom.\n🐖 Total saved capital: *{total}*!',
   approved_spent_title: "✅ *STATUS: CONFIRMED*",
-  approved_spent_body: "Spent *{amount}* on \"*{item}*\" deducted from today's allowance.",
+  approved_spent_body: 'Spent *{amount}* on "*{item}*" deducted from today\'s allowance.',
   override_title: "⚠️ *FORCED OVERDRIVE RECORDED*",
-  override_body: "Purchase of *{amount}* for \"*{item}*\" logged despite exceeding limit.\nYour new reduced daily budget is *{newDsts}* per day. Streak reset.",
+  override_body:
+    'Purchase of *{amount}* for "*{item}*" logged despite exceeding limit.\nYour new reduced daily budget is *{newDsts}* per day. Streak reset.',
 
   debts_calc_btn: "🏔️ Snowball Payoff Plan",
   debts_snowball_title: "🏔️ *DEBT ELIMINATION PLANNER ({strategy})*",
-  debts_snowball_desc: "💡 *Milestone Roadmap:*\nEliminate debts sequentially to permanently unlock cashflow and boost your daily spending budget.\n",
-  debts_milestone_item: "🎯 *Step {step}: {name}*\n• Frees up: *+{freed}/mo* (`+{dailyBoost}/day` to your budget)\n• Cumulative freed cash: *{cumulativeFreed}/mo*\n• New free disposable income: *{newDisposable}/mo*\n",
+  debts_snowball_desc:
+    "💡 *Milestone Roadmap:*\nEliminate debts sequentially to permanently unlock cashflow and boost your daily spending budget.\n",
+  debts_milestone_item:
+    "🎯 *Step {step}: {name}*\n• Frees up: *+{freed}/mo* (`+{dailyBoost}/day` to your budget)\n• Cumulative freed cash: *{cumulativeFreed}/mo*\n• New free disposable income: *{newDisposable}/mo*\n",
   debts_freedom_title: "🚀 *FREEDOM MILESTONE (100% DEBT-FREE):*",
-  debts_freedom_body: "• Permanent monthly cashflow unlock: *+{monthly}/mo*\n• Daily safe spending jump: *+{daily}/day* (+{percent}% boost!)\n• Total debt service reduced to *0*!",
+  debts_freedom_body:
+    "• Permanent monthly cashflow unlock: *+{monthly}/mo*\n• Daily safe spending jump: *+{daily}/day* (+{percent}% boost!)\n• Total debt service reduced to *0*!",
   debts_acceleration_title: "⚡ *DEBT CRUSHER ACCELERATION:*\n_Want to be debt-free 2-3x faster?_",
-  debts_acceleration_body: "• In *🟡 Moderate savings mode*, you reserve *+{moderate}/mo* that can crush Step 1 directly.\n• In *🔴 Hardcore savings mode*, you reserve *+{hardcore}/mo* to accelerate payoff exponentially!",
+  debts_acceleration_body:
+    "• In *🟡 Moderate savings mode*, you reserve *+{moderate}/mo* that can crush Step 1 directly.\n• In *🔴 Hardcore savings mode*, you reserve *+{hardcore}/mo* to accelerate payoff exponentially!",
   debts_strat_snowball: "Snowball (Fastest Wins)",
   debts_strat_avalanche: "Avalanche (Max Savings)",
   debts_switch_strat_btn: "🔄 Switch to {strategy}",
@@ -119,21 +133,28 @@ export const en: TranslationDictionary = {
   // Monobank
   menu_monobank: "💳 Monobank Cards",
   mono_title: "💳 *MONOBANK MULTI-CARD INTEGRATION*",
-  mono_desc: "Link your Monobank cards — yours and your partner's. The bot sees balances, purchases, refunds and salaries, tells transfers between your cards and jar top-ups apart from spending, and plans the limit from the real money.",
+  mono_desc:
+    "Link your Monobank cards — yours and your partner's. The bot sees balances, purchases, refunds and salaries, tells transfers between your cards and jar top-ups apart from spending, and plans the limit from the real money.",
   mono_no_cards: "ℹ️ No cards linked yet.\nTap *Link Monobank* — one token links all your cards and jars.",
   mono_cards_list: "💳 *LINKED CARDS ({count}):*",
   mono_card_item: "• *{label}* ({maskedPan}) — Synced {syncAgo}",
   mono_btn_add: "➕ Link Monobank",
   mono_btn_sync: "🔄 Sync Now",
   mono_btn_delete: "🗑️ Remove Card",
-  mono_prompt_token: "🔗 *Linking Monobank*\n\n1. Open [api.monobank.ua](https://api.monobank.ua) and scan the QR code with the Monobank app.\n2. Copy your *personal token*.\n3. Send it here.\n\nOne token links all your cards and jars. I delete the message right away and keep the token encrypted. The token only reads statements — it cannot move money.\n\n/cancel — abort",
-  mono_invalid_token: "❌ Invalid token or access denied. Please check that you copied the complete token from api.monobank.ua and try again:",
-  mono_rate_limit: "⏳ Monobank API rate limit exceeded (max 1 request per 60 seconds). Please wait a moment and try again.",
-  mono_prompt_label: "🏷️ Card successfully verified!\n\nEnter a custom label for this card (e.g. *My Black Card*, *Girlfriend's Card*, *Shared Card*):",
-  mono_card_added_success: "✅ Card *{label}* ({maskedPan}) has been linked!\n\nPast 24-hour expenses were loaded into your budget, and new transactions will automatically synchronize and notify you.",
+  mono_prompt_token:
+    "🔗 *Linking Monobank*\n\n1. Open [api.monobank.ua](https://api.monobank.ua) and scan the QR code with the Monobank app.\n2. Copy your *personal token*.\n3. Send it here.\n\nOne token links all your cards and jars. I delete the message right away and keep the token encrypted. The token only reads statements — it cannot move money.\n\n/cancel — abort",
+  mono_invalid_token:
+    "❌ Invalid token or access denied. Please check that you copied the complete token from api.monobank.ua and try again:",
+  mono_rate_limit:
+    "⏳ Monobank API rate limit exceeded (max 1 request per 60 seconds). Please wait a moment and try again.",
+  mono_prompt_label:
+    "🏷️ Card successfully verified!\n\nEnter a custom label for this card (e.g. *My Black Card*, *Girlfriend's Card*, *Shared Card*):",
+  mono_card_added_success:
+    "✅ Card *{label}* ({maskedPan}) has been linked!\n\nPast 24-hour expenses were loaded into your budget, and new transactions will automatically synchronize and notify you.",
   mono_select_card_delete: "🗑️ Select a card to remove:",
   mono_card_deleted: "🗑️ Card *{label}* has been unlinked.",
-  mono_sync_rate_wait: "⏳ Monobank allows syncing once every 60 seconds.\nPlease wait another *{seconds}s* before requesting a manual sync.",
+  mono_sync_rate_wait:
+    "⏳ Monobank allows syncing once every 60 seconds.\nPlease wait another *{seconds}s* before requesting a manual sync.",
   mono_sync_completed: "🔄 *Sync Complete*\nImported *{count}* new transaction(s) from linked cards.",
   mono_notify_title: "💳 *CARD PAYMENT ({label})*",
   mono_notify_merchant: "🏪 Merchant: *{merchant}*",
@@ -151,22 +172,29 @@ export const en: TranslationDictionary = {
   debts_btn_already_imported: "Already in list",
   debts_import_success: "✅ Loan *{name}* imported into your obligations!",
   debts_import_all_success: "✅ Successfully imported *{count}* loan(s)!",
-  debts_adjust_due_day_title: "📅 *Billing Day for \"{name}\"*",
-  debts_adjust_due_day_desc: "Last payment was made on day {currentDay} (likely an early manual payment).\nSelect the recurring automatic billing day below:",
+  debts_adjust_due_day_title: '📅 *Billing Day for "{name}"*',
+  debts_adjust_due_day_desc:
+    "Last payment was made on day {currentDay} (likely an early manual payment).\nSelect the recurring automatic billing day below:",
   debts_btn_set_balance: "💰 Specify Remaining Balance",
-  debts_prompt_enter_balance: "💰 Enter remaining loan principal/balance for *{name}* in UAH (e.g. `9996`) for the Snowball calculator (or /cancel):",
+  debts_prompt_enter_balance:
+    "💰 Enter remaining loan principal/balance for *{name}* in UAH (e.g. `9996`) for the Snowball calculator (or /cancel):",
   debts_balance_updated: "✅ Remaining balance for *{name}* updated to *{amount}*!",
   debts_due_day_updated: "✅ Billing day for *{name}* set to the *{day}th* of each month!",
 
-  auth_required: "🔒 *Access restricted*\n\nThis bot is protected by a password. Send the password as a message or use:\n`/auth <password>`",
-  auth_success: "🔓 *Access granted!*\n\nYour message with the password has been deleted from the chat.\nUse the menu buttons at the bottom of the screen to get started.",
+  auth_required:
+    "🔒 *Access restricted*\n\nThis bot is protected by a password. Send the password as a message or use:\n`/auth <password>`",
+  auth_success:
+    "🔓 *Access granted!*\n\nYour message with the password has been deleted from the chat.\nUse the menu buttons at the bottom of the screen to get started.",
   auth_wrong_password: "❌ Wrong password. Attempts left: *{left}*.",
   auth_locked: "⛔ Too many failed attempts. Try again in *{minutes} min*.",
   auth_callback_locked: "🔒 Access restricted. Enter the password first.",
-  access_denied: "⛔ This is a private bot.\n\nIf you are its owner, add your Telegram ID `{userId}` to `ALLOWED_USER_IDS` in the `.env` file and restart the bot.",
-  mono_token_message_deleted: "🔒 Your message with the token has been deleted from the chat. The token is stored encrypted.",
+  access_denied:
+    "⛔ This is a private bot.\n\nIf you are its owner, add your Telegram ID `{userId}` to `ALLOWED_USER_IDS` in the `.env` file and restart the bot.",
+  mono_token_message_deleted:
+    "🔒 Your message with the token has been deleted from the chat. The token is stored encrypted.",
 
-  cooldown_expired: "⏰ *Cool-down pause ({minutes} min) is over*\n\nPurchase: *{item}* for *{amount}*.\nThe first emotional rush should have passed by now.\n\nIs it still worth cutting your budget for the coming days?",
+  cooldown_expired:
+    "⏰ *Cool-down pause ({minutes} min) is over*\n\nPurchase: *{item}* for *{amount}*.\nThe first emotional rush should have passed by now.\n\nIs it still worth cutting your budget for the coming days?",
   btn_still_declining: "💡 Still declining (victory over impulse)",
 
   digest_morning_intro: "🌅 *MORNING BRIEF*\n\nGood morning! Your plan for today:",
@@ -176,40 +204,50 @@ export const en: TranslationDictionary = {
   digest_line_mode: "• Mode: *{mode}*",
   digest_line_streak: "🔥 No-overdraft streak: *{count} days*",
   digest_line_goal: "🎯 Focus: *{name}* ({percent}% saved)",
-  digest_morning_footer: "_Every mindful \"no\" to an impulse buy is a step toward financial freedom._",
+  digest_morning_footer: '_Every mindful "no" to an impulse buy is a step toward financial freedom._',
   digest_evening_intro: "🌙 *EVENING SUMMARY*\n\nThe day is over. Your results:",
   digest_line_spent: "• Spent today: *{spent}* of *{allowance}*",
   digest_within_limit: "✅ Limit kept, *{amount}* saved. Unspent money is spread over the coming days.",
-  digest_over_limit: "⚠️ Today's limit was exceeded by *{amount}*. Get back on track tomorrow to protect the rest of the month.",
+  digest_over_limit:
+    "⚠️ Today's limit was exceeded by *{amount}*. Get back on track tomorrow to protect the rest of the month.",
   digest_evening_footer: "_Have a calm evening and rest well!_",
 
-  start_welcome: "🛡️ *ANTI-IMPULSE FINANCIAL MENTOR*\n\nWelcome! I am your personal financial mentor and anti-impulse shield.\nMy mission is to help you preserve wealth, pay off debt, and reach your goals without guilt or burnout.\n\n⚡ *Persistent Bottom Menu Navigation:*\n• *Status & Limit* — Clear view of how much you can safely spend today.\n• *Analytics* — Categorized spending breakdown with visual progress bars.\n• *Goals & Piggy Banks* — Create savings buckets with manual deposits.\n• *My Debts* — Track and conquer loans and credit obligations.\n• *Add Fixed Bill* — Track rent, loans, utilities, and subscriptions.\n• *Add Income* — Log bonuses, cashback, or side gigs.\n• *Settings & Profile* — Switch language, limit modes, timezone, and digests.\n\n💬 *How to interact:* Type directly into the chat:\n• _\"coffee 80\"_ or _\"bought sneakers for 2500\"_\n• _\"what if I buy headphones for 3000?\"_ (safe sandbox simulation)",
-  help_text: "💡 *Bot Guide:*\nUse the menu buttons below or log your spending naturally in chat:\n• _\"lunch 15\"_\n• _\"groceries 60\"_\n• _\"what if I buy a jacket for 200?\"_ (simulation)\n\nThe bot calculates impact on your daily budget and helps curb impulse spending.\n\n📋 All commands are in the *Menu* button next to the message field.\n\n👨‍👩‍👧 Shared budget with your partner: /family",
+  start_welcome:
+    '🛡️ *ANTI-IMPULSE FINANCIAL MENTOR*\n\nWelcome! I am your personal financial mentor and anti-impulse shield.\nMy mission is to help you preserve wealth, pay off debt, and reach your goals without guilt or burnout.\n\n⚡ *Persistent Bottom Menu Navigation:*\n• *Status & Limit* — Clear view of how much you can safely spend today.\n• *Analytics* — Categorized spending breakdown with visual progress bars.\n• *Goals & Piggy Banks* — Create savings buckets with manual deposits.\n• *My Debts* — Track and conquer loans and credit obligations.\n• *Add Fixed Bill* — Track rent, loans, utilities, and subscriptions.\n• *Add Income* — Log bonuses, cashback, or side gigs.\n• *Settings & Profile* — Switch language, limit modes, timezone, and digests.\n\n💬 *How to interact:* Type directly into the chat:\n• _"coffee 80"_ or _"bought sneakers for 2500"_\n• _"what if I buy headphones for 3000?"_ (safe sandbox simulation)',
+  help_text:
+    '💡 *Bot Guide:*\nUse the menu buttons below or log your spending naturally in chat:\n• _"lunch 15"_\n• _"groceries 60"_\n• _"what if I buy a jacket for 200?"_ (simulation)\n\nThe bot calculates impact on your daily budget and helps curb impulse spending.\n\n📋 All commands are in the *Menu* button next to the message field.\n\n👨‍👩‍👧 Shared budget with your partner: /family',
   language_name: "🇬🇧 English",
   error_generic: "❌ Something went wrong: {error}",
 
-  stats_empty: "📈 *EXPENSE ANALYTICS*\n\nNo confirmed expenses or saved funds recorded in this cycle yet.\nAs soon as you log purchases (e.g. _coffee 80_) or decline impulse urges, a visual breakdown will appear here!",
+  stats_empty:
+    "📈 *EXPENSE ANALYTICS*\n\nNo confirmed expenses or saved funds recorded in this cycle yet.\nAs soon as you log purchases (e.g. _coffee 80_) or decline impulse urges, a visual breakdown will appear here!",
   stats_purchases_label: "purchases",
-  goals_empty: "🎯 *SAVINGS GOALS & PIGGY BANKS*\n\nYou haven't created any goals yet.\nCreate your first savings goal (e.g. *MacBook*, *Vacation*, or *Safety Fund*) to start manual deposits!",
+  goals_empty:
+    "🎯 *SAVINGS GOALS & PIGGY BANKS*\n\nYou haven't created any goals yet.\nCreate your first savings goal (e.g. *MacBook*, *Vacation*, or *Safety Fund*) to start manual deposits!",
   goals_title: "🎯 *YOUR SAVINGS GOALS*",
-  goals_item: "📌 *{name}*\n• Saved: *{current}* of *{target}*\n• Progress: `[{bar}]`\n• Remaining to goal: *{remaining}*",
+  goals_item:
+    "📌 *{name}*\n• Saved: *{current}* of *{target}*\n• Progress: `[{bar}]`\n• Remaining to goal: *{remaining}*",
   goals_footer: "_Tap the buttons below to deposit into any piggy bank:_",
   obligations_empty: "ℹ️ You don't have any fixed obligations logged yet.\nTap below to add your first bill:",
   obligations_title: "📋 *FIXED OBLIGATIONS & BILLS*\nTotal monthly obligations: *{total}*",
   obligations_day_label: "day {day}",
   obligations_delete_hint: "Tap a button to remove an obligation:",
 
-  debts_none: "🎉 *You have zero active debt obligations recorded!*\nYou can 1-click import loans and installments from your Monobank cards or add manually.",
+  debts_none:
+    "🎉 *You have zero active debt obligations recorded!*\nYou can 1-click import loans and installments from your Monobank cards or add manually.",
   debts_title: "💳 *ACTIVE DEBT OBLIGATIONS*\n\nTotal minimum monthly debt payments: *{total}*\n\nBreakdown:",
   debts_item: "• *{name}*: {amount}/month (due on day {day})",
-  debts_footer: "💡 _Your AI mentor uses this telemetry to motivate early debt elimination over frivolous instant gratification._",
-  debts_no_mono_cards: "⚠️ *No Monobank cards linked!*\nPlease link a card under *💳 Monobank Cards* first to automatically detect and import loans.",
+  debts_footer:
+    "💡 _Your AI mentor uses this telemetry to motivate early debt elimination over frivolous instant gratification._",
+  debts_no_mono_cards:
+    "⚠️ *No Monobank cards linked!*\nPlease link a card under *💳 Monobank Cards* first to automatically detect and import loans.",
   debts_scanning: "🔍 *Scanning Monobank accounts for active loans, credit lines, and installments...*",
   debts_scan_monthly: "• Monthly payment: *{amount}*",
   debts_scan_total: "• Total debt: *{amount}*",
   debts_scan_suggested_day: "• 💡 Suggested auto-debit day: *day {day}*",
   debts_scan_due_day: "• Due day: *day {day}*",
-  snowball_no_debts: "🎉 *You have zero active debts!*\nThis planner calculates step-by-step snowball debt elimination roadmap once you have active loans.",
+  snowball_no_debts:
+    "🎉 *You have zero active debts!*\nThis planner calculates step-by-step snowball debt elimination roadmap once you have active loans.",
 
   history_empty: "ℹ️ Transaction history is empty. Log an expense, e.g.: _coffee 80_.",
   history_title: "📜 *RECENT TRANSACTIONS:*",
@@ -220,11 +258,16 @@ export const en: TranslationDictionary = {
   history_status_overdrive: "Overdrive",
   history_status_undone: "Undone",
 
-  settings_summary: "• 🌐 Language: *{language}*\n• 🌍 Timezone: *{timezone}*\n• 💵 Currency: *{currency}*\n• ⏰ Daily digests 09:00 & 22:00: *{digests}*\n• 📅 Payday schedule: *{schedule}*\n\nUse the buttons below to change your preferences:",
-  wizard_income_prompt: "💰 *INCOME SETUP (Step 1)*\n\nEnter your net take-home income per month or pay period (e.g. *50000*):",
-  wizard_fixed_name_prompt: "📝 *ADD FIXED OBLIGATION (Step 1 of 4)*\n\nType the name of this recurring bill (e.g. *Rent*, *Credit Card*, *Internet*):",
-  wizard_goal_name_prompt: "🎯 *CREATE SAVINGS GOAL (Step 1 of 2)*\n\nWhat are you saving for? (e.g. *MacBook*, *Vacation*, *Emergency Fund*):",
-  wizard_extra_income_prompt: "💵 *ADD EXTRA INCOME (Step 1 of 2)*\n\nEnter bonus, cashback, or side-hustle amount (e.g. *5000*):",
+  settings_summary:
+    "• 🌐 Language: *{language}*\n• 🌍 Timezone: *{timezone}*\n• 💵 Currency: *{currency}*\n• ⏰ Daily digests 09:00 & 22:00: *{digests}*\n• 📅 Payday schedule: *{schedule}*\n\nUse the buttons below to change your preferences:",
+  wizard_income_prompt:
+    "💰 *INCOME SETUP (Step 1)*\n\nEnter your net take-home income per month or pay period (e.g. *50000*):",
+  wizard_fixed_name_prompt:
+    "📝 *ADD FIXED OBLIGATION (Step 1 of 4)*\n\nType the name of this recurring bill (e.g. *Rent*, *Credit Card*, *Internet*):",
+  wizard_goal_name_prompt:
+    "🎯 *CREATE SAVINGS GOAL (Step 1 of 2)*\n\nWhat are you saving for? (e.g. *MacBook*, *Vacation*, *Emergency Fund*):",
+  wizard_extra_income_prompt:
+    "💵 *ADD EXTRA INCOME (Step 1 of 2)*\n\nEnter bonus, cashback, or side-hustle amount (e.g. *5000*):",
   savings_active_header: "Current active limit mode:",
   savings_current_limit: "💡 Your current safe daily budget: *{amount}*",
   savings_pick_prompt: "Pick a template below or specify a custom daily spending limit:",
@@ -242,12 +285,14 @@ export const en: TranslationDictionary = {
   digests_toggled_off: "Digests disabled",
   sched_pick_day_prompt: "📅 Pick the day of month you receive your salary:",
   sched_last_day_set: "✅ *Payday schedule set: End of calendar month!*",
-  sched_biweekly_prompt: "🔄 *Biweekly Schedule (Every 14 days)*\n\nEnter the date of your last or upcoming payday in *YYYY-MM-DD* format (e.g. *2026-09-01*):\n_The bot will cycle your budget every 14 days from this anchor._",
-  sched_twice_prompt: "🌓 *Twice a Month (Advance + Main Payday)*\n\nEnter the day of month for the second payout (e.g. *15* or *20*):",
+  sched_biweekly_prompt:
+    "🔄 *Biweekly Schedule (Every 14 days)*\n\nEnter the date of your last or upcoming payday in *YYYY-MM-DD* format (e.g. *2026-09-01*):\n_The bot will cycle your budget every 14 days from this anchor._",
+  sched_twice_prompt:
+    "🌓 *Twice a Month (Advance + Main Payday)*\n\nEnter the day of month for the second payout (e.g. *15* or *20*):",
   income_set_floating: "✅ *Income successfully configured (floating date, end of month)!*",
   income_set_day: "✅ *Income and payday (day {day} of the month) successfully configured!*",
   session_expired: "Session expired",
-  wizard_fixed_due_prompt: "📅 *Step 4 of 4:* Pick the due day of the month for \"*{name}*\":",
+  wizard_fixed_due_prompt: '📅 *Step 4 of 4:* Pick the due day of the month for "*{name}*":',
   obligation_added_alert: "Obligation added!",
   obligation_added: "✅ Obligation *{name}* successfully added!\nDaily budget recalculated.",
   obligation_deleted_alert: "Obligation deleted",
@@ -271,17 +316,18 @@ export const en: TranslationDictionary = {
   wizard_invalid_extra_income: "❌ Enter a valid positive amount (e.g. *5000*):",
   wizard_extra_income_source: "📝 Type the source or label (e.g. *Bonus*, *Cashback*, *Freelance*):",
   extra_income_default_source: "Extra Income",
-  extra_income_added: "🎉 *Income recorded!*\n*{amount}* (\"{source}\") has been added to your current period.\nYour daily spending allowance has been recalculated and boosted!",
+  extra_income_added:
+    '🎉 *Income recorded!*\n*{amount}* ("{source}") has been added to your current period.\nYour daily spending allowance has been recalculated and boosted!',
   wizard_goal_name_required: "❌ Type the goal name:",
-  wizard_goal_target_prompt: "🎯 Target amount for \"*{name}*\"? (number, e.g. *45000*):",
+  wizard_goal_target_prompt: '🎯 Target amount for "*{name}*"? (number, e.g. *45000*):',
   wizard_invalid_goal_target: "❌ Enter a valid target amount (e.g. *45000*):",
-  goal_created: "✅ Goal \"*{name}*\" created! You can deposit funds anytime.",
+  goal_created: '✅ Goal "*{name}*" created! You can deposit funds anytime.',
   wizard_invalid_deposit: "❌ Enter deposit amount as a number (e.g. *1000*):",
-  goal_deposited: "🐖 *Deposit successful!*\nAdded *{amount}* to \"*{name}*\". One step closer to your dream!",
+  goal_deposited: '🐖 *Deposit successful!*\nAdded *{amount}* to "*{name}*". One step closer to your dream!',
   wizard_fixed_name_required: "❌ Type the bill name:",
-  wizard_fixed_amount_prompt: "💵 *Step 2 of 4:* Enter monthly amount for \"*{name}*\" (number, e.g. *12000*):",
+  wizard_fixed_amount_prompt: '💵 *Step 2 of 4:* Enter monthly amount for "*{name}*" (number, e.g. *12000*):',
   wizard_invalid_fixed_amount: "❌ Enter a valid monthly bill amount (e.g. *3000*):",
-  wizard_fixed_category_prompt: "🏷 *Step 3 of 4:* Pick category for \"*{name}*\":",
+  wizard_fixed_category_prompt: '🏷 *Step 3 of 4:* Pick category for "*{name}*":',
   error_telemetry: "❌ Could not calculate your budget right now. Please try again.",
 
   category_fun_food: "Treats & Dining Out",
@@ -328,17 +374,24 @@ export const en: TranslationDictionary = {
   verdict_header_safe: "✨ *[CONSCIOUS PURCHASE: WITHIN BUDGET]*",
   verdict_header_over: "🛡️ *[OVERDRAFT WARNING: REALITY CHECK]*",
   verdict_streak: "🔥 You're on a *{count}-day* discipline streak! ",
-  verdict_goal_note: "\n🎯 Goal check: your dream *\"{name}\"* has {remaining} remaining.",
-  verdict_safe_body: "Purchase: *{item}* for *{amount}*.\nDaily Budget: *{allowance}*.\nRemaining today after purchase: *{remaining}*.\n\n",
+  verdict_goal_note: '\n🎯 Goal check: your dream *"{name}"* has {remaining} remaining.',
+  verdict_safe_body:
+    "Purchase: *{item}* for *{amount}*.\nDaily Budget: *{allowance}*.\nRemaining today after purchase: *{remaining}*.\n\n",
   verdict_safe_outro: "This purchase safely fits into today's budget allowance. Enjoy it guilt-free and mindfully!",
-  verdict_debt_section: "💳 *Debt Tradeoff:* You are repaying \"*{name}*\" ({payment}/mo). This amount is *{ratio}%* of your monthly debt payment! Foregoing this accelerates your debt payoff.\n\n",
-  verdict_goal_section: "🎯 *Goal Priority:* You are saving for \"*{name}*\" ({remaining} needed). Directing {amount} there gets you closer to your goal.\n\n",
-  verdict_over_body: "You're planning to spend *{amount}* on \"*{item}*\".\nAvailable balance today: *{remainingToday}* (exceeds allowance by *{deficit}*).\n\n💡 *Real Cost to Your Future:*\n• Days until payday: *{days} days*.\n• Your daily safe budget drops from *{currentDsts}* down to *{newDsts}* per day.\n• For the next *{subsequentDays} days*, you will have *{dailyCut}* less every single day.\n\n",
-  verdict_over_outro: "Let's take a {minutes}-minute cool-down pause. Step back, take a breath, and make an intentional decision.",
-  consult_intro: "🧠 *[FINANCIAL MENTOR CONSULTATION]*\n\nYour inquiry: _\"{query}\"_\n\n💡 *Strategic Perspective:*\n1. If this purchase concerns heat, safety, power, or work stability (e.g. power station), it represents a *fundamental necessity*, not an impulse whim.\n2. However, any installment plan locks in a recurring monthly commitment for months ahead.\n",
+  verdict_debt_section:
+    '💳 *Debt Tradeoff:* You are repaying "*{name}*" ({payment}/mo). This amount is *{ratio}%* of your monthly debt payment! Foregoing this accelerates your debt payoff.\n\n',
+  verdict_goal_section:
+    '🎯 *Goal Priority:* You are saving for "*{name}*" ({remaining} needed). Directing {amount} there gets you closer to your goal.\n\n',
+  verdict_over_body:
+    'You\'re planning to spend *{amount}* on "*{item}*".\nAvailable balance today: *{remainingToday}* (exceeds allowance by *{deficit}*).\n\n💡 *Real Cost to Your Future:*\n• Days until payday: *{days} days*.\n• Your daily safe budget drops from *{currentDsts}* down to *{newDsts}* per day.\n• For the next *{subsequentDays} days*, you will have *{dailyCut}* less every single day.\n\n',
+  verdict_over_outro:
+    "Let's take a {minutes}-minute cool-down pause. Step back, take a breath, and make an intentional decision.",
+  consult_intro:
+    '🧠 *[FINANCIAL MENTOR CONSULTATION]*\n\nYour inquiry: _"{query}"_\n\n💡 *Strategic Perspective:*\n1. If this purchase concerns heat, safety, power, or work stability (e.g. power station), it represents a *fundamental necessity*, not an impulse whim.\n2. However, any installment plan locks in a recurring monthly commitment for months ahead.\n',
   consult_debts_header: "\n💳 *Your current debt commitments:*\n",
   consult_debt_line: "• *{name}*: {amount}/mo",
-  consult_outro: "\n🎯 *Current daily safe budget:* *{budget}*.\n*Recommendation:* Look for 0% interest installments and review other discretionary spending to preserve budget flexibility.",
+  consult_outro:
+    "\n🎯 *Current daily safe budget:* *{budget}*.\n*Recommendation:* Look for 0% interest installments and review other discretionary spending to preserve budget flexibility.",
 
   llm_language_instruction: "RESPOND EXCLUSIVELY IN ENGLISH.",
 
@@ -377,7 +430,8 @@ export const en: TranslationDictionary = {
   tx_kind_set_transfer: "Remembered: a transfer between own cards, not spending",
   tx_kind_set_savings: "Remembered: savings, not spending",
   tx_kind_set_back: "Done, switched back",
-  tx_salary_set: "💼 Remembered: this is a salary ({count} payments found). The limit now lasts until the next one; the bot learns the day and the amount by itself.",
+  tx_salary_set:
+    "💼 Remembered: this is a salary ({count} payments found). The limit now lasts until the next one; the bot learns the day and the amount by itself.",
   tx_salary_unset: "No longer treated as a salary",
   tx_obligation_set: "Linked to “{name}”. Next month I will recognize it myself.",
   salary_label_default: "Salary",
@@ -395,17 +449,21 @@ export const en: TranslationDictionary = {
   bstatus_income_expected: "💼 Expected {label} — +{amount} ({date})",
   bstatus_free: "✅ Free for everyday spending: *{amount}*",
   bstatus_stale: "⚠️ Monobank data was last updated {ago}, the limit may be off.",
-  mono_sync_down: "⚠️ Monobank operations could not be loaded for {hours} h. The limit may be off. Check the internet on the computer running the bot; if that does not help, reconnect the card in Settings.",
+  mono_sync_down:
+    "⚠️ Monobank operations could not be loaded for {hours} h. The limit may be off. Check the internet on the computer running the bot; if that does not help, reconnect the card in Settings.",
   mono_sync_restored: "✅ Monobank is reachable again, missed operations are being loaded.",
-  bstatus_short: "🔴 Short until payday: *{amount}*\n_Today's limit is 0. Move a bill, take money from a jar or postpone purchases._",
+  bstatus_short:
+    "🔴 Short until payday: *{amount}*\n_Today's limit is 0. Move a bill, take money from a jar or postpone purchases._",
   status_shortfall: "🔴 *Short until payday: {amount}*",
   bstatus_buffer: "🛡 Kept aside by the savings mode: {amount}",
   bstatus_cash: "💵 Withdrawn cash not itemized yet: {amount} (already counted as spending)",
-  bstatus_salary_hint: "💡 When the salary arrives, tap *“💼 This is a salary”* under the notification — the bot learns the day and the amount and plans exactly until it.",
+  bstatus_salary_hint:
+    "💡 When the salary arrives, tap *“💼 This is a salary”* under the notification — the bot learns the day and the amount and plans exactly until it.",
   bstatus_btn_bills: "📋 Bills",
   obl_btn_mark_paid: "✅ {name}: already paid",
   obl_marked_paid: "Marked as paid this month",
-  obligations_paid_legend: "✅ — paid this month (found in the statement or marked), ⏳ — still due, the money is set aside.",
+  obligations_paid_legend:
+    "✅ — paid this month (found in the statement or marked), ⏳ — still due, the money is set aside.",
   digest_line_bill_soon: "📌 Bill soon: *{name}* — {amount} ({date})",
   digest_line_bill_overdue: "⚠️ Payment not found: *{name}* — {amount}. If it is paid, mark it in “Bills”.",
   digest_line_by_member: "👥 Who spent what: {parts}",
@@ -418,7 +476,8 @@ export const en: TranslationDictionary = {
   history_kind_cash: "cash withdrawal",
   income_overview_title: "💰 *INCOME*\nMoney that arrived on the cards in the last 45 days — nothing to type.",
   income_overview_empty: "No income yet.",
-  income_overview_hint: "💼 — salary: the bot uses it to learn the day and amount of the next one. Mark the salary below if it is not marked yet.",
+  income_overview_hint:
+    "💼 — salary: the bot uses it to learn the day and amount of the next one. Mark the salary below if it is not marked yet.",
   income_btn_mark_salary: "💼 {name} ({amount}) is a salary",
   goal_btn_link_jar: "🫙 Jar",
   goal_btn_unlink_jar: "✖️ Unlink the jar",
@@ -429,12 +488,14 @@ export const en: TranslationDictionary = {
   menu_family: "👨‍👩‍👧 Family",
   mono_btn_add_mine: "🏦 Link my card",
   mono_btn_tracking: "⚙️ Which accounts count",
-  mono_tracking_title: "⚙️ *Which accounts the budget counts*\n\n✅ — money and spending of this account are part of the shared budget.\n⬜ — ignored (e.g. a business or a currency account).\n\nTap an account to switch it:",
+  mono_tracking_title:
+    "⚙️ *Which accounts the budget counts*\n\n✅ — money and spending of this account are part of the shared budget.\n⬜ — ignored (e.g. a business or a currency account).\n\nTap an account to switch it:",
   mono_not_tracked: "not counted",
   mono_tracked_hint: "✅ counted · ⬜ not counted · 🫙 jars",
   mono_credit_used: "credit used {amount}",
   mono_jars_found: "🫙 Jars found: {count} — they can be linked to goals",
-  mono_linked_success: "✅ *Monobank linked!*\n\n{list}\n\nLoading the last month of operations — in a couple of minutes the limit follows the real money on the cards. New purchases will show up here by themselves.",
+  mono_linked_success:
+    "✅ *Monobank linked!*\n\n{list}\n\nLoading the last month of operations — in a couple of minutes the limit follows the real money on the cards. New purchases will show up here by themselves.",
   mono_type_black: "Black",
   mono_type_white: "White",
   mono_type_platinum: "Platinum",
@@ -446,7 +507,8 @@ export const en: TranslationDictionary = {
   onboarding_btn_monobank: "🏦 Link Monobank (recommended)",
   onboarding_btn_manual: "✍️ Enter income manually",
   family_title: "👨‍👩‍👧 *FAMILY: SHARED BUDGET*",
-  family_solo_desc: "Invite your partner to share one budget: a common daily limit, spending from both cards, goals and bills. Each of you links their own Monobank card; tokens stay private.",
+  family_solo_desc:
+    "Invite your partner to share one budget: a common daily limit, spending from both cards, goals and bills. Each of you links their own Monobank card; tokens stay private.",
   family_members_header: "*Members:*",
   family_unnamed: "No name",
   family_you_suffix: " (you)",
@@ -464,8 +526,10 @@ export const en: TranslationDictionary = {
   family_btn_leave: "🚪 Leave the shared budget",
   family_btn_remove: "🗑 Remove: {name}",
   family_only_owner_invites: "Only the budget owner can invite.",
-  family_invite_created: "💌 *Invite link ready*\n\nSend it to your partner:\n{link}\n\nIt works once and for 24 hours. Your partner opens it, taps “Start” and joins the shared budget.",
-  family_join_success: "🎉 *Welcome to the shared budget* with {name}!\n\nYou now share the daily limit, goals and bills.",
+  family_invite_created:
+    "💌 *Invite link ready*\n\nSend it to your partner:\n{link}\n\nIt works once and for 24 hours. Your partner opens it, taps “Start” and joins the shared budget.",
+  family_join_success:
+    "🎉 *Welcome to the shared budget* with {name}!\n\nYou now share the daily limit, goals and bills.",
   family_join_link_card: "Last step: link your Monobank card so your purchases are counted automatically too.",
   family_partner_joined: "🎉 *{name}* joined your budget!",
   family_join_invalid: "❌ Invite link not found. Ask for a new one.",
@@ -476,16 +540,19 @@ export const en: TranslationDictionary = {
   family_left: "You left the shared budget.",
   family_removed: "Member removed. Their cards no longer count.",
   family_you_were_removed: "You were removed from the shared budget.",
-  manual_duplicate_warning: "🤔 Looks like this purchase already came from the card: *{merchant}* — {amount} at {time}.\nCard purchases are recorded by themselves; type only cash or off-card spending.",
+  manual_duplicate_warning:
+    "🤔 Looks like this purchase already came from the card: *{merchant}* — {amount} at {time}.\nCard purchases are recorded by themselves; type only cash or off-card spending.",
   manual_duplicate_keep: "✅ It's a different purchase — record it",
   manual_duplicate_drop: "❌ Don't record",
   manual_duplicate_dropped: "OK, not recorded — the card already counted it.",
   // Mini App
   webapp_menu_button: "💰 Budget",
   btn_open_app: "📱 Open in the app",
-  webapp_intro: "📱 *Budget app* — today's limit, every operation, analytics and plans on one screen. Open it with the *💰 Budget* button next to the message field.",
+  webapp_intro:
+    "📱 *Budget app* — today's limit, every operation, analytics and plans on one screen. Open it with the *💰 Budget* button next to the message field.",
   // Variable bills
-  tx_obligation_set_variable: "Linked to “{name}”. The amount differs from the typed one, so this bill is now variable: actual payments count, there can be several per month (water, gas, power), and the usual amount is learned from past months.",
+  tx_obligation_set_variable:
+    "Linked to “{name}”. The amount differs from the typed one, so this bill is now variable: actual payments count, there can be several per month (water, gas, power), and the usual amount is learned from past months.",
   tx_obligation_also_linked: "Also linked {count} earlier payment(s).",
   btn_tx_not_obligation: "✖️ Not a fixed bill",
   tx_obligation_unset: "Unlinked: it counts as everyday spending again, and this merchant is no longer matched.",

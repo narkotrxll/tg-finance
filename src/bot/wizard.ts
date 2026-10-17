@@ -52,9 +52,7 @@ class WizardStore {
 
   public attach(sqlite: Database.Database): void {
     this.sqlite = sqlite;
-    sqlite
-      .prepare("DELETE FROM wizard_states WHERE updated_at < ?")
-      .run(Date.now() - STATE_TTL_MS);
+    sqlite.prepare("DELETE FROM wizard_states WHERE updated_at < ?").run(Date.now() - STATE_TTL_MS);
     const rows = sqlite.prepare("SELECT key, kind, payload FROM wizard_states").all() as Array<{
       key: string;
       kind: Kind;

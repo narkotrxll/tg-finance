@@ -395,8 +395,7 @@ export class MonobankSyncScheduler {
     const lang = (profile?.language as SupportedLanguage) || "en";
     const currency = profile?.currency || "UAH";
     const members = await this.financeService.household.getMembers(householdId);
-    const payerName =
-      members.length > 1 ? members.find((m) => m.userId === tx.memberId)?.displayName ?? null : null;
+    const payerName = members.length > 1 ? (members.find((m) => m.userId === tx.memberId)?.displayName ?? null) : null;
     const obligations = await this.financeService.getFixedObligations(householdId);
     const obligationName = tx.obligationId ? obligations.find((o) => o.id === tx.obligationId)?.name : null;
     const spending = tx.kind === "expense" || tx.kind === "cash_withdrawal" || tx.kind === "refund";

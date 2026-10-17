@@ -57,8 +57,8 @@ export async function showFamily(ctx: Context, financeService: FinanceService) {
       me?.partnerAlerts === "all"
         ? "family_alerts_all"
         : me?.partnerAlerts === "off"
-        ? "family_alerts_off"
-        : "family_alerts_large";
+          ? "family_alerts_off"
+          : "family_alerts_large";
     body += `\n${t(lang, "family_alerts_current", { mode: t(lang, alertsKey) })}`;
   }
 
@@ -113,12 +113,12 @@ export async function handleJoin(ctx: Context, financeService: FinanceService, c
       result.reason === "expired"
         ? "family_join_expired"
         : result.reason === "used"
-        ? "family_join_used"
-        : result.reason === "own"
-        ? "family_join_own"
-        : result.reason === "owner_with_members"
-        ? "family_join_has_members"
-        : "family_join_invalid";
+          ? "family_join_used"
+          : result.reason === "own"
+            ? "family_join_own"
+            : result.reason === "owner_with_members"
+              ? "family_join_has_members"
+              : "family_join_invalid";
     await ctx.reply(t(lang, key), { parse_mode: "Markdown" });
     return;
   }
@@ -129,10 +129,10 @@ export async function handleJoin(ctx: Context, financeService: FinanceService, c
   const members = await financeService.household.getMembers(result.householdId);
   const owner = members.find((m) => m.userId === result.householdId);
 
-  await ctx.reply(
-    t(householdLang, "family_join_success", { name: escapeMarkdown(owner?.displayName || "—") }),
-    { parse_mode: "Markdown", reply_markup: createMainMenuKeyboard(householdLang) }
-  );
+  await ctx.reply(t(householdLang, "family_join_success", { name: escapeMarkdown(owner?.displayName || "—") }), {
+    parse_mode: "Markdown",
+    reply_markup: createMainMenuKeyboard(householdLang),
+  });
   if (ctx.chat) await setMiniAppMenuButton(ctx.api, householdLang, ctx.chat.id).catch(() => {});
   await ctx.reply(t(householdLang, "family_join_link_card"), {
     parse_mode: "Markdown",

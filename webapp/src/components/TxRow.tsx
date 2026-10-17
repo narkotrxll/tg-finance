@@ -19,11 +19,7 @@ export function TxRow(props: { tx: Tx; showTime?: boolean }) {
     tx.isSalary || tx.kind === "refund" || muted || tx.kind === "cash_withdrawal"
       ? t(tx.isSalary ? "kind_salary" : (`kind_${tx.kind}` as TextKey))
       : category.title;
-  const details = [
-    label,
-    tx.source === "monobank" ? tx.card : t("manual"),
-    props.showTime ? time(tx.date) : null,
-  ]
+  const details = [label, tx.source === "monobank" ? tx.card : t("manual"), props.showTime ? time(tx.date) : null]
     .filter(Boolean)
     .join(" · ");
 

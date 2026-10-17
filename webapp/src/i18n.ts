@@ -37,7 +37,8 @@ const ru = {
   savings_buffer: "Резерв режима экономии",
   cash_unallocated: "Снятые наличные без расписанных трат: {amount}",
   salary_hint_title: "Подскажите, где зарплата",
-  salary_hint_text: "Откройте поступление зарплаты и отметьте «Это зарплата» — бот узнает день и сумму и будет планировать до неё.",
+  salary_hint_text:
+    "Откройте поступление зарплаты и отметьте «Это зарплата» — бот узнает день и сумму и будет планировать до неё.",
   upcoming_bills: "Ближайшие платежи",
   recent_ops: "Последние операции",
   all_ops: "Все операции",
@@ -108,7 +109,8 @@ const ru = {
   unlink_bill: "Не этот платёж",
   unlinked_bill: "Отвязано — снова обычная трата",
   bill_variable: "Сумма меняется каждый месяц",
-  bill_variable_hint: "Бот берёт фактические платежи (их может быть несколько: вода, газ, свет), а ожидаемую сумму считает как среднюю за последние месяцы.",
+  bill_variable_hint:
+    "Бот берёт фактические платежи (их может быть несколько: вода, газ, свет), а ожидаемую сумму считает как среднюю за последние месяцы.",
   bill_expected: "≈ {amount}",
   bill_paid_of: "оплачено {paid} из ≈ {amount}",
   bill_paid_short: "оплачено {paid}",
@@ -226,7 +228,8 @@ const uk: Dict = {
   savings_buffer: "Резерв режиму економії",
   cash_unallocated: "Зняту готівку не розписано: {amount}",
   salary_hint_title: "Підкажіть, де зарплата",
-  salary_hint_text: "Відкрийте надходження зарплати й позначте «Це зарплата» — бот дізнається день і суму та плануватиме до неї.",
+  salary_hint_text:
+    "Відкрийте надходження зарплати й позначте «Це зарплата» — бот дізнається день і суму та плануватиме до неї.",
   upcoming_bills: "Найближчі платежі",
   recent_ops: "Останні операції",
   all_ops: "Усі операції",
@@ -297,7 +300,8 @@ const uk: Dict = {
   unlink_bill: "Не цей платіж",
   unlinked_bill: "Відв'язано — знову звичайна витрата",
   bill_variable: "Сума змінюється щомісяця",
-  bill_variable_hint: "Бот бере фактичні платежі (їх може бути кілька: вода, газ, світло), а очікувану суму рахує як середню за останні місяці.",
+  bill_variable_hint:
+    "Бот бере фактичні платежі (їх може бути кілька: вода, газ, світло), а очікувану суму рахує як середню за останні місяці.",
   bill_expected: "≈ {amount}",
   bill_paid_of: "сплачено {paid} з ≈ {amount}",
   bill_paid_short: "сплачено {paid}",
@@ -413,7 +417,8 @@ const en: Dict = {
   savings_buffer: "Kept by the savings mode",
   cash_unallocated: "Withdrawn cash not itemized: {amount}",
   salary_hint_title: "Show me the salary",
-  salary_hint_text: "Open the salary payment and mark “This is a salary” — the bot learns the day and amount and plans until it.",
+  salary_hint_text:
+    "Open the salary payment and mark “This is a salary” — the bot learns the day and amount and plans until it.",
   upcoming_bills: "Upcoming bills",
   recent_ops: "Recent activity",
   all_ops: "All activity",
@@ -484,7 +489,8 @@ const en: Dict = {
   unlink_bill: "Not this bill",
   unlinked_bill: "Unlinked — everyday spending again",
   bill_variable: "The amount changes every month",
-  bill_variable_hint: "The bot counts the actual payments (there can be several: water, gas, power) and expects the average of recent months.",
+  bill_variable_hint:
+    "The bot counts the actual payments (there can be several: water, gas, power) and expects the average of recent months.",
   bill_expected: "≈ {amount}",
   bill_paid_of: "paid {paid} of ≈ {amount}",
   bill_paid_short: "paid {paid}",

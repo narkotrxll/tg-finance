@@ -41,7 +41,8 @@ const JAR_RE = word("на банку|з банки|із банки|у банку
 const OWN_ACCOUNT_RE =
   /^(з|із|на)\s+(чорн|біл|залізн|платинов|жовт|фоп|долар|євро|гривнев|єпідтримк|дитяч|кредитн|власн)\S*\s+(картк|рахун)/i;
 const OWN_TRANSFER_RE = /переказ між власними рахунками|між своїми рахунками|between own accounts/i;
-const CURRENCY_SAVINGS_RE = /(купівля|продаж|обмін|покупка)\s.*(валют|usd|eur|долар|євро)|^(usd|eur)\s*→|→\s*(usd|eur)$/i;
+const CURRENCY_SAVINGS_RE =
+  /(купівля|продаж|обмін|покупка)\s.*(валют|usd|eur|долар|євро)|^(usd|eur)\s*→|→\s*(usd|eur)$/i;
 const CASHBACK_RE = /кешбек|кешбэк|cashback|cash back/i;
 const REFUND_RE = /повернення|возврат|refund|скасування|відміна|reversal|chargeback/i;
 const P2P_TEXT_RE = /^(переказ|переказ на картку|на картку|від:|p2p|send\.monobank)/i;
@@ -172,7 +173,14 @@ function classifyBuiltIn(op: BankOperation, ctx: ClassifierContext): Classificat
  * so a café bill paid at the moment a partner sends money is never mistaken for a transfer.
  */
 export function isTransferPair(
-  outgoing: { amount: number; time: number; accountRef: number | null; mcc: number | null; itemName: string; counterIban: string | null },
+  outgoing: {
+    amount: number;
+    time: number;
+    accountRef: number | null;
+    mcc: number | null;
+    itemName: string;
+    counterIban: string | null;
+  },
   incoming: { amount: number; time: number; accountRef: number | null },
   windowSeconds = 15 * 60
 ): boolean {

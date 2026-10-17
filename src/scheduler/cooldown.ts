@@ -53,12 +53,7 @@ export class CooldownManager {
     await this.db
       .update(impulseCooldowns)
       .set({ status: "cancelled" })
-      .where(
-        and(
-          eq(impulseCooldowns.transactionId, transactionId),
-          eq(impulseCooldowns.status, "pending")
-        )
-      );
+      .where(and(eq(impulseCooldowns.transactionId, transactionId), eq(impulseCooldowns.status, "pending")));
   }
 
   /**
@@ -73,12 +68,7 @@ export class CooldownManager {
       const dueRecords = await this.db
         .select()
         .from(impulseCooldowns)
-        .where(
-          and(
-            eq(impulseCooldowns.status, "pending"),
-            lte(impulseCooldowns.triggerAt, now)
-          )
-        );
+        .where(and(eq(impulseCooldowns.status, "pending"), lte(impulseCooldowns.triggerAt, now)));
 
       let processedCount = 0;
 
@@ -93,10 +83,7 @@ export class CooldownManager {
         const tx = txRows[0];
         if (!tx || tx.status !== "pending_approval") {
           // Already resolved or cancelled
-          await this.db
-            .update(impulseCooldowns)
-            .set({ status: "resolved" })
-            .where(eq(impulseCooldowns.id, record.id));
+          await this.db.update(impulseCooldowns).set({ status: "resolved" }).where(eq(impulseCooldowns.id, record.id));
           continue;
         }
 

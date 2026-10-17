@@ -149,4 +149,3 @@ export interface DebtSnowballPlan {
     hardcoreMode: number;
   };
 }
-

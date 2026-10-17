@@ -55,7 +55,11 @@ export function AddCashSheet(props: { onClose: () => void }) {
         <div class="card">
           <b>{t("duplicate_title")}</b>
           <p class="muted">
-            {t("duplicate_text", { title: duplicate.title, amount: money(duplicate.amount), time: time(duplicate.date) })}
+            {t("duplicate_text", {
+              title: duplicate.title,
+              amount: money(duplicate.amount),
+              time: time(duplicate.date),
+            })}
           </p>
           <div class="grid-2">
             <button class="btn secondary" onClick={props.onClose}>

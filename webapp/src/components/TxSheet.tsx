@@ -106,7 +106,11 @@ export function TxSheet(props: { tx: Tx | number; onClose: () => void }) {
             <span class="side">
               <span>📌 {obligations.find((o) => o.id === tx.obligationId)?.name}</span>
               {bank && (
-                <button class="link-btn" disabled={busy} onClick={() => update({ obligationId: null }, () => t("unlinked_bill"))}>
+                <button
+                  class="link-btn"
+                  disabled={busy}
+                  onClick={() => update({ obligationId: null }, () => t("unlinked_bill"))}
+                >
                   {t("unlink_bill")}
                 </button>
               )}

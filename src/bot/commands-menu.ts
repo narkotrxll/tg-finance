@@ -68,7 +68,9 @@ export const BOT_COMMANDS: Record<SupportedLanguage, { command: string; descript
 
 /** Fingerprint of the menu for a given bot, so restarts don't re-send identical commands. */
 export function commandMenuFingerprint(botId: string): string {
-  return createHash("sha256").update(botId + JSON.stringify(BOT_COMMANDS)).digest("hex");
+  return createHash("sha256")
+    .update(botId + JSON.stringify(BOT_COMMANDS))
+    .digest("hex");
 }
 
 function readFileOrEmpty(file: string): string {

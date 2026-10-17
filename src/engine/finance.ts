@@ -61,9 +61,7 @@ export class FinanceEngine {
       let anchorDate: Date;
       if (options?.anchorDateStr) {
         const parts = options.anchorDateStr.split("-").map((p) => parseInt(p, 10));
-        anchorDate = this.normalizeToMidnight(
-          new Date(parts[0], (parts[1] || 1) - 1, parts[2] || 1)
-        );
+        anchorDate = this.normalizeToMidnight(new Date(parts[0], (parts[1] || 1) - 1, parts[2] || 1));
       } else {
         // Default anchor: 1st of current month
         anchorDate = this.normalizeToMidnight(new Date(year, month, 1));
@@ -102,9 +100,10 @@ export class FinanceEngine {
       const day2Raw = options?.secondDayOfMonth && options.secondDayOfMonth > 0 ? options.secondDayOfMonth : 0; // 0 = last day of month
 
       const d1 = this.getValidDayOfMonth(year, month, Math.min(day1Raw, day2Raw === 0 ? 31 : day2Raw));
-      const d2 = day2Raw === 0
-        ? new Date(year, month + 1, 0).getDate()
-        : this.getValidDayOfMonth(year, month, Math.max(day1Raw, day2Raw));
+      const d2 =
+        day2Raw === 0
+          ? new Date(year, month + 1, 0).getDate()
+          : this.getValidDayOfMonth(year, month, Math.max(day1Raw, day2Raw));
 
       const firstPayday = new Date(year, month, Math.min(d1, d2), 0, 0, 0, 0);
       const secondPayday = new Date(year, month, Math.max(d1, d2), 0, 0, 0, 0);
@@ -117,7 +116,8 @@ export class FinanceEngine {
         const prevMonth = month === 0 ? 11 : month - 1;
         const prevYear = month === 0 ? year - 1 : year;
         const prevLastDay = new Date(prevYear, prevMonth + 1, 0).getDate();
-        const prevSecondDayNum = day2Raw === 0 ? prevLastDay : this.getValidDayOfMonth(prevYear, prevMonth, Math.max(day1Raw, day2Raw));
+        const prevSecondDayNum =
+          day2Raw === 0 ? prevLastDay : this.getValidDayOfMonth(prevYear, prevMonth, Math.max(day1Raw, day2Raw));
         currentPeriodStartDate = new Date(prevYear, prevMonth, prevSecondDayNum, 0, 0, 0, 0);
         nextPaydayDate = firstPayday;
       } else if (todayNormalized.getTime() < secondPayday.getTime()) {
@@ -218,10 +218,7 @@ export class FinanceEngine {
    * Deterministic Daily Safe To Spend (DSTS):
    * DSTS = Remaining Free Disposable Budget / Remaining Days Until Payday
    */
-  public static calculateDailySafeToSpend(
-    remainingFreeDisposable: number,
-    daysRemaining: number
-  ): number {
+  public static calculateDailySafeToSpend(remainingFreeDisposable: number, daysRemaining: number): number {
     if (remainingFreeDisposable <= 0 || daysRemaining <= 0) {
       return 0;
     }
@@ -314,14 +311,8 @@ export class FinanceEngine {
     daysRemaining: number;
     minimumDebtPayment: number; // cents
   }): PurchaseEvaluation {
-    const {
-      purchaseAmount,
-      todayAllowance,
-      todaySpent,
-      remainingFreeDisposable,
-      daysRemaining,
-      minimumDebtPayment,
-    } = params;
+    const { purchaseAmount, todayAllowance, todaySpent, remainingFreeDisposable, daysRemaining, minimumDebtPayment } =
+      params;
 
     const remainingToday = Math.max(0, todayAllowance - todaySpent);
 
@@ -347,10 +338,7 @@ export class FinanceEngine {
     const newDsts = Math.max(0, Math.floor(newRemainingDisposable / subsequentDays));
     const dailyCut = Math.max(0, todayAllowance - newDsts);
 
-    const debtRatio =
-      minimumDebtPayment > 0
-        ? Number(((purchaseAmount / minimumDebtPayment) * 100).toFixed(1))
-        : null;
+    const debtRatio = minimumDebtPayment > 0 ? Number(((purchaseAmount / minimumDebtPayment) * 100).toFixed(1)) : null;
 
     const evaluation: PurchaseEvaluationImpulse = {
       isSafe: false,
@@ -400,10 +388,7 @@ export class FinanceEngine {
   /**
    * Mapping of categories to display emojis and localized names.
    */
-  public static getCategoryMeta(
-    category: string,
-    lang: SupportedLanguage = "ru"
-  ): { icon: string; title: string } {
+  public static getCategoryMeta(category: string, lang: SupportedLanguage = "ru"): { icon: string; title: string } {
     // Titles live in src/i18n/locales (category_* keys)
     const map: Record<string, { icon: string; key: keyof TranslationDictionary }> = {
       fun_food: { icon: "🍔", key: "category_fun_food" },
@@ -510,4 +495,3 @@ export class FinanceEngine {
     };
   }
 }
-

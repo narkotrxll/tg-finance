@@ -87,7 +87,11 @@ export function formatBankNotification(input: BankNotificationInput): string {
 }
 
 /** Buttons under a card operation message (plus "open in the app" when the Mini App is available). */
-export function createBankTxKeyboard(tx: Transaction, lang: SupportedLanguage, hasObligations: boolean): InlineKeyboard {
+export function createBankTxKeyboard(
+  tx: Transaction,
+  lang: SupportedLanguage,
+  hasObligations: boolean
+): InlineKeyboard {
   const kb = createBankTxActions(tx, lang, hasObligations);
   const url = miniAppUrl(`tx=${tx.id}`);
   return url ? kb.row().webApp(t(lang, "btn_open_app"), url) : kb;
@@ -134,7 +138,10 @@ export function createKindPickerForTx(tx: Transaction, lang: SupportedLanguage):
     .text(t(lang, "btn_tx_savings"), `btx:setkind:${tx.id}:savings`)
     .row();
   if (tx.kind !== "expense" && tx.kind !== "refund") {
-    kb.text(t(lang, tx.direction === "out" ? "btn_tx_is_expense" : "btn_tx_is_income"), `btx:setkind:${tx.id}:${tx.direction === "out" ? "expense" : "income"}`).row();
+    kb.text(
+      t(lang, tx.direction === "out" ? "btn_tx_is_expense" : "btn_tx_is_income"),
+      `btx:setkind:${tx.id}:${tx.direction === "out" ? "expense" : "income"}`
+    ).row();
   }
   return kb.text(t(lang, "btn_back"), `btx:back:${tx.id}`);
 }

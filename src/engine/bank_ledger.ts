@@ -192,7 +192,12 @@ export class BankLedgerService {
     return rows.length > 0;
   }
 
-  public async updateBalance(accountRowId: number, balance: number, atSec: number, creditLimit?: number): Promise<void> {
+  public async updateBalance(
+    accountRowId: number,
+    balance: number,
+    atSec: number,
+    creditLimit?: number
+  ): Promise<void> {
     const rows = await this.db.select().from(monobankAccounts).where(eq(monobankAccounts.id, accountRowId)).limit(1);
     const acc = rows[0];
     // An older statement page must not overwrite a newer balance
@@ -691,7 +696,11 @@ export class BankLedgerService {
   public async setKind(tx: Transaction, kind: TransactionKind): Promise<Transaction | null> {
     const category = kind === "transfer" ? "transfers" : kind === "savings" ? "savings" : undefined;
     const effectiveKind: TransactionKind =
-      kind === "expense" && tx.direction === "in" ? "refund" : kind === "income" && tx.direction === "out" ? "expense" : kind;
+      kind === "expense" && tx.direction === "in"
+        ? "refund"
+        : kind === "income" && tx.direction === "out"
+          ? "expense"
+          : kind;
     if (tx.source === "monobank") {
       await this.upsertRule(tx.userId, this.ruleKey(tx), { kind, ...(category ? { category } : {}) });
     }

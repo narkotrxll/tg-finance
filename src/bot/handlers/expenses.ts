@@ -226,10 +226,7 @@ export function registerExpenseHandler(
     }
 
     // Deterministic Evaluation via isolated FinanceEngine
-    const evalResult = await financeService.evaluateUserExpense(
-      userId,
-      parsed.amountCents
-    );
+    const evalResult = await financeService.evaluateUserExpense(userId, parsed.amountCents);
 
     if (!evalResult) {
       await ctx.reply(t(lang, "error_telemetry"));
@@ -317,12 +314,7 @@ export function registerExpenseHandler(
       // FLOW 2: Exceeds Limit (Impulse Denial)
       await ctx.reply(auditVerdict, {
         parse_mode: "Markdown",
-        reply_markup: createImpulseInitialKeyboard(
-          pendingTx.id,
-          pendingTx.amount,
-          telemetry.currency,
-          lang
-        ),
+        reply_markup: createImpulseInitialKeyboard(pendingTx.id, pendingTx.amount, telemetry.currency, lang),
       });
 
       // Schedule SQLite-backed 15-minute cool-down barrier

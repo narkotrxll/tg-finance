@@ -125,8 +125,24 @@ describe("Mini App API", () => {
     await fs.ensureProfile(OWNER, "ru");
     const code = await fs.household.createInvite(OWNER, OWNER, "Саша");
     await fs.household.acceptInvite(code, PARTNER, "Маша");
-    await fs.addMonobankAccount({ userId: OWNER, memberId: OWNER, token: "t1", accountName: "Чорна ••1111", accountId: "a1", iban: "UA1", balance: 2_000_000 });
-    await fs.addMonobankAccount({ userId: OWNER, memberId: PARTNER, token: "t2", accountName: "Чорна ••2222", accountId: "a2", iban: "UA2", balance: 500_000 });
+    await fs.addMonobankAccount({
+      userId: OWNER,
+      memberId: OWNER,
+      token: "t1",
+      accountName: "Чорна ••1111",
+      accountId: "a1",
+      iban: "UA1",
+      balance: 2_000_000,
+    });
+    await fs.addMonobankAccount({
+      userId: OWNER,
+      memberId: PARTNER,
+      token: "t2",
+      accountName: "Чорна ••2222",
+      accountId: "a2",
+      iban: "UA2",
+      balance: 500_000,
+    });
   });
 
   afterEach(async () => {
@@ -166,7 +182,12 @@ describe("Mini App API", () => {
     expect(dup.status).toBe(409);
     expect(dup.json.duplicate.title).toBe("Кавʼярня");
 
-    const forced = await call("POST", "/api/transactions", PARTNER, { amount: 8000, title: "кофе", category: "fun_food", force: true });
+    const forced = await call("POST", "/api/transactions", PARTNER, {
+      amount: 8000,
+      title: "кофе",
+      category: "fun_food",
+      force: true,
+    });
     expect(forced.status).toBe(200);
     expect(forced.json.tx.memberId).toBe(PARTNER);
     expect(forced.json.tx.status).toBe("approved_spent");
@@ -218,17 +239,34 @@ describe("Mini App API", () => {
   });
 
   it("manages bills, goals with jars, accounts and family settings", async () => {
-    const bill = await fs.addFixedObligation({ userId: OWNER, name: "Інтернет", amountCents: 30000, category: "utilities", dueDayOfMonth: 1 });
+    const bill = await fs.addFixedObligation({
+      userId: OWNER,
+      name: "Інтернет",
+      amountCents: 30000,
+      category: "utilities",
+      dueDayOfMonth: 1,
+    });
     let plans = await call("GET", "/api/plans", PARTNER);
     expect(plans.json.bills[0]).toMatchObject({ id: bill.id, paidThisMonth: false });
     expect((await call("POST", `/api/bills/${bill.id}/paid`, PARTNER)).json.ok).toBe(true);
     plans = await call("GET", "/api/plans");
     expect(plans.json.bills[0].paidThisMonth).toBe(true);
 
-    const jar = await fs.addMonobankAccount({ userId: OWNER, memberId: OWNER, token: "t1", accountName: "Відпустка", accountId: "jar1", isJar: true, balance: 1_200_000 });
+    const jar = await fs.addMonobankAccount({
+      userId: OWNER,
+      memberId: OWNER,
+      token: "t1",
+      accountName: "Відпустка",
+      accountId: "jar1",
+      isJar: true,
+      balance: 1_200_000,
+    });
     const goal = await call("POST", "/api/goals", OWNER, { name: "Відпустка", target: 5_000_000, jarId: jar.id });
     plans = await call("GET", "/api/plans");
-    expect(plans.json.goals.find((g: any) => g.id === goal.json.id)).toMatchObject({ current: 1_200_000, jar: "Відпустка" });
+    expect(plans.json.goals.find((g: any) => g.id === goal.json.id)).toMatchObject({
+      current: 1_200_000,
+      jar: "Відпустка",
+    });
 
     const settings = await call("GET", "/api/settings", PARTNER);
     expect(settings.json.family.isOwner).toBe(false);
@@ -245,7 +283,13 @@ describe("Mini App API", () => {
   });
 
   it("handles a utility bill with a changing amount", async () => {
-    const bill = await fs.addFixedObligation({ userId: OWNER, name: "Комуналка", amountCents: 300_000, category: "utilities", dueDayOfMonth: 28 });
+    const bill = await fs.addFixedObligation({
+      userId: OWNER,
+      name: "Комуналка",
+      amountCents: 300_000,
+      category: "utilities",
+      dueDayOfMonth: 28,
+    });
     const water = await bankExpense(120_000, "Київводоканал", OWNER, 4900);
 
     const linked = await call("POST", `/api/transactions/${water.id}`, PARTNER, { obligationId: bill.id });
@@ -253,7 +297,13 @@ describe("Mini App API", () => {
     expect(linked.json.tx.obligationId).toBe(bill.id);
 
     let plans = await call("GET", "/api/plans");
-    expect(plans.json.bills[0]).toMatchObject({ variable: true, paidAmount: 120_000, amount: 300_000, paidThisMonth: false, learnedMerchants: 1 });
+    expect(plans.json.bills[0]).toMatchObject({
+      variable: true,
+      paidAmount: 120_000,
+      amount: 300_000,
+      paidThisMonth: false,
+      learnedMerchants: 1,
+    });
 
     expect((await call("POST", `/api/bills/${bill.id}`, OWNER, { amountMode: "fixed" })).json.ok).toBe(true);
     plans = await call("GET", "/api/plans");

@@ -25,8 +25,7 @@ export const OBLIGATIONS_BUTTON_LABELS = ["📋 Obligations", "📋 Обязат
 /** True if the text is a main-menu button label in any supported language. */
 export function isMenuButton(text: string, key: MenuKey): boolean {
   return (
-    Object.values(translations).some((dict) => dict[key] === text) ||
-    (LEGACY_MENU_LABELS[key]?.includes(text) ?? false)
+    Object.values(translations).some((dict) => dict[key] === text) || (LEGACY_MENU_LABELS[key]?.includes(text) ?? false)
   );
 }
 
@@ -35,7 +34,6 @@ const CANCEL_WORDS = new Set(["cancel", "отмена", "отменить", "с�
 /** True if the user wants to abort the current wizard ("cancel", "отмена", the ❌ button...). */
 export function isCancelText(text: string): boolean {
   return (
-    CANCEL_WORDS.has(text.trim().toLowerCase()) ||
-    Object.values(translations).some((dict) => dict.btn_cancel === text)
+    CANCEL_WORDS.has(text.trim().toLowerCase()) || Object.values(translations).some((dict) => dict.btn_cancel === text)
   );
 }

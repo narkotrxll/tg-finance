@@ -8,14 +8,7 @@ import { sqliteTable, text, integer } from "drizzle-orm/sqlite-core";
  * savings — to or from a jar / currency savings (ignored by spending);
  * cash_withdrawal — ATM; counted as spending, cash expenses typed later re-label it.
  */
-export const TRANSACTION_KINDS = [
-  "expense",
-  "refund",
-  "income",
-  "transfer",
-  "savings",
-  "cash_withdrawal",
-] as const;
+export const TRANSACTION_KINDS = ["expense", "refund", "income", "transfer", "savings", "cash_withdrawal"] as const;
 export type TransactionKind = (typeof TRANSACTION_KINDS)[number];
 
 export const financialProfile = sqliteTable("financial_profile", {
@@ -43,9 +36,7 @@ export const financialProfile = sqliteTable("financial_profile", {
     .default("en"),
   streakCount: integer("streak_count").notNull().default(0),
   lastStreakDate: text("last_streak_date"), // YYYY-MM-DD
-  digestEnabled: integer("digest_enabled", { mode: "boolean" })
-    .notNull()
-    .default(true),
+  digestEnabled: integer("digest_enabled", { mode: "boolean" }).notNull().default(true),
   updatedAt: integer("updated_at", { mode: "timestamp" })
     .notNull()
     .$defaultFn(() => new Date()),
@@ -88,9 +79,7 @@ export const dailyBudgets = sqliteTable("daily_budgets", {
   date: text("date").notNull(), // YYYY-MM-DD
   baseAllowance: integer("base_allowance").notNull(), // in cents
   spentAmount: integer("spent_amount").notNull().default(0), // in cents
-  isOverdrawn: integer("is_overdrawn", { mode: "boolean" })
-    .notNull()
-    .default(false),
+  isOverdrawn: integer("is_overdrawn", { mode: "boolean" }).notNull().default(false),
 });
 
 export const transactions = sqliteTable("transactions", {
@@ -102,23 +91,19 @@ export const transactions = sqliteTable("transactions", {
   category: text("category").notNull().default("general"),
   itemName: text("item_name").notNull(),
   status: text("status", {
-    enum: [
-      "pending_approval",
-      "approved_spent",
-      "cancelled_saved",
-      "forced_override",
-      "cancelled_mistake",
-    ],
-  }).notNull().default("pending_approval"),
-  isImpulseOverride: integer("is_impulse_override", { mode: "boolean" })
+    enum: ["pending_approval", "approved_spent", "cancelled_saved", "forced_override", "cancelled_mistake"],
+  })
     .notNull()
-    .default(false),
+    .default("pending_approval"),
+  isImpulseOverride: integer("is_impulse_override", { mode: "boolean" }).notNull().default(false),
   externalId: text("external_id"),
   source: text("source").default("manual"),
   cardLabel: text("card_label"),
   // What the money movement is. Only expenses, refunds and cash withdrawals change spending.
   kind: text("kind", { enum: TRANSACTION_KINDS }).notNull().default("expense"),
-  direction: text("direction", { enum: ["out", "in"] }).notNull().default("out"),
+  direction: text("direction", { enum: ["out", "in"] })
+    .notNull()
+    .default("out"),
   // Telegram ID of the household member who paid (or received) the money.
   memberId: text("member_id"),
   accountRef: integer("account_ref"), // monobank_accounts.id
@@ -162,7 +147,9 @@ export const impulseCooldowns = sqliteTable("impulse_cooldowns", {
   triggerAt: integer("trigger_at").notNull(), // Unix ms
   status: text("status", {
     enum: ["pending", "completed", "cancelled", "expired", "resolved"],
-  }).notNull().default("pending"),
+  })
+    .notNull()
+    .default("pending"),
   createdAt: integer("created_at")
     .notNull()
     .$defaultFn(() => Date.now()),
@@ -235,7 +222,9 @@ export const monobankAccounts = sqliteTable("monobank_accounts", {
 export const householdMembers = sqliteTable("household_members", {
   userId: text("user_id").primaryKey(),
   householdId: text("household_id").notNull(),
-  role: text("role", { enum: ["owner", "member"] }).notNull().default("member"),
+  role: text("role", { enum: ["owner", "member"] })
+    .notNull()
+    .default("member"),
   displayName: text("display_name"),
   // Which of the partner's card payments this member is told about right away.
   partnerAlerts: text("partner_alerts", { enum: ["all", "large", "off"] })

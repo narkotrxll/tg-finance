@@ -49,10 +49,7 @@ export class HouseholdService {
 
   /** Everyone who shares the budget, owner first. A solo user is a household of one. */
   public async getMembers(householdId: string): Promise<MemberInfo[]> {
-    const rows = await this.db
-      .select()
-      .from(householdMembers)
-      .where(eq(householdMembers.householdId, householdId));
+    const rows = await this.db.select().from(householdMembers).where(eq(householdMembers.householdId, householdId));
     const members: MemberInfo[] = rows.map((r: HouseholdMember) => ({
       userId: r.userId,
       role: r.role,
@@ -105,10 +102,7 @@ export class HouseholdService {
   public async setPartnerAlerts(userId: string, mode: "all" | "large" | "off"): Promise<void> {
     const householdId = await this.resolveHouseholdId(userId);
     await this.ensureOwnerRow(householdId);
-    await this.db
-      .update(householdMembers)
-      .set({ partnerAlerts: mode })
-      .where(eq(householdMembers.userId, userId));
+    await this.db.update(householdMembers).set({ partnerAlerts: mode }).where(eq(householdMembers.userId, userId));
   }
 
   public async createInvite(householdId: string, createdBy: string, ownerName?: string | null): Promise<string> {
@@ -146,10 +140,7 @@ export class HouseholdService {
     if (invite.householdId === userId) return { ok: false, reason: "own" };
 
     // Someone who already shares their own budget with a partner cannot silently leave them
-    const ownMembers = await this.db
-      .select()
-      .from(householdMembers)
-      .where(eq(householdMembers.householdId, userId));
+    const ownMembers = await this.db.select().from(householdMembers).where(eq(householdMembers.householdId, userId));
     if (ownMembers.some((m) => m.userId !== userId)) {
       return { ok: false, reason: "owner_with_members" };
     }

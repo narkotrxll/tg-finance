@@ -93,7 +93,11 @@ export function Home() {
             <div class="hero-status muted">{t("limit_zero")}</div>
           ))
         )}
-        {data.streak > 0 && <div class="small muted" style={{ marginTop: 10 }}>{t("streak", { n: data.streak })}</div>}
+        {data.streak > 0 && (
+          <div class="small muted" style={{ marginTop: 10 }}>
+            {t("streak", { n: data.streak })}
+          </div>
+        )}
         {multiple ? (
           <div class="members-split">
             {app.boot.members.map((m) => (
@@ -123,7 +127,11 @@ export function Home() {
           <div class="stat-value">{money(data.week.spent)}</div>
           <div class="stat-sub">{t("week_of", { limit: money(data.week.limit) })}</div>
           <div class={`meter${data.week.spent > data.week.limit ? " over" : ""}`}>
-            <div style={{ width: `${Math.min(100, data.week.limit > 0 ? (data.week.spent / data.week.limit) * 100 : 0)}%` }} />
+            <div
+              style={{
+                width: `${Math.min(100, data.week.limit > 0 ? (data.week.spent / data.week.limit) * 100 : 0)}%`,
+              }}
+            />
           </div>
         </div>
       </div>

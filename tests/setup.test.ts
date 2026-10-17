@@ -1,12 +1,6 @@
 import { describe, it, expect } from "vitest";
 import dotenv from "dotenv";
-import {
-  formatEnvValue,
-  isValidBotToken,
-  isYes,
-  parseUserIds,
-  renderEnvFile,
-} from "../scripts/setup-lib.mjs";
+import { formatEnvValue, isValidBotToken, isYes, parseUserIds, renderEnvFile } from "../scripts/setup-lib.mjs";
 
 const TOKEN = "123456789:AAEexampleexampleexampleexample12345";
 

@@ -130,7 +130,9 @@ export async function handleBankTxCallback(
     case "setobl": {
       const linked = await bank.linkObligation(tx, parseInt(arg, 10), true);
       if (!linked) break;
-      const name = (await financeService.getFixedObligations(householdId)).find((o) => o.id === linked.tx.obligationId)?.name || "";
+      const name =
+        (await financeService.getFixedObligations(householdId)).find((o) => o.id === linked.tx.obligationId)?.name ||
+        "";
       let text = t(lang, linked.becameVariable ? "tx_obligation_set_variable" : "tx_obligation_set", { name });
       if (linked.alsoLinked > 0) text += " " + t(lang, "tx_obligation_also_linked", { count: linked.alsoLinked });
       await ctx.answerCallbackQuery({ text, show_alert: linked.becameVariable || linked.alsoLinked > 0 });

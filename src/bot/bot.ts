@@ -6,21 +6,12 @@ import { MonobankSyncScheduler } from "../scheduler/monobank_sync.js";
 import { registerCommandHandlers } from "./handlers/commands.js";
 import { registerExpenseHandler } from "./handlers/expenses.js";
 import { registerCallbackHandlers } from "./handlers/callbacks.js";
-import {
-  createImpulseExpiredKeyboard,
-  createMainMenuKeyboard,
-} from "./keyboards.js";
+import { createImpulseExpiredKeyboard, createMainMenuKeyboard } from "./keyboards.js";
 import { FinanceEngine } from "../engine/finance.js";
 import { LoginAttemptLimiter, passwordsMatch } from "../security/auth.js";
 import { householdMiddleware } from "./household-context.js";
 import { parseInviteCode } from "./handlers/views/family.js";
-import {
-  SupportedLanguage,
-  escapeMarkdown,
-  formatMinutes,
-  languageFromTelegram,
-  t,
-} from "../i18n/translations.js";
+import { SupportedLanguage, escapeMarkdown, formatMinutes, languageFromTelegram, t } from "../i18n/translations.js";
 
 export function createBot(
   token: string,
