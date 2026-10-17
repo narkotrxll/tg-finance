@@ -197,19 +197,11 @@ describe("Monobank Credits & Installments Auto-Detection & 1-Click Import", () =
     expect(imported.dueDayOfMonth).toBe(4); // adopted suggestedDueDay
 
     // 2. Adjust recurring due day to 1st
-    const dayUpdated = await financeService.updateFixedObligationDueDay(
-      imported.id,
-      "user_test_credits",
-      1
-    );
+    const dayUpdated = await financeService.updateFixedObligationDueDay(imported.id, "user_test_credits", 1);
     expect(dayUpdated).toBe(true);
 
     // 3. Set remaining total balance (e.g. 9,996 UAH for 4 installments remaining)
-    const balUpdated = await financeService.updateFixedObligationBalance(
-      imported.id,
-      "user_test_credits",
-      999600
-    );
+    const balUpdated = await financeService.updateFixedObligationBalance(imported.id, "user_test_credits", 999600);
     expect(balUpdated).toBe(true);
 
     // 4. Verify in getFixedObligations

@@ -78,8 +78,7 @@ export async function completeChat(
   } catch (error: any) {
     if (circuit.recordFailure()) {
       console.warn(
-        `⚠️  [LLM] ${label} failed: ${error?.message || error}. ` +
-          `Using built-in templates, will retry in 60s.`
+        `⚠️  [LLM] ${label} failed: ${error?.message || error}. ` + `Using built-in templates, will retry in 60s.`
       );
     }
     return null;
@@ -93,9 +92,7 @@ export function isLocalLlmUrl(url: string): boolean {
   try {
     const host = new URL(url).hostname;
     return (
-      LOCAL_HOSTS.has(host) ||
-      host.endsWith(".local") ||
-      /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host)
+      LOCAL_HOSTS.has(host) || host.endsWith(".local") || /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host)
     );
   } catch {
     return false;

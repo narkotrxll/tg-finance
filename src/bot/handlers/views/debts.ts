@@ -129,10 +129,7 @@ export async function showDebts(ctx: Context, financeService: FinanceService) {
 // In-memory cache for detected credits during user session
 export const detectedCreditsCache = new Map<string, DetectedCreditItem[]>();
 
-export async function showDetectedCreditsMenu(
-  ctx: Context,
-  financeService: FinanceService
-) {
+export async function showDetectedCreditsMenu(ctx: Context, financeService: FinanceService) {
   const userId = householdIdOf(ctx);
   if (!userId) return;
 
@@ -179,9 +176,9 @@ export async function showDetectedCreditsMenu(
     for (let i = 0; i < detected.length; i++) {
       const item = detected[i];
       const amountStr = FinanceEngine.formatCents(item.monthlyAmountCents, profile.currency);
-      const cardStr = item.cardLabel ? ` [${item.cardLabel.replace(/([*_`\[])/g, "\\$1")}]` : "";
+      const cardStr = item.cardLabel ? ` [${item.cardLabel.replace(/([*_`[])/g, "\\$1")}]` : "";
       const statusIcon = item.isAlreadyImported ? "✓" : "💳";
-      const cleanName = item.name.replace(/([*_`\[])/g, "\\$1");
+      const cleanName = item.name.replace(/([*_`[])/g, "\\$1");
 
       msg += `${statusIcon} *${cleanName}*${cardStr}\n`;
       msg += t(lang, "debts_scan_monthly", { amount: amountStr }) + "\n";
@@ -243,10 +240,7 @@ export async function showDebtSnowball(
     return;
   }
 
-  const stratLabel =
-    strategy === "snowball"
-      ? t(lang, "debts_strat_snowball")
-      : t(lang, "debts_strat_avalanche");
+  const stratLabel = strategy === "snowball" ? t(lang, "debts_strat_snowball") : t(lang, "debts_strat_avalanche");
 
   let msg = `${t(lang, "debts_snowball_title", { strategy: stratLabel })}\n\n`;
   msg += `${t(lang, "debts_snowball_desc")}\n`;
@@ -258,14 +252,8 @@ export async function showDebtSnowball(
         name: m.debtName,
         freed: FinanceEngine.formatCents(m.monthlyFreedCents, profile.currency),
         dailyBoost: FinanceEngine.formatCents(m.dailyBudgetBoostCents, profile.currency),
-        cumulativeFreed: FinanceEngine.formatCents(
-          m.cumulativeFreedMonthlyCents,
-          profile.currency
-        ),
-        newDisposable: FinanceEngine.formatCents(
-          m.newMonthlyDisposableCents,
-          profile.currency
-        ),
+        cumulativeFreed: FinanceEngine.formatCents(m.cumulativeFreedMonthlyCents, profile.currency),
+        newDisposable: FinanceEngine.formatCents(m.newMonthlyDisposableCents, profile.currency),
       }) + "\n";
   }
 
@@ -278,14 +266,8 @@ export async function showDebtSnowball(
 
   msg += `${t(lang, "debts_acceleration_title")}\n`;
   msg += `${t(lang, "debts_acceleration_body", {
-    moderate: FinanceEngine.formatCents(
-      plan.accelerationSavingsCents.moderateMode,
-      profile.currency
-    ),
-    hardcore: FinanceEngine.formatCents(
-      plan.accelerationSavingsCents.hardcoreMode,
-      profile.currency
-    ),
+    moderate: FinanceEngine.formatCents(plan.accelerationSavingsCents.moderateMode, profile.currency),
+    hardcore: FinanceEngine.formatCents(plan.accelerationSavingsCents.hardcoreMode, profile.currency),
   })}\n`;
 
   await ctx.reply(msg, {

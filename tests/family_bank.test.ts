@@ -134,7 +134,12 @@ describe("Family budget with two Monobank cards", () => {
     expect(telemetry?.todaySpent).toBe(0);
 
     const txs = await fs.getRecentTransactions(OWNER);
-    expect(txs.filter((tx) => tx.kind === "transfer").map((tx) => tx.externalId).sort()).toEqual(["in1", "out1"]);
+    expect(
+      txs
+        .filter((tx) => tx.kind === "transfer")
+        .map((tx) => tx.externalId)
+        .sort()
+    ).toEqual(["in1", "out1"]);
   });
 
   it("recognizes a transfer to the partner's IBAN right away", async () => {
@@ -188,7 +193,13 @@ describe("Family budget with two Monobank cards", () => {
     expect(salaryTx.kind).toBe("income");
     await fs.bank.markSalary(salaryTx, "зарплаты (Саша)");
 
-    await fs.addFixedObligation({ userId: OWNER, name: "Інтернет", amountCents: 30000, category: "utilities", dueDayOfMonth: 10 });
+    await fs.addFixedObligation({
+      userId: OWNER,
+      name: "Інтернет",
+      amountCents: 30000,
+      category: "utilities",
+      dueDayOfMonth: 10,
+    });
 
     const telemetry = (await fs.getFinancialTelemetry(OWNER))!;
     expect(telemetry.budgetMode).toBe("balance");
@@ -204,7 +215,13 @@ describe("Family budget with two Monobank cards", () => {
   it("reports how much is missing until payday instead of hiding it behind a zero", async () => {
     // 2 000 on the card, an 8 000 rent bill due before payday: 6 000 short
     await linkCard(OWNER, "acc_owner", "UA111", 200_000);
-    await fs.addFixedObligation({ userId: OWNER, name: "Оренда", amountCents: 800_000, category: "housing", dueDayOfMonth: 10 });
+    await fs.addFixedObligation({
+      userId: OWNER,
+      name: "Оренда",
+      amountCents: 800_000,
+      category: "housing",
+      dueDayOfMonth: 10,
+    });
 
     const telemetry = (await fs.getFinancialTelemetry(OWNER))!;
     expect(telemetry.budgetMode).toBe("balance");
@@ -231,12 +248,20 @@ describe("Family budget with two Monobank cards", () => {
 
     const telemetry = (await fs.getFinancialTelemetry(OWNER))!;
     expect(telemetry.todaySpent).toBe(0);
-    expect(telemetry.bank?.upcomingObligations.some((o) => o.id === internet.id && o.date.getMonth() === 9)).toBe(false);
+    expect(telemetry.bank?.upcomingObligations.some((o) => o.id === internet.id && o.date.getMonth() === 9)).toBe(
+      false
+    );
   });
 
   it("learns which card payment is the rent and finds it by itself next month", async () => {
     const mine = await linkCard(OWNER, "acc_owner", "UA111", 5_000_000);
-    const rent = await fs.addFixedObligation({ userId: OWNER, name: "Оренда", amountCents: 1_500_000, category: "housing", dueDayOfMonth: 3 });
+    const rent = await fs.addFixedObligation({
+      userId: OWNER,
+      name: "Оренда",
+      amountCents: 1_500_000,
+      category: "housing",
+      dueDayOfMonth: 3,
+    });
     await sync(mine, [item({ id: "rent_oct", amount: -1_500_000, mcc: 4829, description: "Переказ: Іван Петренко" })]);
     const octRent = (await fs.getRecentTransactions(OWNER)).find((tx) => tx.externalId === "rent_oct")!;
     expect(octRent.obligationId).toBeNull();
@@ -256,15 +281,25 @@ describe("Family budget with two Monobank cards", () => {
 
     it("learns every utility company from one tap each and sets aside only the unpaid rest", async () => {
       const mine = await linkCard(OWNER, "acc_owner", "UA111", 5_000_000);
-      const bill = await fs.addFixedObligation({ userId: OWNER, name: "Комуналка", amountCents: 300_000, category: "utilities", dueDayOfMonth: 20 });
+      const bill = await fs.addFixedObligation({
+        userId: OWNER,
+        name: "Комуналка",
+        amountCents: 300_000,
+        category: "utilities",
+        dueDayOfMonth: 20,
+      });
 
       // Water: far from the typed 3 000 → the bill becomes variable
-      await sync(mine, [item({ id: "water_oct", amount: -120_000, mcc: 4900, description: "Київводоканал", time: at(10, 2) })]);
+      await sync(mine, [
+        item({ id: "water_oct", amount: -120_000, mcc: 4900, description: "Київводоканал", time: at(10, 2) }),
+      ]);
       const water = await fs.bank.linkObligation(await find("water_oct"), bill.id, true);
       expect(water).toMatchObject({ becameVariable: true, alsoLinked: 0 });
 
       // Gas is another company: one more tap, the first one is not forgotten
-      await sync(mine, [item({ id: "gas_oct", amount: -150_000, mcc: 4900, description: "Нафтогаз", time: at(10, 3) })]);
+      await sync(mine, [
+        item({ id: "gas_oct", amount: -150_000, mcc: 4900, description: "Нафтогаз", time: at(10, 3) }),
+      ]);
       await fs.bank.linkObligation(await find("gas_oct"), bill.id, true);
       expect((await utilities()).patterns).toEqual(["київводоканал", "нафтогаз"]);
 
@@ -277,8 +312,16 @@ describe("Family budget with two Monobank cards", () => {
 
     it("finds next month's payments by itself, whatever their amount, and learns the usual total", async () => {
       const mine = await linkCard(OWNER, "acc_owner", "UA111", 5_000_000);
-      const bill = await fs.addFixedObligation({ userId: OWNER, name: "Комуналка", amountCents: 300_000, category: "utilities", dueDayOfMonth: 20 });
-      await sync(mine, [item({ id: "water_oct", amount: -120_000, mcc: 4900, description: "Київводоканал", time: at(10, 2) })]);
+      const bill = await fs.addFixedObligation({
+        userId: OWNER,
+        name: "Комуналка",
+        amountCents: 300_000,
+        category: "utilities",
+        dueDayOfMonth: 20,
+      });
+      await sync(mine, [
+        item({ id: "water_oct", amount: -120_000, mcc: 4900, description: "Київводоканал", time: at(10, 2) }),
+      ]);
       await fs.bank.linkObligation(await find("water_oct"), bill.id, true);
 
       vi.setSystemTime(new Date(2026, 10, 3, 12));
@@ -295,7 +338,13 @@ describe("Family budget with two Monobank cards", () => {
 
     it("links last month's payments to the same company right away", async () => {
       const mine = await linkCard(OWNER, "acc_owner", "UA111", 5_000_000);
-      const bill = await fs.addFixedObligation({ userId: OWNER, name: "Комуналка", amountCents: 300_000, category: "utilities", dueDayOfMonth: 20 });
+      const bill = await fs.addFixedObligation({
+        userId: OWNER,
+        name: "Комуналка",
+        amountCents: 300_000,
+        category: "utilities",
+        dueDayOfMonth: 20,
+      });
       await sync(mine, [
         item({ id: "power_sep", amount: -210_000, mcc: 4900, description: "YASNO", time: at(9, 12) }),
         item({ id: "power_oct", amount: -180_000, mcc: 4900, description: "YASNO", time: at(10, 2) }),
@@ -308,7 +357,13 @@ describe("Family budget with two Monobank cards", () => {
 
     it("forgets a wrongly linked company", async () => {
       const mine = await linkCard(OWNER, "acc_owner", "UA111", 5_000_000);
-      const bill = await fs.addFixedObligation({ userId: OWNER, name: "Комуналка", amountCents: 300_000, category: "utilities", dueDayOfMonth: 20 });
+      const bill = await fs.addFixedObligation({
+        userId: OWNER,
+        name: "Комуналка",
+        amountCents: 300_000,
+        category: "utilities",
+        dueDayOfMonth: 20,
+      });
       await sync(mine, [item({ id: "shop", amount: -60_000, mcc: 5411, description: "Сільпо", time: at(10, 2) })]);
       await fs.bank.linkObligation(await find("shop"), bill.id, true);
       await fs.bank.unlinkObligation(await find("shop"));
@@ -321,13 +376,23 @@ describe("Family budget with two Monobank cards", () => {
 
     it("keeps a fixed bill fixed: one payment a month, close to the usual amount", async () => {
       const mine = await linkCard(OWNER, "acc_owner", "UA111", 5_000_000);
-      const rent = await fs.addFixedObligation({ userId: OWNER, name: "Оренда", amountCents: 1_500_000, category: "housing", dueDayOfMonth: 3 });
-      await sync(mine, [item({ id: "rent_oct", amount: -1_500_000, mcc: 4829, description: "Переказ: Іван", time: at(10, 2) })]);
+      const rent = await fs.addFixedObligation({
+        userId: OWNER,
+        name: "Оренда",
+        amountCents: 1_500_000,
+        category: "housing",
+        dueDayOfMonth: 3,
+      });
+      await sync(mine, [
+        item({ id: "rent_oct", amount: -1_500_000, mcc: 4829, description: "Переказ: Іван", time: at(10, 2) }),
+      ]);
       const result = await fs.bank.linkObligation(await find("rent_oct"), rent.id, true);
       expect(result?.becameVariable).toBe(false);
 
       // Another transfer to the landlord the same month is not the rent
-      await sync(mine, [item({ id: "extra", amount: -1_500_000, mcc: 4829, description: "Переказ: Іван", time: at(10, 3) })]);
+      await sync(mine, [
+        item({ id: "extra", amount: -1_500_000, mcc: 4829, description: "Переказ: Іван", time: at(10, 3) }),
+      ]);
       expect((await find("extra")).obligationId).toBeNull();
     });
   });
@@ -337,7 +402,13 @@ describe("Family budget with two Monobank cards", () => {
     await sync(mine, [item({ amount: -100000, mcc: 6011, description: "Банкомат" })]);
     expect((await fs.getFinancialTelemetry(OWNER))?.todaySpent).toBe(100000);
 
-    const coffee = await fs.createPendingTransaction({ userId: OWNER, memberId: PARTNER, amountCents: 8000, itemName: "кофе", category: "fun_food" });
+    const coffee = await fs.createPendingTransaction({
+      userId: OWNER,
+      memberId: PARTNER,
+      amountCents: 8000,
+      itemName: "кофе",
+      category: "fun_food",
+    });
     await fs.approveTransaction(coffee.id);
     expect((await fs.getFinancialTelemetry(OWNER))?.todaySpent).toBe(100000);
 
@@ -368,7 +439,12 @@ describe("Family budget with two Monobank cards", () => {
 
     await sync(mine, [item({ id: "c", amount: -50000, mcc: 5999, description: "ФОП Коваленко" })]);
     const txs = await fs.getRecentTransactions(OWNER);
-    expect(txs.filter((tx) => tx.category === "beauty").map((tx) => tx.externalId).sort()).toEqual(["a", "b", "c"]);
+    expect(
+      txs
+        .filter((tx) => tx.category === "beauty")
+        .map((tx) => tx.externalId)
+        .sort()
+    ).toEqual(["a", "b", "c"]);
   });
 
   it("does not move the cursor when an operation could not be stored", async () => {
@@ -396,7 +472,10 @@ describe("Family budget with two Monobank cards", () => {
     await linkCard(OWNER, "acc_owner", "UA111", 1_000_000);
     await scheduler.handleWebhook({
       type: "StatementItem",
-      data: { account: "acc_owner", statementItem: item({ id: "hook1", amount: -12000, description: "Uklon", mcc: 4121 }) },
+      data: {
+        account: "acc_owner",
+        statementItem: item({ id: "hook1", amount: -12000, description: "Uklon", mcc: 4121 }),
+      },
     });
     const tx = (await fs.getRecentTransactions(OWNER)).find((t) => t.externalId === "hook1");
     expect(tx?.category).toBe("transport");

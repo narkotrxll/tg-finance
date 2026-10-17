@@ -102,8 +102,8 @@ export class DigestManager {
         telemetry.savingsMode === "moderate"
           ? "mode_moderate_name"
           : telemetry.savingsMode === "hardcore"
-          ? "mode_hardcore_name"
-          : "mode_custom_name";
+            ? "mode_hardcore_name"
+            : "mode_custom_name";
       lines.push(t(lang, "digest_line_mode", { mode: t(lang, modeKey) }));
     }
 
@@ -128,8 +128,7 @@ export class DigestManager {
     const goals = await this.financeService.getGoals(userId);
     if (goals.length > 0) {
       const topGoal = goals[0];
-      const percent =
-        topGoal.targetAmount > 0 ? Math.round((topGoal.currentAmount / topGoal.targetAmount) * 100) : 0;
+      const percent = topGoal.targetAmount > 0 ? Math.round((topGoal.currentAmount / topGoal.targetAmount) * 100) : 0;
       lines.push(t(lang, "digest_line_goal", { name: escapeMarkdown(topGoal.name), percent }));
     }
 

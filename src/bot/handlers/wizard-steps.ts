@@ -85,10 +85,9 @@ async function runWizardStep(input: WizardStepInput): Promise<unknown> {
       }
     }
 
-    await ctx.reply(
-      t(lang, "wizard_custom_limit_success", { amount: formattedCustom }) + warningText,
-      { parse_mode: "Markdown" }
-    );
+    await ctx.reply(t(lang, "wizard_custom_limit_success", { amount: formattedCustom }) + warningText, {
+      parse_mode: "Markdown",
+    });
     return showStatus(ctx, financeService);
   }
 
@@ -122,8 +121,7 @@ async function runWizardStep(input: WizardStepInput): Promise<unknown> {
       const accounts = (await financeService.getMonobankAccounts(userId)).filter((a) => a.memberId === memberId);
       const deletedNotice = tokenMessageDeleted ? t(lang, "mono_token_message_deleted") + "\n\n" : "";
       await ctx.reply(
-        deletedNotice +
-          t(lang, "mono_linked_success", { list: describeLinkedAccounts(accounts, lang) }),
+        deletedNotice + t(lang, "mono_linked_success", { list: describeLinkedAccounts(accounts, lang) }),
         { parse_mode: "Markdown" }
       );
       return showMonobankMenu(ctx, financeService);
@@ -161,7 +159,7 @@ async function runWizardStep(input: WizardStepInput): Promise<unknown> {
 
     wizardStore.clearState(memberId);
 
-    const cleanName = name.replace(/([*_`\[])/g, "\\$1");
+    const cleanName = name.replace(/([*_`[])/g, "\\$1");
     await ctx.reply(
       t(lang, "debts_balance_updated", {
         name: cleanName,

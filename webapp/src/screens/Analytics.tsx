@@ -64,20 +64,23 @@ export function Analytics() {
     </>
   );
 
-  if (error && !data) return (
-    <>
-      {header}
-      <LoadError error={error} onRetry={load} />
-    </>
-  );
-  if (!data) return (
-    <>
-      {header}
-      <Skeleton blocks={[120, 220, 300]} />
-    </>
-  );
+  if (error && !data)
+    return (
+      <>
+        {header}
+        <LoadError error={error} onRetry={load} />
+      </>
+    );
+  if (!data)
+    return (
+      <>
+        {header}
+        <Skeleton blocks={[120, 220, 300]} />
+      </>
+    );
 
-  const change = data.previousTotal > 0 ? Math.round(((data.total - data.previousTotal) / data.previousTotal) * 100) : null;
+  const change =
+    data.previousTotal > 0 ? Math.round(((data.total - data.previousTotal) / data.previousTotal) * 100) : null;
   const maxCategory = Math.max(1, ...data.categories.map((c) => c.amount));
 
   return (
@@ -97,8 +100,8 @@ export function Analytics() {
             {change < 0
               ? t("vs_previous_less", { pct: -change })
               : change > 0
-              ? t("vs_previous_more", { pct: change })
-              : t("vs_previous_same")}
+                ? t("vs_previous_more", { pct: change })
+                : t("vs_previous_same")}
           </div>
         )}
         {data.savedByDeclining > 0 && (

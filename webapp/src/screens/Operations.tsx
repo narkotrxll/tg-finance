@@ -106,7 +106,11 @@ export function Operations(props: { filter: OpsFilter; onResetFilter: () => void
             {t("everyone")}
           </button>
           {app.boot.members.map((m) => (
-            <button key={m.id} class={`chip${member === m.id ? " active" : ""}`} onClick={() => choose(setMember, m.id)}>
+            <button
+              key={m.id}
+              class={`chip${member === m.id ? " active" : ""}`}
+              onClick={() => choose(setMember, m.id)}
+            >
               {memberName(m)}
             </button>
           ))}

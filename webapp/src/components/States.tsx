@@ -14,8 +14,7 @@ export function Skeleton(props: { blocks: number[] }) {
 
 export function LoadError(props: { error: unknown; onRetry: () => void }) {
   const status = props.error instanceof ApiError ? props.error.status : 0;
-  const text =
-    status === 401 ? t("error_unauthorized") : status === 403 ? t("error_forbidden") : t("error_generic");
+  const text = status === 401 ? t("error_unauthorized") : status === 403 ? t("error_forbidden") : t("error_generic");
   return (
     <div class="center-screen">
       <div class="big-emoji">{status === 401 || status === 403 ? "🔒" : "📡"}</div>

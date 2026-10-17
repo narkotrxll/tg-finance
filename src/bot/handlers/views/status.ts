@@ -19,7 +19,6 @@ import {
 import { replyNotConfigured } from "./common.js";
 import { miniAppUrl } from "../../webapp-link.js";
 
-
 /** With a webhook cards are re-read twice an hour; older than this means the bank has not answered. */
 const STALE_DATA_MS = 2 * 60 * 60_000;
 
@@ -55,8 +54,7 @@ export async function showStatus(ctx: Context, financeService: FinanceService) {
   const scheduleName = t(lang, schedKey);
 
   const nextPaydayFormatted = telemetry.nextPayday.toLocaleDateString(DATE_LOCALES[lang]);
-  const streakText =
-    telemetry.streakCount > 0 ? t(lang, "status_streak", { count: telemetry.streakCount }) : "";
+  const streakText = telemetry.streakCount > 0 ? t(lang, "status_streak", { count: telemetry.streakCount }) : "";
 
   const extraIncomeText =
     telemetry.extraIncomesInPeriod > 0
@@ -91,7 +89,8 @@ export async function showStatus(ctx: Context, financeService: FinanceService) {
   const weeklyRemStr = FinanceEngine.formatCents(telemetry.weeklyRemaining, cur);
 
   const message =
-    t(lang, "status_title") + "\n\n" +
+    t(lang, "status_title") +
+    "\n\n" +
     streakText +
     modeLine +
     t(lang, "status_payday_sched", {
@@ -99,24 +98,38 @@ export async function showStatus(ctx: Context, financeService: FinanceService) {
       days: telemetry.daysUntilPayday,
       date: nextPaydayFormatted,
     }) +
-    t(lang, "status_daily_headline") + "\n" +
+    t(lang, "status_daily_headline") +
+    "\n" +
     t(lang, "status_daily_spend_now", {
       remaining: remTodayStr,
       allowance: dstsStr,
-    }) + "\n" +
-    t(lang, "status_spent_today", { spent: spentTodayStr }) + "\n" +
-    t(lang, "status_rem_today", { remaining: remTodayStr }) + "\n\n" +
-    t(lang, "status_weekly_headline") + "\n" +
-    t(lang, "status_weekly_limit", { limit: weeklyLimitStr }) + "\n" +
-    t(lang, "status_weekly_spent", { spent: weeklySpentStr }) + "\n" +
-    t(lang, "status_weekly_rem", { remaining: weeklyRemStr }) + "\n\n" +
-    t(lang, "status_cycle_headline") + "\n" +
-    t(lang, "status_income", { amount: incomeStr }) + "\n" +
+    }) +
+    "\n" +
+    t(lang, "status_spent_today", { spent: spentTodayStr }) +
+    "\n" +
+    t(lang, "status_rem_today", { remaining: remTodayStr }) +
+    "\n\n" +
+    t(lang, "status_weekly_headline") +
+    "\n" +
+    t(lang, "status_weekly_limit", { limit: weeklyLimitStr }) +
+    "\n" +
+    t(lang, "status_weekly_spent", { spent: weeklySpentStr }) +
+    "\n" +
+    t(lang, "status_weekly_rem", { remaining: weeklyRemStr }) +
+    "\n\n" +
+    t(lang, "status_cycle_headline") +
+    "\n" +
+    t(lang, "status_income", { amount: incomeStr }) +
+    "\n" +
     extraIncomeText +
-    t(lang, "status_obligations", { amount: obligationsStr }) + "\n" +
-    t(lang, "status_free_disposable", { amount: freeStr }) + "\n" +
-    t(lang, "status_spent_cycle", { amount: spentPeriodStr }) + "\n" +
-    t(lang, "status_available_until_payday", { amount: remFreeStr }) + "\n" +
+    t(lang, "status_obligations", { amount: obligationsStr }) +
+    "\n" +
+    t(lang, "status_free_disposable", { amount: freeStr }) +
+    "\n" +
+    t(lang, "status_spent_cycle", { amount: spentPeriodStr }) +
+    "\n" +
+    t(lang, "status_available_until_payday", { amount: remFreeStr }) +
+    "\n" +
     (telemetry.shortfall > 0
       ? t(lang, "status_shortfall", { amount: FinanceEngine.formatCents(telemetry.shortfall, cur) }) + "\n"
       : "") +
@@ -130,7 +143,7 @@ export async function showStatus(ctx: Context, financeService: FinanceService) {
         reply_markup: createStatusInlineKeyboard(lang),
       });
       return;
-    } catch (e) {}
+    } catch {}
   }
 
   await ctx.reply(message, {
@@ -174,9 +187,7 @@ async function showBalanceStatus(ctx: Context, financeService: FinanceService, t
       days: telemetry.daysUntilPayday,
     })
   );
-  lines.push(
-    t(lang, "bstatus_week", { spent: fmt(telemetry.weeklySpent), limit: fmt(telemetry.weeklyLimit) })
-  );
+  lines.push(t(lang, "bstatus_week", { spent: fmt(telemetry.weeklySpent), limit: fmt(telemetry.weeklyLimit) }));
   lines.push("");
 
   lines.push(t(lang, "bstatus_on_cards", { amount: fmt(bank.availableOnCards) }));
@@ -240,7 +251,7 @@ async function showBalanceStatus(ctx: Context, financeService: FinanceService, t
     try {
       await ctx.editMessageText(message, { parse_mode: "Markdown", reply_markup: kb });
       return;
-    } catch (e) {}
+    } catch {}
   }
   await ctx.reply(message, { parse_mode: "Markdown", reply_markup: kb });
 }
@@ -294,7 +305,10 @@ export async function showStats(ctx: Context, financeService: FinanceService) {
   const members = await financeService.household.getMembers(userId);
   if (members.length > 1) {
     const parts = members
-      .map((m) => `${escapeMarkdown(m.displayName || "—")}: ${FinanceEngine.formatCents(byMember[m.userId] || 0, profile.currency)}`)
+      .map(
+        (m) =>
+          `${escapeMarkdown(m.displayName || "—")}: ${FinanceEngine.formatCents(byMember[m.userId] || 0, profile.currency)}`
+      )
       .join(" · ");
     message += `👥 ${parts}\n\n`;
   }
@@ -402,7 +416,8 @@ export async function showHistory(ctx: Context, financeService: FinanceService) 
       };
       [statusIcon, statusKey] = kindView[tx.kind] || kindView.expense;
     }
-    const who = names.size > 1 && tx.memberId && names.get(tx.memberId) ? ` · ${escapeMarkdown(names.get(tx.memberId)!)}` : "";
+    const who =
+      names.size > 1 && tx.memberId && names.get(tx.memberId) ? ` · ${escapeMarkdown(names.get(tx.memberId)!)}` : "";
 
     message +=
       t(lang, "history_item", {
@@ -432,10 +447,9 @@ export async function undoLastTransaction(ctx: Context, financeService: FinanceS
   await financeService.undoTransaction(lastTx.id, userId);
   const formatted = FinanceEngine.formatCents(lastTx.amount, profile?.currency || "UAH");
 
-  await ctx.reply(
-    t(lang, "undo_success", { amount: formatted, item: escapeMarkdown(lastTx.itemName) }),
-    { parse_mode: "Markdown" }
-  );
+  await ctx.reply(t(lang, "undo_success", { amount: formatted, item: escapeMarkdown(lastTx.itemName) }), {
+    parse_mode: "Markdown",
+  });
 }
 
 /**
@@ -462,7 +476,8 @@ export async function showIncomeOverview(ctx: Context, financeService: FinanceSe
     message += t(lang, "income_overview_empty");
   } else {
     for (const tx of incomes.slice(0, 12)) {
-      const who = names.size > 1 && tx.memberId && names.get(tx.memberId) ? ` · ${escapeMarkdown(names.get(tx.memberId)!)}` : "";
+      const who =
+        names.size > 1 && tx.memberId && names.get(tx.memberId) ? ` · ${escapeMarkdown(names.get(tx.memberId)!)}` : "";
       message += `${tx.isSalary ? "💼" : "💰"} ${escapeMarkdown(tx.itemName)} — *${FinanceEngine.formatCents(tx.amount, profile.currency)}* (${tx.createdAt.toLocaleDateString(DATE_LOCALES[lang])}${who})\n`;
     }
     message += "\n" + t(lang, "income_overview_hint");
@@ -470,7 +485,13 @@ export async function showIncomeOverview(ctx: Context, financeService: FinanceSe
 
   const kb = new InlineKeyboard();
   for (const tx of incomes.filter((x) => !x.isSalary).slice(0, 5)) {
-    kb.text(t(lang, "income_btn_mark_salary", { name: tx.itemName.slice(0, 24), amount: FinanceEngine.formatCents(tx.amount, profile.currency) }), `btx:sal2:${tx.id}`).row();
+    kb.text(
+      t(lang, "income_btn_mark_salary", {
+        name: tx.itemName.slice(0, 24),
+        amount: FinanceEngine.formatCents(tx.amount, profile.currency),
+      }),
+      `btx:sal2:${tx.id}`
+    ).row();
   }
   kb.text(t(lang, "settings_back_status"), "menu:status");
   await ctx.reply(message, { parse_mode: "Markdown", reply_markup: kb });

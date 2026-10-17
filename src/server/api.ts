@@ -186,7 +186,12 @@ export function createApiHandler(options: ApiOptions) {
       },
       until: { date: t.nextPayday.toISOString(), days: t.daysUntilPayday, label: t.bank?.bindingLabel || null },
       week: { spent: t.weeklySpent, limit: t.weeklyLimit },
-      period: { spent: t.totalSpentInPeriod, free: t.freeDisposableIncome, remaining: t.remainingFreeDisposable, shortfall: t.shortfall },
+      period: {
+        spent: t.totalSpentInPeriod,
+        free: t.freeDisposableIncome,
+        remaining: t.remainingFreeDisposable,
+        shortfall: t.shortfall,
+      },
       income: { monthly: t.monthlyIncome, extra: t.extraIncomesInPeriod, obligations: t.totalFixedObligations },
       bank: t.bank
         ? {
@@ -236,7 +241,9 @@ export function createApiHandler(options: ApiOptions) {
   /** Cash or off-card purchase typed in the app. A likely duplicate of a card payment needs `force`. */
   async function createTransaction(ctx: RequestContext) {
     const amount = parseAmountCents(ctx.body.amount);
-    const title = String(ctx.body.title || "").trim().slice(0, 100);
+    const title = String(ctx.body.title || "")
+      .trim()
+      .slice(0, 100);
     if (!title) throw new ApiError(400, "bad_title");
     const category = PICKABLE_CATEGORIES.includes(ctx.body.category) ? ctx.body.category : "general";
 
@@ -326,7 +333,11 @@ export function createApiHandler(options: ApiOptions) {
     const rows = await fs.getTransactionsBetween(ctx.householdId, from, to);
     const tz = profile.timezone || "Europe/Kyiv";
     const daily = new Map<string, number>();
-    for (let d = startOfLocalDay(from, tz); d.getTime() <= to.getTime(); d = startOfLocalDay(new Date(d.getTime() + 36 * 3600 * 1000), tz)) {
+    for (
+      let d = startOfLocalDay(from, tz);
+      d.getTime() <= to.getTime();
+      d = startOfLocalDay(new Date(d.getTime() + 36 * 3600 * 1000), tz)
+    ) {
       daily.set(fs.getTodayDateString(d, tz), 0);
     }
     for (const tx of rows) {
@@ -397,7 +408,10 @@ export function createApiHandler(options: ApiOptions) {
           source: o.source,
           paidThisMonth: o.source === "credit_limit" ? null : paid,
           overdue:
-            o.source !== "credit_limit" && !paid && !(o.paidAmounts.get(key) || 0) && thisMonth.getTime() < today.getTime(),
+            o.source !== "credit_limit" &&
+            !paid &&
+            !(o.paidAmounts.get(key) || 0) &&
+            thisMonth.getTime() < today.getTime(),
           nextDate: next.toISOString(),
           totalBalance: o.totalBalance,
         };
@@ -411,7 +425,7 @@ export function createApiHandler(options: ApiOptions) {
         name: g.name,
         target: g.targetAmount,
         current: g.currentAmount,
-        jar: g.jarAccountRef ? jars.find((j) => j.id === g.jarAccountRef)?.accountName ?? null : null,
+        jar: g.jarAccountRef ? (jars.find((j) => j.id === g.jarAccountRef)?.accountName ?? null) : null,
         jarId: g.jarAccountRef,
       })),
       jars: jars.map((j) => ({ id: j.id, name: j.accountName, balance: j.balance ?? 0, currencyCode: j.currencyCode })),
@@ -484,9 +498,15 @@ export function createApiHandler(options: ApiOptions) {
   }
 
   async function createGoal(ctx: RequestContext) {
-    const name = String(ctx.body.name || "").trim().slice(0, 60);
+    const name = String(ctx.body.name || "")
+      .trim()
+      .slice(0, 60);
     if (!name) throw new ApiError(400, "bad_name");
-    const goal = await fs.createGoal({ userId: ctx.householdId, name, targetAmountCents: parseAmountCents(ctx.body.target) });
+    const goal = await fs.createGoal({
+      userId: ctx.householdId,
+      name,
+      targetAmountCents: parseAmountCents(ctx.body.target),
+    });
     if (ctx.body.jarId) await fs.linkGoalToJar(goal.id, ctx.householdId, parseId(String(ctx.body.jarId)));
     return { id: goal.id };
   }

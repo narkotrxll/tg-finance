@@ -37,7 +37,7 @@ async function reply(ctx: Context, body: string, keyboard: InlineKeyboard) {
     try {
       await ctx.editMessageText(body, { parse_mode: "Markdown", reply_markup: keyboard });
       return;
-    } catch (e) {}
+    } catch {}
   }
   await ctx.reply(body, { parse_mode: "Markdown", reply_markup: keyboard });
 }
@@ -67,7 +67,9 @@ export async function showMonobankMenu(ctx: Context, financeService: FinanceServ
       for (const acc of list.filter((a) => !a.isJar)) {
         const mark = acc.isTracked ? "✅" : "⬜";
         const label = escapeMarkdown(acc.accountName);
-        const note = acc.isTracked ? ` · ${formatSyncAgo(acc.lastSyncTime, lang)}` : ` · ${t(lang, "mono_not_tracked")}`;
+        const note = acc.isTracked
+          ? ` · ${formatSyncAgo(acc.lastSyncTime, lang)}`
+          : ` · ${t(lang, "mono_not_tracked")}`;
         body += `${mark} ${label}${formatAccountBalance(acc, lang)}${note}\n`;
       }
       for (const jar of list.filter((a) => a.isJar)) {
@@ -116,7 +118,7 @@ export async function startAddMonobankWizard(ctx: Context, financeService: Finan
         link_preview_options: { is_disabled: true },
       });
       return;
-    } catch (e) {}
+    } catch {}
   }
 
   await ctx.reply(t(lang, "mono_prompt_token"), {

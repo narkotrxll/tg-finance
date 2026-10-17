@@ -113,7 +113,12 @@ function GoalSheet(props: { plans: PlansData; goalId: number | null; onClose: ()
           {t("no_jar")}
         </button>
         {props.plans.jars.map((j) => (
-          <button type="button" key={j.id} class={`chip${jarId === j.id ? " active" : ""}`} onClick={() => setJarId(j.id)}>
+          <button
+            type="button"
+            key={j.id}
+            class={`chip${jarId === j.id ? " active" : ""}`}
+            onClick={() => setJarId(j.id)}
+          >
             🫙 {j.name}
           </button>
         ))}
@@ -242,12 +247,14 @@ export function Plans() {
                         {b.variable && b.paidAmount > 0
                           ? t("bill_paid_short", { paid: money(b.paidAmount) })
                           : b.overdue
-                          ? t("bill_overdue")
-                          : longDate(b.nextDate)}
+                            ? t("bill_overdue")
+                            : longDate(b.nextDate)}
                       </div>
                     </span>
                     <span class="side">
-                      <span class="amount">{b.variable ? t("bill_expected", { amount: money(b.amount) }) : money(b.amount)}</span>
+                      <span class="amount">
+                        {b.variable ? t("bill_expected", { amount: money(b.amount) }) : money(b.amount)}
+                      </span>
                       <span
                         class="link-btn"
                         role="button"
@@ -274,7 +281,9 @@ export function Plans() {
                     <span class="grow">
                       <div class="title">{b.name}</div>
                       <div class="subtitle">
-                        {b.paidThisMonth === null ? t("bill_in_balance") : t("next_payment", { date: longDate(b.nextDate) })}
+                        {b.paidThisMonth === null
+                          ? t("bill_in_balance")
+                          : t("next_payment", { date: longDate(b.nextDate) })}
                       </div>
                     </span>
                     <span class="amount muted">{money(b.variable && b.paidAmount > 0 ? b.paidAmount : b.amount)}</span>
@@ -296,7 +305,12 @@ export function Plans() {
         data.goals.map((g) => {
           const share = percent(g.current, g.target);
           return (
-            <button class="card" style={{ display: "block", width: "100%", textAlign: "left" }} key={g.id} onClick={() => setGoalSheet(g.id)}>
+            <button
+              class="card"
+              style={{ display: "block", width: "100%", textAlign: "left" }}
+              key={g.id}
+              onClick={() => setGoalSheet(g.id)}
+            >
               <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
                 <b>{g.name}</b>
                 <span class="muted num">{share}%</span>

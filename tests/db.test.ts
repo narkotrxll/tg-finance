@@ -63,7 +63,7 @@ describe("Database Ledger & FinanceService (In-Memory SQLite)", () => {
       dueDayOfMonth: 1,
     });
 
-    const debt = await financeService.addFixedObligation({
+    await financeService.addFixedObligation({
       userId,
       name: "Credit Card Minimum",
       amountCents: 300000,

@@ -40,18 +40,19 @@ describe("Bank operation classifier", () => {
       kind: "income",
       category: "cashback",
     });
-    expect(
-      classifyBankOperation({ amount: 50000, description: "Від: Олена К.", mcc: 4829 }, emptyCtx)
-    ).toMatchObject({ kind: "income", category: "income" });
+    expect(classifyBankOperation({ amount: 50000, description: "Від: Олена К.", mcc: 4829 }, emptyCtx)).toMatchObject({
+      kind: "income",
+      category: "income",
+    });
   });
 
   it("does not count transfers between own Monobank accounts", () => {
-    expect(
-      classifyBankOperation({ amount: -100000, description: "На білу картку", mcc: 4829 }, emptyCtx).kind
-    ).toBe("transfer");
-    expect(
-      classifyBankOperation({ amount: 100000, description: "З чорної картки", mcc: 4829 }, emptyCtx).kind
-    ).toBe("transfer");
+    expect(classifyBankOperation({ amount: -100000, description: "На білу картку", mcc: 4829 }, emptyCtx).kind).toBe(
+      "transfer"
+    );
+    expect(classifyBankOperation({ amount: 100000, description: "З чорної картки", mcc: 4829 }, emptyCtx).kind).toBe(
+      "transfer"
+    );
   });
 
   it("does not count a transfer to the partner's IBAN as spending", () => {
@@ -64,9 +65,9 @@ describe("Bank operation classifier", () => {
   });
 
   it("treats jar top-ups and buying currency as savings", () => {
-    expect(classifyBankOperation({ amount: -200000, description: "На банку «Відпустка»", mcc: 4829 }, emptyCtx).kind).toBe(
-      "savings"
-    );
+    expect(
+      classifyBankOperation({ amount: -200000, description: "На банку «Відпустка»", mcc: 4829 }, emptyCtx).kind
+    ).toBe("savings");
     const withJar = { ...emptyCtx, jarTitles: ["Відпустка"] };
     expect(classifyBankOperation({ amount: -200000, description: "Відпустка", mcc: 4829 }, withJar).kind).toBe(
       "savings"

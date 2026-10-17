@@ -37,7 +37,9 @@ export function createStaticHandler(rootDir: string | null) {
     }
     if (!url.pathname.startsWith("/app/")) return false;
     if (!rootDir) {
-      res.writeHead(503, { "Content-Type": "text/plain; charset=utf-8" }).end("Mini App is not built: run npm run build");
+      res
+        .writeHead(503, { "Content-Type": "text/plain; charset=utf-8" })
+        .end("Mini App is not built: run npm run build");
       return true;
     }
 

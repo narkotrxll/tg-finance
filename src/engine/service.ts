@@ -19,7 +19,6 @@ import {
   FinancialGoal,
   ExtraIncome,
   MonobankAccount,
-  NewMonobankAccount,
 } from "../db/schema.js";
 import { FinanceEngine } from "./finance.js";
 import {
@@ -38,11 +37,7 @@ import { computeBalanceBudget, deriveIncomeStreams } from "./cashflow.js";
 import { discretionaryAmount, isCounted, spendingByCategory, sumSpending } from "./ledger.js";
 import { startOfLocalDay, startOfLocalWeek } from "./time.js";
 import { SupportedLanguage, t } from "../i18n/translations.js";
-import {
-  MonobankService,
-  DetectedCreditItem,
-  MonobankStatementItem,
-} from "../services/monobank.js";
+import { MonobankService, DetectedCreditItem, MonobankStatementItem } from "../services/monobank.js";
 import { decryptSecret, encryptSecret, isEncryptedSecret } from "../security/secrets.js";
 import { normalizeMerchant } from "../services/bank_classifier.js";
 import { currencyRates } from "../services/currency.js";
@@ -57,11 +52,7 @@ export class FinanceService {
   }
 
   public async getProfile(userId: string): Promise<FinancialProfile | null> {
-    const rows = await this.db
-      .select()
-      .from(financialProfile)
-      .where(eq(financialProfile.userId, userId))
-      .limit(1);
+    const rows = await this.db.select().from(financialProfile).where(eq(financialProfile.userId, userId)).limit(1);
     return rows[0] || null;
   }
 
@@ -70,10 +61,7 @@ export class FinanceService {
   }
 
   public async getAllProfilesWithDigests(): Promise<FinancialProfile[]> {
-    return this.db
-      .select()
-      .from(financialProfile)
-      .where(eq(financialProfile.digestEnabled, true));
+    return this.db.select().from(financialProfile).where(eq(financialProfile.digestEnabled, true));
   }
 
   public async setIncome(params: {
@@ -193,10 +181,7 @@ export class FinanceService {
     });
   }
 
-  public async setLanguage(
-    userId: string,
-    language: SupportedLanguage
-  ): Promise<FinancialProfile | null> {
+  public async setLanguage(userId: string, language: SupportedLanguage): Promise<FinancialProfile | null> {
     return this.updateProfileSettings(userId, { language });
   }
 
@@ -226,11 +211,7 @@ export class FinanceService {
     return created;
   }
 
-  public async updateFixedObligationBalance(
-    id: number,
-    userId: string,
-    totalBalanceCents: number
-  ): Promise<boolean> {
+  public async updateFixedObligationBalance(id: number, userId: string, totalBalanceCents: number): Promise<boolean> {
     const result = await this.db
       .update(fixedObligations)
       .set({ totalBalance: totalBalanceCents })
@@ -239,11 +220,7 @@ export class FinanceService {
     return result.length > 0;
   }
 
-  public async updateFixedObligationDueDay(
-    id: number,
-    userId: string,
-    dueDayOfMonth: number
-  ): Promise<boolean> {
+  public async updateFixedObligationDueDay(id: number, userId: string, dueDayOfMonth: number): Promise<boolean> {
     const result = await this.db
       .update(fixedObligations)
       .set({ dueDayOfMonth })
@@ -253,10 +230,7 @@ export class FinanceService {
   }
 
   public async getFixedObligations(userId: string): Promise<FixedObligation[]> {
-    return this.db
-      .select()
-      .from(fixedObligations)
-      .where(eq(fixedObligations.userId, userId));
+    return this.db.select().from(fixedObligations).where(eq(fixedObligations.userId, userId));
   }
 
   public async removeFixedObligation(id: number, userId: string): Promise<boolean> {
@@ -352,20 +326,14 @@ export class FinanceService {
     // Variable bills (utilities) count with the amount learned from their payments
     const obligations = await this.bank.getObligationsWithPayments(userId, currentDate);
     const totalFixedObligations = obligations.reduce((sum, o) => sum + o.expectedAmount, 0);
-    const totalDebtMinimums = obligations
-      .filter((o) => o.category === "debt")
-      .reduce((sum, o) => sum + o.amount, 0);
+    const totalDebtMinimums = obligations.filter((o) => o.category === "debt").reduce((sum, o) => sum + o.amount, 0);
 
     const scheduleOptions = {
       scheduleType: profile.paydayScheduleType as PaydayScheduleType,
       anchorDateStr: profile.paydayAnchorDate,
       secondDayOfMonth: profile.paydaySecondDay,
     };
-    const paydayInfo = FinanceEngine.calculateDaysUntilPayday(
-      currentDate,
-      profile.paydayDayOfMonth,
-      scheduleOptions
-    );
+    const paydayInfo = FinanceEngine.calculateDaysUntilPayday(currentDate, profile.paydayDayOfMonth, scheduleOptions);
 
     const tz = profile.timezone || "Europe/Kyiv";
     const dayStart = startOfLocalDay(currentDate, tz);
@@ -430,8 +398,11 @@ export class FinanceService {
             t.createdAt.getTime() >= fallbackDate.getTime() - 7 * 86400000
         );
         if (earlySalary) {
-          fallbackDate = FinanceEngine.calculateDaysUntilPayday(fallbackDate, profile.paydayDayOfMonth, scheduleOptions)
-            .nextPaydayDate;
+          fallbackDate = FinanceEngine.calculateDaysUntilPayday(
+            fallbackDate,
+            profile.paydayDayOfMonth,
+            scheduleOptions
+          ).nextPaydayDate;
         }
       }
 
@@ -490,7 +461,9 @@ export class FinanceService {
         .filter((a) => a.isTracked && !a.isJar)
         .map((a) => a.lastSyncTime);
       const dataUpdatedAt =
-        syncTimes.length > 0 && syncTimes.every((x) => x) ? new Date(Math.min(...(syncTimes as number[])) * 1000) : null;
+        syncTimes.length > 0 && syncTimes.every((x) => x)
+          ? new Date(Math.min(...(syncTimes as number[])) * 1000)
+          : null;
       bank = {
         dataUpdatedAt,
         availableOnCards: available,
@@ -601,11 +574,7 @@ export class FinanceService {
     }
   }
 
-  public async getOrCreateDailyBudget(
-    userId: string,
-    dateStr: string,
-    currentDsts: number
-  ): Promise<DailyBudget> {
+  public async getOrCreateDailyBudget(userId: string, dateStr: string, currentDsts: number): Promise<DailyBudget> {
     const existing = await this.db
       .select()
       .from(dailyBudgets)
@@ -675,11 +644,7 @@ export class FinanceService {
   }
 
   public async getTransaction(id: number): Promise<Transaction | null> {
-    const rows = await this.db
-      .select()
-      .from(transactions)
-      .where(eq(transactions.id, id))
-      .limit(1);
+    const rows = await this.db.select().from(transactions).where(eq(transactions.id, id)).limit(1);
     return rows[0] || null;
   }
 
@@ -777,12 +742,7 @@ export class FinanceService {
     await this.db
       .update(impulseCooldowns)
       .set({ status: "cancelled" })
-      .where(
-        and(
-          eq(impulseCooldowns.transactionId, transactionId),
-          eq(impulseCooldowns.status, "pending")
-        )
-      );
+      .where(and(eq(impulseCooldowns.transactionId, transactionId), eq(impulseCooldowns.status, "pending")));
 
     return updatedTx;
   }
@@ -804,20 +764,12 @@ export class FinanceService {
       .returning();
 
     // Reset streak on forced override
-    await this.db
-      .update(financialProfile)
-      .set({ streakCount: 0 })
-      .where(eq(financialProfile.userId, tx.userId));
+    await this.db.update(financialProfile).set({ streakCount: 0 }).where(eq(financialProfile.userId, tx.userId));
 
     await this.db
       .update(impulseCooldowns)
       .set({ status: "completed" })
-      .where(
-        and(
-          eq(impulseCooldowns.transactionId, transactionId),
-          eq(impulseCooldowns.status, "pending")
-        )
-      );
+      .where(and(eq(impulseCooldowns.transactionId, transactionId), eq(impulseCooldowns.status, "pending")));
 
     return updatedTx;
   }
@@ -938,11 +890,7 @@ export class FinanceService {
     return rows[0] || null;
   }
 
-  public async depositToGoal(
-    goalId: number,
-    userId: string,
-    amountCents: number
-  ): Promise<FinancialGoal | null> {
+  public async depositToGoal(goalId: number, userId: string, amountCents: number): Promise<FinancialGoal | null> {
     const goal = await this.getGoal(goalId, userId);
     if (!goal) return null;
 
@@ -957,7 +905,11 @@ export class FinanceService {
   }
 
   /** Goal progress follows a Monobank jar: whatever you put there counts towards the goal. */
-  public async linkGoalToJar(goalId: number, userId: string, jarAccountRef: number | null): Promise<FinancialGoal | null> {
+  public async linkGoalToJar(
+    goalId: number,
+    userId: string,
+    jarAccountRef: number | null
+  ): Promise<FinancialGoal | null> {
     const goal = await this.getGoal(goalId, userId);
     if (!goal) return null;
     if (jarAccountRef !== null) {
@@ -993,11 +945,7 @@ export class FinanceService {
   // ==========================================
   // EXTRA INCOMES (BONUSES / CASHBACK / WINDFALLS)
   // ==========================================
-  public async addExtraIncome(params: {
-    userId: string;
-    amountCents: number;
-    source: string;
-  }): Promise<ExtraIncome> {
+  public async addExtraIncome(params: { userId: string; amountCents: number; source: string }): Promise<ExtraIncome> {
     const [record] = await this.db
       .insert(extraIncomes)
       .values({
@@ -1133,11 +1081,7 @@ export class FinanceService {
   }
 
   public async isUserAuthorized(userId: string): Promise<boolean> {
-    const rows = await this.db
-      .select()
-      .from(authorizedUsers)
-      .where(eq(authorizedUsers.userId, userId))
-      .limit(1);
+    const rows = await this.db.select().from(authorizedUsers).where(eq(authorizedUsers.userId, userId)).limit(1);
     return rows.length > 0;
   }
 
@@ -1223,10 +1167,7 @@ export class FinanceService {
   }
 
   public async getMonobankAccounts(userId: string): Promise<MonobankAccount[]> {
-    const rows = await this.db
-      .select()
-      .from(monobankAccounts)
-      .where(eq(monobankAccounts.userId, userId));
+    const rows = await this.db.select().from(monobankAccounts).where(eq(monobankAccounts.userId, userId));
     return rows.map((row) => this.decryptAccount(row));
   }
 
@@ -1240,11 +1181,7 @@ export class FinanceService {
       ? and(eq(monobankAccounts.id, id), eq(monobankAccounts.userId, userId))
       : eq(monobankAccounts.id, id);
 
-    const rows = await this.db
-      .select()
-      .from(monobankAccounts)
-      .where(condition)
-      .limit(1);
+    const rows = await this.db.select().from(monobankAccounts).where(condition).limit(1);
 
     return rows[0] ? this.decryptAccount(rows[0]) : null;
   }
@@ -1258,10 +1195,7 @@ export class FinanceService {
   }
 
   public async updateMonobankAccountSync(id: number, lastSyncTime: number): Promise<void> {
-    await this.db
-      .update(monobankAccounts)
-      .set({ lastSyncTime })
-      .where(eq(monobankAccounts.id, id));
+    await this.db.update(monobankAccounts).set({ lastSyncTime }).where(eq(monobankAccounts.id, id));
   }
 
   /**
@@ -1334,7 +1268,9 @@ export class FinanceService {
     const rows = await this.db
       .select()
       .from(transactions)
-      .where(and(eq(transactions.userId, userId), eq(transactions.source, "monobank"), gte(transactions.createdAt, since)));
+      .where(
+        and(eq(transactions.userId, userId), eq(transactions.source, "monobank"), gte(transactions.createdAt, since))
+      );
 
     const statementItems: (MonobankStatementItem & { cardLabel?: string })[] = rows.map((r) => ({
       id: r.externalId || String(r.id),
@@ -1393,10 +1329,7 @@ export class FinanceService {
   /**
    * Batch imports all unimported detected credit/installment items.
    */
-  public async importAllMonobankCredits(
-    userId: string,
-    items: DetectedCreditItem[]
-  ): Promise<FixedObligation[]> {
+  public async importAllMonobankCredits(userId: string, items: DetectedCreditItem[]): Promise<FixedObligation[]> {
     const imported: FixedObligation[] = [];
     for (const item of items) {
       if (!item.isAlreadyImported) {
@@ -1407,4 +1340,3 @@ export class FinanceService {
     return imported;
   }
 }
-

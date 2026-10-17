@@ -63,7 +63,7 @@ function applyTheme() {
   }
   const dark =
     webApp?.colorScheme === "dark" ||
-    (webApp ? false : isDarkColor(params.bg_color) ?? window.matchMedia("(prefers-color-scheme: dark)").matches);
+    (webApp ? false : (isDarkColor(params.bg_color) ?? window.matchMedia("(prefers-color-scheme: dark)").matches));
   root.dataset.theme = dark ? "dark" : "light";
   const surface = params.secondary_bg_color;
   if (surface) {

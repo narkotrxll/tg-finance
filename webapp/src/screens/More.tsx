@@ -125,13 +125,22 @@ export function More() {
                       .join(" · ")}
                   </div>
                 </span>
-                <span class={`switch${a.tracked ? " on" : ""}`} role="switch" aria-checked={a.tracked} aria-label={a.name} />
+                <span
+                  class={`switch${a.tracked ? " on" : ""}`}
+                  role="switch"
+                  aria-checked={a.tracked}
+                  aria-label={a.name}
+                />
               </button>
             );
           })}
         </div>
       )}
-      {cards.length > 0 && <div class="small muted" style={{ margin: "8px 16px 0" }}>{t("tracked_hint")}</div>}
+      {cards.length > 0 && (
+        <div class="small muted" style={{ margin: "8px 16px 0" }}>
+          {t("tracked_hint")}
+        </div>
+      )}
 
       {jars.length > 0 && (
         <>

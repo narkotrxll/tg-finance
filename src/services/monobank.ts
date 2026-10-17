@@ -193,13 +193,25 @@ export class MonobankService {
     const desc = description.toLowerCase();
 
     // 1. Explicit description overrides for clear branded indicators
-    if (/glovo|bolt food|ракет[ае]|mcdonald|kfc|burger|суши|sushi|доминос|domino|пицц|кофейн|кафе|пекарн|шоколад|starbucks|львівські пляцки|арома кава/i.test(desc)) {
+    if (
+      /glovo|bolt food|ракет[ае]|mcdonald|kfc|burger|суши|sushi|доминос|domino|пицц|кофейн|кафе|пекарн|шоколад|starbucks|львівські пляцки|арома кава/i.test(
+        desc
+      )
+    ) {
       return "fun_food";
     }
-    if (/сільпо|сильпо|атб|atb|варус|varus|ашан|auchan|фора|fora|metro|novus|ноус|eko-market|эко-маркет|таврія|таврия|продукты|продукти|гастроном|маркет|базар|рынок/i.test(desc)) {
+    if (
+      /сільпо|сильпо|атб|atb|варус|varus|ашан|auchan|фора|fora|metro|novus|ноус|eko-market|эко-маркет|таврія|таврия|продукты|продукти|гастроном|маркет|базар|рынок/i.test(
+        desc
+      )
+    ) {
       return "groceries";
     }
-    if (/uklon|уклон|uber|убер|bolt|wog|вог|okko|окко|socar|сокар|брсм|авиас|avias|бензин|заправк|парковк|метрополітен|паркинг/i.test(desc)) {
+    if (
+      /uklon|уклон|uber|убер|bolt|wog|вог|okko|окко|socar|сокар|брсм|авиас|avias|бензин|заправк|парковк|метрополітен|паркинг/i.test(
+        desc
+      )
+    ) {
       return "transport";
     }
     if (/аптек|фарма|med|doctor|лікар|клиник|стоматолог|вітамін|лаборатор|сінево|диле/i.test(desc)) {
@@ -335,12 +347,10 @@ export class MonobankService {
       /погашення наступного платежу|оплата частинами|розстрочка|покупка частинами|погашення кредиту|списання sense|sense bank|a-bank|кредит/i;
 
     // Filter statement items
-    const candidates = statementItems.filter(
-      (item) => item.amount < 0 && installmentRegex.test(item.description)
-    );
+    const candidates = statementItems.filter((item) => item.amount < 0 && installmentRegex.test(item.description));
 
     // Group by distinct monthly amount (e.g. 2499, 2149, 156)
-    const grouped = new Map<number, typeof candidates[0]>();
+    const grouped = new Map<number, (typeof candidates)[0]>();
     for (const item of candidates) {
       const absAmount = Math.abs(item.amount);
       const current = grouped.get(absAmount);
@@ -372,7 +382,7 @@ export class MonobankService {
         name = t(lang, "installment_mono_name", { n: installmentIndex });
         isEarlyPayment = true;
         // User paid manually ahead of schedule; regular auto-debit is typically ~7 days later
-        suggestedDueDay = Math.min(28, ((dayOfMonth + 7) % 31) || 1);
+        suggestedDueDay = Math.min(28, (dayOfMonth + 7) % 31 || 1);
       }
 
       installmentIndex++;

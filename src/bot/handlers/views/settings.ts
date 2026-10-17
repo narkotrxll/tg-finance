@@ -33,7 +33,8 @@ export async function showSettings(ctx: Context, financeService: FinanceService)
   const scheduleName = t(lang, schedKey);
 
   const message =
-    t(lang, "settings_title") + "\n\n" +
+    t(lang, "settings_title") +
+    "\n\n" +
     t(lang, "settings_summary", {
       language: t(lang, "language_name"),
       timezone: escapeMarkdown(profile.timezone),
@@ -49,7 +50,7 @@ export async function showSettings(ctx: Context, financeService: FinanceService)
         reply_markup: createSettingsKeyboard(profile),
       });
       return;
-    } catch (e) {}
+    } catch {}
   }
 
   await ctx.reply(message, {
@@ -72,7 +73,7 @@ export async function showLanguageMenu(ctx: Context, financeService: FinanceServ
         reply_markup: createLanguageKeyboard(lang),
       });
       return;
-    } catch (e) {}
+    } catch {}
   }
 
   await ctx.reply(text, {
@@ -106,9 +107,11 @@ export async function showSavingsModeMenu(ctx: Context, financeService: FinanceS
   }
 
   const text =
-    t(lang, "savings_menu_title") + "\n\n" +
+    t(lang, "savings_menu_title") +
+    "\n\n" +
     `${t(lang, "savings_active_header")}\n${modeDesc}\n\n` +
-    t(lang, "savings_current_limit", { amount: currentDsts }) + "\n\n" +
+    t(lang, "savings_current_limit", { amount: currentDsts }) +
+    "\n\n" +
     t(lang, "savings_pick_prompt");
 
   if (ctx.callbackQuery) {
@@ -118,7 +121,7 @@ export async function showSavingsModeMenu(ctx: Context, financeService: FinanceS
         reply_markup: createSavingsModeKeyboard(profile.savingsMode || "normal", lang),
       });
       return;
-    } catch (e) {}
+    } catch {}
   }
 
   await ctx.reply(text, {

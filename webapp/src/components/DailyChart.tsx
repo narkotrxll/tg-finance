@@ -130,7 +130,15 @@ export function DailyChart(props: { data: Point[]; limit: number | null }) {
           })}
           {limit && (
             <g>
-              <line x1={left} x2={width - right} y1={yOf(limit)} y2={yOf(limit)} stroke="var(--text)" stroke-width="1" opacity="0.55" />
+              <line
+                x1={left}
+                x2={width - right}
+                y1={yOf(limit)}
+                y2={yOf(limit)}
+                stroke="var(--text)"
+                stroke-width="1"
+                opacity="0.55"
+              />
               <text x={width - right} y={yOf(limit) - 5} text-anchor="end" class="halo" style={{ fill: "var(--text)" }}>
                 {t("limit_line", { amount: money(limit) })}
               </text>

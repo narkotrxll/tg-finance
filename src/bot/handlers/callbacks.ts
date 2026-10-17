@@ -40,13 +40,7 @@ import {
   createCreditDueDayKeyboard,
 } from "../keyboards.js";
 import { dialogueManager } from "../../llm/session.js";
-import {
-  SupportedLanguage,
-  escapeMarkdown,
-  languageFromTelegram,
-  t,
-  translations,
-} from "../../i18n/translations.js";
+import { SupportedLanguage, escapeMarkdown, languageFromTelegram, t, translations } from "../../i18n/translations.js";
 
 export function registerCallbackHandlers(
   bot: any,
@@ -69,7 +63,7 @@ export function registerCallbackHandlers(
       await ctx.answerCallbackQuery({ text: t(lang, "dialogue_end_btn") });
       try {
         await ctx.editMessageReplyMarkup({ reply_markup: undefined });
-      } catch (e) {}
+      } catch {}
       await ctx.reply(t(lang, "dialogue_ended_msg"), {
         parse_mode: "Markdown",
       });
@@ -113,7 +107,7 @@ export function registerCallbackHandlers(
       await ctx.answerCallbackQuery({ text: ok ? t(lang, "obl_marked_paid") : t(lang, "tx_not_found") });
       try {
         await ctx.deleteMessage();
-      } catch (e) {}
+      } catch {}
       return showObligations(ctx, financeService);
     }
 
@@ -132,7 +126,7 @@ export function registerCallbackHandlers(
       kb.text(t(lang, "btn_back"), "menu:goals");
       try {
         await ctx.editMessageReplyMarkup({ reply_markup: kb });
-      } catch (e) {
+      } catch {
         await ctx.reply(t(lang, "goal_pick_jar"), { reply_markup: kb });
       }
       return;
@@ -141,12 +135,20 @@ export function registerCallbackHandlers(
       const [, goalIdStr, jarIdStr] = data.split(":");
       const jarId = parseInt(jarIdStr, 10);
       const goal = await financeService.linkGoalToJar(parseInt(goalIdStr, 10), userId, jarId > 0 ? jarId : null);
-      await ctx.answerCallbackQuery({ text: goal ? t(lang, jarId > 0 ? "goal_jar_linked" : "goal_jar_unlinked") : t(lang, "tx_not_found") });
+      await ctx.answerCallbackQuery({
+        text: goal ? t(lang, jarId > 0 ? "goal_jar_linked" : "goal_jar_unlinked") : t(lang, "tx_not_found"),
+      });
       return showGoals(ctx, financeService);
     }
 
     // MENU NAVIGATION BUTTONS (Clear active dialogue session)
-    if (data.startsWith("menu:") || data.startsWith("goal:") || data.startsWith("wiz") || data.startsWith("set_lang:") || data.startsWith("mono:")) {
+    if (
+      data.startsWith("menu:") ||
+      data.startsWith("goal:") ||
+      data.startsWith("wiz") ||
+      data.startsWith("set_lang:") ||
+      data.startsWith("mono:")
+    ) {
       dialogueManager.clearSession(memberId);
     }
 
@@ -219,10 +221,9 @@ export function registerCallbackHandlers(
         text: t(lang, "debts_import_all_success", { count: imported.length }),
       });
       const note = "\n\n" + t(lang, "debts_import_all_note");
-      await ctx.reply(
-        t(lang, "debts_import_all_success", { count: imported.length }) + note,
-        { parse_mode: "Markdown" }
-      );
+      await ctx.reply(t(lang, "debts_import_all_success", { count: imported.length }) + note, {
+        parse_mode: "Markdown",
+      });
       return showDebts(ctx, financeService);
     }
     if (data.startsWith("debts:import_one:")) {
@@ -240,19 +241,14 @@ export function registerCallbackHandlers(
         text: t(lang, "debts_import_success", { name: item.name }),
       });
 
-      const cleanName = item.name.replace(/([*_`\[])/g, "\\$1");
+      const cleanName = item.name.replace(/([*_`[])/g, "\\$1");
       const promptMsg =
         `${t(lang, "debts_import_success", { name: cleanName })}\n\n` +
         `${t(lang, "debts_adjust_due_day_desc", { currentDay: item.dueDayOfMonth })}`;
 
       await ctx.reply(promptMsg, {
         parse_mode: "Markdown",
-        reply_markup: createCreditDueDayKeyboard(
-          created.id,
-          item.dueDayOfMonth,
-          item.suggestedDueDay,
-          lang
-        ),
+        reply_markup: createCreditDueDayKeyboard(created.id, item.dueDayOfMonth, item.suggestedDueDay, lang),
       });
       return;
     }
@@ -268,10 +264,9 @@ export function registerCallbackHandlers(
         await ctx.answerCallbackQuery({
           text: t(lang, "debts_due_day_updated", { name, day }).replace(/\*/g, ""),
         });
-        await ctx.reply(
-          t(lang, "debts_due_day_updated", { name: escapeMarkdown(name), day }),
-          { parse_mode: "Markdown" }
-        );
+        await ctx.reply(t(lang, "debts_due_day_updated", { name: escapeMarkdown(name), day }), {
+          parse_mode: "Markdown",
+        });
       } else {
         await ctx.answerCallbackQuery();
       }
@@ -292,11 +287,8 @@ export function registerCallbackHandlers(
       });
 
       await ctx.answerCallbackQuery();
-      const cleanName = name.replace(/([*_`\[])/g, "\\$1");
-      await ctx.reply(
-        t(lang, "debts_prompt_enter_balance", { name: cleanName }),
-        { parse_mode: "Markdown" }
-      );
+      const cleanName = name.replace(/([*_`[])/g, "\\$1");
+      await ctx.reply(t(lang, "debts_prompt_enter_balance", { name: cleanName }), { parse_mode: "Markdown" });
       return;
     }
 
@@ -390,8 +382,8 @@ export function registerCallbackHandlers(
           mode === "normal"
             ? t(lang, "mode_normal_name")
             : mode === "moderate"
-            ? t(lang, "mode_moderate_name")
-            : t(lang, "mode_hardcore_name");
+              ? t(lang, "mode_moderate_name")
+              : t(lang, "mode_hardcore_name");
 
         await ctx.answerCallbackQuery({ text: t(lang, "savings_mode_set_confirm", { mode: modeLabel }) });
         return showSavingsModeMenu(ctx, financeService);
@@ -405,7 +397,7 @@ export function registerCallbackHandlers(
           parse_mode: "Markdown",
           reply_markup: createTimezoneKeyboard(lang),
         });
-      } catch (e) {}
+      } catch {}
       return;
     }
 
@@ -432,7 +424,7 @@ export function registerCallbackHandlers(
         await ctx.editMessageText(tzConfirm, {
           parse_mode: "Markdown",
         });
-      } catch (e) {}
+      } catch {}
       return showSettings(ctx, financeService);
     }
 
@@ -442,7 +434,7 @@ export function registerCallbackHandlers(
       await ctx.answerCallbackQuery({ text: t(lang, "wizard_cancelled") });
       try {
         await ctx.editMessageText(t(lang, "wizard_cancelled"));
-      } catch (e) {}
+      } catch {}
       return;
     }
 
@@ -457,7 +449,7 @@ export function registerCallbackHandlers(
           await ctx.editMessageText(t(lang, "sched_pick_day_prompt"), {
             reply_markup: createPaydayPickerKeyboard(amountCents, lang),
           });
-        } catch (e) {}
+        } catch {}
         return;
       }
 
@@ -473,7 +465,7 @@ export function registerCallbackHandlers(
           await ctx.editMessageText(t(lang, "sched_last_day_set"), {
             parse_mode: "Markdown",
           });
-        } catch (e) {}
+        } catch {}
         return showStatus(ctx, financeService);
       }
 
@@ -485,7 +477,7 @@ export function registerCallbackHandlers(
 
         try {
           await ctx.editMessageText(t(lang, "sched_biweekly_prompt"), { parse_mode: "Markdown" });
-        } catch (e) {}
+        } catch {}
         return;
       }
 
@@ -497,7 +489,7 @@ export function registerCallbackHandlers(
 
         try {
           await ctx.editMessageText(t(lang, "sched_twice_prompt"), { parse_mode: "Markdown" });
-        } catch (e) {}
+        } catch {}
         return;
       }
     }
@@ -517,15 +509,13 @@ export function registerCallbackHandlers(
       });
 
       const confirmText =
-        paydayDay === 0
-          ? t(lang, "income_set_floating")
-          : t(lang, "income_set_day", { day: paydayDay });
+        paydayDay === 0 ? t(lang, "income_set_floating") : t(lang, "income_set_day", { day: paydayDay });
 
       try {
         await ctx.editMessageText(confirmText, {
           parse_mode: "Markdown",
         });
-      } catch (e) {}
+      } catch {}
 
       return showStatus(ctx, financeService);
     }
@@ -551,7 +541,7 @@ export function registerCallbackHandlers(
           parse_mode: "Markdown",
           reply_markup: createDueDayPickerKeyboard(tempId, lang),
         });
-      } catch (e) {}
+      } catch {}
       return;
     }
 
@@ -582,7 +572,7 @@ export function registerCallbackHandlers(
 
       try {
         await ctx.editMessageText(addedMsg, { parse_mode: "Markdown" });
-      } catch (e) {}
+      } catch {}
 
       return showObligations(ctx, financeService);
     }
@@ -601,7 +591,7 @@ export function registerCallbackHandlers(
 
       try {
         await ctx.deleteMessage();
-      } catch (e) {}
+      } catch {}
 
       if (isDebt) {
         return showDebts(ctx, financeService);
@@ -658,7 +648,7 @@ export function registerCallbackHandlers(
             t(lang, "undo_success", { amount: formatted, item: escapeMarkdown(reverted.itemName) }),
           { parse_mode: "Markdown" }
         );
-      } catch (e) {}
+      } catch {}
       return;
     }
 
@@ -685,7 +675,7 @@ export function registerCallbackHandlers(
       await ctx.answerCallbackQuery({ text: t(lang, "manual_duplicate_dropped") });
       try {
         await ctx.editMessageText(t(lang, "manual_duplicate_dropped"));
-      } catch (e) {}
+      } catch {}
       return;
     }
 
@@ -712,7 +702,7 @@ export function registerCallbackHandlers(
             reply_markup: createUndoKeyboard(tx.id, lang),
           }
         );
-      } catch (e) {}
+      } catch {}
       return;
     }
 
@@ -728,9 +718,7 @@ export function registerCallbackHandlers(
       await cooldownManager.cancelCooldown(txId);
 
       const telemetry = await financeService.getFinancialTelemetry(tx.userId);
-      const totalSaved = telemetry
-        ? FinanceEngine.formatCents(telemetry.totalSavedCapital, currency)
-        : formattedAmount;
+      const totalSaved = telemetry ? FinanceEngine.formatCents(telemetry.totalSavedCapital, currency) : formattedAmount;
 
       const impulseAlert = t(lang, "tx_saved_alert");
       await ctx.answerCallbackQuery({ text: impulseAlert });
@@ -740,10 +728,14 @@ export function registerCallbackHandlers(
           `${ctx.callbackQuery.message?.text}\n\n` +
             `━━━━━━━━━━━━━━━━━━━━━━\n` +
             `${t(lang, "impulse_saved_title")}\n` +
-            t(lang, "impulse_saved_body", { amount: formattedAmount, item: escapeMarkdown(tx.itemName), total: totalSaved }),
+            t(lang, "impulse_saved_body", {
+              amount: formattedAmount,
+              item: escapeMarkdown(tx.itemName),
+              total: totalSaved,
+            }),
           { parse_mode: "Markdown" }
         );
-      } catch (e) {}
+      } catch {}
       return;
     }
 
@@ -760,9 +752,7 @@ export function registerCallbackHandlers(
       await ctx.answerCallbackQuery({ text: overrideAlert });
 
       const telemetry = await financeService.getFinancialTelemetry(tx.userId);
-      const newDsts = telemetry
-        ? FinanceEngine.formatCents(telemetry.dailySafeToSpend, currency)
-        : "0";
+      const newDsts = telemetry ? FinanceEngine.formatCents(telemetry.dailySafeToSpend, currency) : "0";
 
       try {
         await ctx.editMessageText(
@@ -775,7 +765,7 @@ export function registerCallbackHandlers(
             reply_markup: createUndoKeyboard(tx.id, lang),
           }
         );
-      } catch (e) {}
+      } catch {}
       return;
     }
   });

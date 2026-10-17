@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { FinanceService } from "../src/engine/service.js";
-import { translations, t, DEFAULT_LANGUAGE, SupportedLanguage } from "../src/i18n/translations.js";
+import { translations, t, DEFAULT_LANGUAGE } from "../src/i18n/translations.js";
 import {
   createMainMenuKeyboard,
   createLanguageKeyboard,

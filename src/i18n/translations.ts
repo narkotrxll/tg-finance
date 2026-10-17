@@ -566,5 +566,5 @@ export function formatMinutes(minutes: number): string {
 
 /** Escapes characters that would break Telegram legacy Markdown in user-provided text. */
 export function escapeMarkdown(text: string): string {
-  return text.replace(/([*_`\[])/g, "\\$1");
+  return text.replace(/([*_`[])/g, "\\$1");
 }

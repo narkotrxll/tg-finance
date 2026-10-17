@@ -1,8 +1,5 @@
 import { completeChat, LlmChatMessage } from "./client.js";
-import {
-  FINANCIAL_MENTOR_SYSTEM_PROMPT,
-  FINANCIAL_CONSULTATION_SYSTEM_PROMPT,
-} from "./prompts.js";
+import { FINANCIAL_MENTOR_SYSTEM_PROMPT, FINANCIAL_CONSULTATION_SYSTEM_PROMPT } from "./prompts.js";
 import { PurchaseEvaluation, FinancialTelemetry } from "../engine/types.js";
 import { FinanceEngine } from "../engine/finance.js";
 import { DialogueMessage } from "./session.js";
@@ -44,8 +41,7 @@ export function generateDeterministicVerdict(context: AuditorContext): string {
 
   // 1. SAFE PURCHASE (Within Daily Allowance)
   if (evaluation.isSafe) {
-    const streakNote =
-      telemetry.streakCount > 0 ? t(lang, "verdict_streak", { count: telemetry.streakCount }) : "";
+    const streakNote = telemetry.streakCount > 0 ? t(lang, "verdict_streak", { count: telemetry.streakCount }) : "";
 
     let goalNote = "";
     if (activeGoals.length > 0) {
@@ -188,10 +184,7 @@ User Discipline Streak: ${telemetry.streakCount} days
 Active Debts: ${
       activeDebts.length > 0
         ? activeDebts
-            .map(
-              (d) =>
-                `"${d.name}": monthly payment ${FinanceEngine.formatCents(d.amountCents, currency)}`
-            )
+            .map((d) => `"${d.name}": monthly payment ${FinanceEngine.formatCents(d.amountCents, currency)}`)
             .join("; ")
         : "None"
     }
@@ -205,9 +198,7 @@ Active Goals: ${
             .join("; ")
         : "None"
     }
-Debt Percentage Ratio: ${
-      evaluation.debtRatio !== null ? `${evaluation.debtRatio}% of monthly debt payment` : "N/A"
-    }
+Debt Percentage Ratio: ${evaluation.debtRatio !== null ? `${evaluation.debtRatio}% of monthly debt payment` : "N/A"}
 `.trim();
   }
 
@@ -282,9 +273,7 @@ User Financial Context:
 - Days Until Next Payday: ${telemetry.daysUntilPayday} days
 - Active Debts: ${
     activeDebts.length > 0
-      ? activeDebts
-          .map((d) => `"${d.name}" (${FinanceEngine.formatCents(d.amountCents, currency)}/mo)`)
-          .join(", ")
+      ? activeDebts.map((d) => `"${d.name}" (${FinanceEngine.formatCents(d.amountCents, currency)}/mo)`).join(", ")
       : "None"
   }
 - Active Goals: ${

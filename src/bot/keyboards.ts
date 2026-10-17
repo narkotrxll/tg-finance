@@ -66,8 +66,7 @@ export function createObligationsKeyboard(
     kb.text(`${t(lang, "btn_delete")}: ${o.name}`, `del_fixed:${o.id}`).row();
   }
 
-  kb.text(t(lang, "btn_add_fixed"), "menu:add_fixed")
-    .text(t(lang, "settings_back_status"), "menu:status");
+  kb.text(t(lang, "btn_add_fixed"), "menu:add_fixed").text(t(lang, "settings_back_status"), "menu:status");
 
   return kb;
 }
@@ -152,10 +151,7 @@ export function createImpulseInitialKeyboard(
   lang: SupportedLanguage = "en"
 ): InlineKeyboard {
   const formatted = FinanceEngine.formatCents(amountCents, currency);
-  return new InlineKeyboard().text(
-    t(lang, "btn_cancel_save", { amount: formatted }),
-    `cancel:${transactionId}`
-  );
+  return new InlineKeyboard().text(t(lang, "btn_cancel_save", { amount: formatted }), `cancel:${transactionId}`);
 }
 
 export function createImpulseExpiredKeyboard(transactionId: number, lang: SupportedLanguage = "en"): InlineKeyboard {
@@ -294,10 +290,7 @@ export function createDialogueKeyboard(lang: SupportedLanguage = "en"): InlineKe
 /**
  * Interactive keyboard for Debts screen with Snowball Calculator and management.
  */
-export function createDebtsKeyboard(
-  debts: FixedObligation[],
-  lang: SupportedLanguage = "en"
-): InlineKeyboard {
+export function createDebtsKeyboard(debts: FixedObligation[], lang: SupportedLanguage = "en"): InlineKeyboard {
   const kb = new InlineKeyboard();
 
   kb.text(t(lang, "debts_import_btn"), "debts:import_scan").row();
@@ -310,8 +303,7 @@ export function createDebtsKeyboard(
     kb.text(`${t(lang, "btn_delete")}: ${d.name}`, `del_fixed:${d.id}`).row();
   }
 
-  kb.text(t(lang, "btn_add_fixed"), "menu:add_fixed")
-    .text(t(lang, "settings_back_status"), "menu:status");
+  kb.text(t(lang, "btn_add_fixed"), "menu:add_fixed").text(t(lang, "settings_back_status"), "menu:status");
 
   return kb;
 }
@@ -328,10 +320,7 @@ export function createDetectedCreditsKeyboard(
   const unimported = credits.filter((c) => !c.isAlreadyImported);
 
   if (unimported.length > 1) {
-    kb.text(
-      t(lang, "debts_btn_import_all", { count: unimported.length }),
-      "debts:import_all"
-    ).row();
+    kb.text(t(lang, "debts_btn_import_all", { count: unimported.length }), "debts:import_all").row();
   }
 
   for (let i = 0; i < credits.length; i++) {
@@ -340,15 +329,11 @@ export function createDetectedCreditsKeyboard(
       kb.text(`✓ ${c.name} (${t(lang, "debts_btn_already_imported")})`, `debts:noop`).row();
     } else {
       const amountStr = Math.round(c.monthlyAmountCents / 100);
-      kb.text(
-        `📥 ${c.name} (${amountStr} ₴)`,
-        `debts:import_one:${i}`
-      ).row();
+      kb.text(`📥 ${c.name} (${amountStr} ₴)`, `debts:import_one:${i}`).row();
     }
   }
 
-  kb.text(t(lang, "btn_back_debts"), "menu:debts")
-    .text(t(lang, "settings_back_status"), "menu:status");
+  kb.text(t(lang, "btn_back_debts"), "menu:debts").text(t(lang, "settings_back_status"), "menu:status");
 
   return kb;
 }
@@ -398,10 +383,7 @@ export function createSnowballKeyboard(
   strategy: "snowball" | "avalanche" = "snowball"
 ): InlineKeyboard {
   const targetStrat = strategy === "snowball" ? "avalanche" : "snowball";
-  const targetLabel =
-    strategy === "snowball"
-      ? t(lang, "debts_strat_avalanche")
-      : t(lang, "debts_strat_snowball");
+  const targetLabel = strategy === "snowball" ? t(lang, "debts_strat_avalanche") : t(lang, "debts_strat_snowball");
 
   return new InlineKeyboard()
     .text(t(lang, "debts_switch_strat_btn", { strategy: targetLabel }), `debts:snowball:${targetStrat}`)
@@ -422,10 +404,7 @@ export function createStatsKeyboard(lang: SupportedLanguage = "en"): InlineKeybo
 /**
  * Monobank cards management keyboard.
  */
-export function createMonobankKeyboard(
-  accounts: MonobankAccount[],
-  lang: SupportedLanguage = "en"
-): InlineKeyboard {
+export function createMonobankKeyboard(accounts: MonobankAccount[], lang: SupportedLanguage = "en"): InlineKeyboard {
   const kb = new InlineKeyboard()
     .text(t(lang, "mono_btn_add"), "mono:add")
     .text(t(lang, "mono_btn_sync"), "mono:sync")
@@ -457,5 +436,3 @@ export function createMonobankDeleteKeyboard(
   kb.text(t(lang, "btn_cancel"), "menu:monobank");
   return kb;
 }
-
-

@@ -37,7 +37,10 @@ function shorten(text: string, max = 22): string {
 }
 
 function escapeXml(text: string): string {
-  return text.replace(/[<>&"']/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;", "'": "&apos;" })[c]!);
+  return text.replace(
+    /[<>&"']/g,
+    (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;", "'": "&apos;" })[c]!
+  );
 }
 
 export class ChartService {
@@ -62,7 +65,11 @@ export class ChartService {
 
     topStats.forEach((item, i) => {
       const meta = FinanceEngine.getCategoryMeta(item.category, lang);
-      segments.push({ label: meta.title, amountCents: item.amountCents, color: EXPENSE_PALETTE[i % EXPENSE_PALETTE.length] });
+      segments.push({
+        label: meta.title,
+        amountCents: item.amountCents,
+        color: EXPENSE_PALETTE[i % EXPENSE_PALETTE.length],
+      });
     });
     if (otherAmount > 0) {
       segments.push({ label: stripEmoji(t(lang, "chart_other")), amountCents: otherAmount, color: OTHER_COLOR });

@@ -51,7 +51,10 @@ export function fallbackParseExpense(text: string): ParsedExpenseResult | null {
 
   // Detect questions or complex financial advice queries
   const isQuestion = trimmed.includes("?");
-  const hasAdviceKeywords = /(кредит|рассрочк|в месяц|зимой|отключени|посоветуй|как лучше|стоит ли|выгодно ли|накопить или|закрыть долг)/i.test(trimmed);
+  const hasAdviceKeywords =
+    /(кредит|рассрочк|в месяц|зимой|отключени|посоветуй|как лучше|стоит ли|выгодно ли|накопить или|закрыть долг)/i.test(
+      trimmed
+    );
 
   if (isQuestion && hasAdviceKeywords) {
     return {
@@ -121,21 +124,13 @@ export function fallbackParseExpense(text: string): ParsedExpenseResult | null {
   ) {
     category = "clothes";
   } else if (
-    /(стрижк|парикмахер|барбер|барбершоп|маникюр|педикюр|косметик|духи|парфюм|крем|уход|массаж|салон)/i.test(
-      trimmed
-    )
+    /(стрижк|парикмахер|барбер|барбершоп|маникюр|педикюр|косметик|духи|парфюм|крем|уход|массаж|салон)/i.test(trimmed)
   ) {
     category = "beauty";
-  } else if (
-    /(аптек|лекарств|таблетк|витамин|врач|доктор|больниц|анализ|стоматолог|зуб|линз|очки)/i.test(
-      trimmed
-    )
-  ) {
+  } else if (/(аптек|лекарств|таблетк|витамин|врач|доктор|больниц|анализ|стоматолог|зуб|линз|очки)/i.test(trimmed)) {
     category = "health";
   } else if (
-    /(бытов|порошок|мыло|чистящ|посуд|мебел|лампа|люстр|штор|подушк|одеял|ремонт|эпицентр|ikea|jysk)/i.test(
-      trimmed
-    )
+    /(бытов|порошок|мыло|чистящ|посуд|мебел|лампа|люстр|штор|подушк|одеял|ремонт|эпицентр|ikea|jysk)/i.test(trimmed)
   ) {
     category = "home";
   }
@@ -146,9 +141,7 @@ export function fallbackParseExpense(text: string): ParsedExpenseResult | null {
   );
 
   if (matchA && matchA[1] && matchA[2]) {
-    const rawItem = matchA[1]
-      .replace(/^(хочу|хотим|взять|купить|купил|взяли)\s+/i, "")
-      .trim();
+    const rawItem = matchA[1].replace(/^(хочу|хотим|взять|купить|купил|взяли)\s+/i, "").trim();
     const amountVal = parseFloat(matchA[2].replace(",", "."));
     if (!isNaN(amountVal) && amountVal > 0 && rawItem.length > 0) {
       return {
@@ -163,9 +156,7 @@ export function fallbackParseExpense(text: string): ParsedExpenseResult | null {
   }
 
   // Pattern B: <amount> <currency>? (на|за)? <item>
-  const matchB = trimmed.match(
-    /^(\d+(?:[.,]\d{1,2})?)\s*(?:грн|uah|usd|\$|eur|€|pln)?\s*(?:на|за)?\s*(.+)$/i
-  );
+  const matchB = trimmed.match(/^(\d+(?:[.,]\d{1,2})?)\s*(?:грн|uah|usd|\$|eur|€|pln)?\s*(?:на|за)?\s*(.+)$/i);
   if (matchB && matchB[1] && matchB[2]) {
     const amountVal = parseFloat(matchB[1].replace(",", "."));
     const rawItem = matchB[2].trim();
