@@ -1,8 +1,8 @@
 // Settings, language and savings-mode screens.
 import { householdIdOf, memberIdOf } from "../../household-context.js";
 import type { Context } from "grammy";
-import type { FinanceService } from "../../../engine/service.js";
-import { FinanceEngine } from "../../../engine/finance.js";
+import type { FinanceService } from "@bublik/core/engine/service.js";
+import { FinanceEngine } from "@bublik/core/engine/finance.js";
 import { createLanguageKeyboard, createSavingsModeKeyboard, createSettingsKeyboard } from "../../keyboards.js";
 import { dialogueManager } from "../../../llm/session.js";
 import {
@@ -11,7 +11,7 @@ import {
   escapeMarkdown,
   languageFromTelegram,
   t,
-} from "../../../i18n/translations.js";
+} from "@bublik/core/i18n/translations.js";
 import { replyNotConfigured } from "./common.js";
 
 export async function showSettings(ctx: Context, financeService: FinanceService) {

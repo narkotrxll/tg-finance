@@ -1,5 +1,5 @@
 // Who may use the bot and the Mini App: family members, then the ID allowlist and the password.
-import type { FinanceService } from "../engine/service.js";
+import type { FinanceService } from "@bublik/core/engine/service.js";
 
 export interface AccessPolicy {
   allowedUserIds: Set<string>;

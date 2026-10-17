@@ -1,7 +1,7 @@
 import { householdIdOf, memberIdOf } from "../household-context.js";
 import { CallbackQueryContext, Context, InlineKeyboard } from "grammy";
-import { FinanceService } from "../../engine/service.js";
-import { FinanceEngine } from "../../engine/finance.js";
+import { FinanceService } from "@bublik/core/engine/service.js";
+import { FinanceEngine } from "@bublik/core/engine/finance.js";
 import { CooldownManager } from "../../scheduler/cooldown.js";
 import { MonobankSyncScheduler } from "../../scheduler/monobank_sync.js";
 import { wizardStore } from "../wizard.js";
@@ -40,7 +40,13 @@ import {
   createCreditDueDayKeyboard,
 } from "../keyboards.js";
 import { dialogueManager } from "../../llm/session.js";
-import { SupportedLanguage, escapeMarkdown, languageFromTelegram, t, translations } from "../../i18n/translations.js";
+import {
+  SupportedLanguage,
+  escapeMarkdown,
+  languageFromTelegram,
+  t,
+  translations,
+} from "@bublik/core/i18n/translations.js";
 
 export function registerCallbackHandlers(
   bot: any,

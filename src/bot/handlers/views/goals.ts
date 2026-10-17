@@ -1,11 +1,11 @@
 // Savings goals (piggy banks).
 import { householdIdOf, memberIdOf } from "../../household-context.js";
 import type { Context } from "grammy";
-import type { FinanceService } from "../../../engine/service.js";
-import { FinanceEngine } from "../../../engine/finance.js";
+import type { FinanceService } from "@bublik/core/engine/service.js";
+import { FinanceEngine } from "@bublik/core/engine/finance.js";
 import { createGoalsKeyboard } from "../../keyboards.js";
 import { dialogueManager } from "../../../llm/session.js";
-import { SupportedLanguage, escapeMarkdown, t } from "../../../i18n/translations.js";
+import { SupportedLanguage, escapeMarkdown, t } from "@bublik/core/i18n/translations.js";
 import { replyNotConfigured } from "./common.js";
 
 export async function showGoals(ctx: Context, financeService: FinanceService) {

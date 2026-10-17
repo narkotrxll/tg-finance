@@ -1,8 +1,8 @@
 import type { Context } from "grammy";
-import type { FinanceService } from "../../../engine/service.js";
+import type { FinanceService } from "@bublik/core/engine/service.js";
 import { householdIdOf } from "../../household-context.js";
 import { createOnboardingKeyboard } from "../../keyboards.js";
-import { SupportedLanguage, languageFromTelegram, t } from "../../../i18n/translations.js";
+import { SupportedLanguage, languageFromTelegram, t } from "@bublik/core/i18n/translations.js";
 
 /** The user's saved language, or their Telegram app language when there is no profile yet. */
 export async function userLanguage(ctx: Context, financeService?: FinanceService): Promise<SupportedLanguage> {

@@ -1,10 +1,10 @@
 // Messages about card operations and the buttons that teach the bot ("this is a salary",
 // "not spending", another category).
 import { InlineKeyboard } from "grammy";
-import type { Transaction } from "../db/schema.js";
-import type { FinancialTelemetry } from "../engine/types.js";
-import { FinanceEngine } from "../engine/finance.js";
-import { SupportedLanguage, escapeMarkdown, t } from "../i18n/translations.js";
+import type { Transaction } from "@bublik/core/db/schema.js";
+import type { FinancialTelemetry } from "@bublik/core/engine/types.js";
+import { FinanceEngine } from "@bublik/core/engine/finance.js";
+import { SupportedLanguage, escapeMarkdown, t } from "@bublik/core/i18n/translations.js";
 import { miniAppUrl } from "./webapp-link.js";
 
 /** Categories offered when a purchase is re-categorized (order = button order). */

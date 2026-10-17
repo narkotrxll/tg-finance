@@ -1,7 +1,7 @@
 // Bank side of the budget: linked accounts, imported operations, what the household taught
 // the bot (rules), transfers between the partners' cards, bills paid by card and salaries.
 import { and, desc, eq, gte, inArray, isNotNull, isNull, lte, ne } from "drizzle-orm";
-import type { DatabaseInstance } from "../db/index.js";
+import type { DatabaseInstance } from "../db/types.js";
 import {
   fixedObligations,
   merchantRules,

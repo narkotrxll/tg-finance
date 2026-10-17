@@ -1,10 +1,10 @@
 import { completeChat, LlmChatMessage } from "./client.js";
 import { FINANCIAL_MENTOR_SYSTEM_PROMPT, FINANCIAL_CONSULTATION_SYSTEM_PROMPT } from "./prompts.js";
-import { PurchaseEvaluation, FinancialTelemetry } from "../engine/types.js";
-import { FinanceEngine } from "../engine/finance.js";
+import { PurchaseEvaluation, FinancialTelemetry } from "@bublik/core/engine/types.js";
+import { FinanceEngine } from "@bublik/core/engine/finance.js";
 import { DialogueMessage } from "./session.js";
 import { env } from "../config/env.js";
-import { escapeMarkdown, formatMinutes, t } from "../i18n/translations.js";
+import { escapeMarkdown, formatMinutes, t } from "@bublik/core/i18n/translations.js";
 
 export interface AuditorContext {
   item: string;

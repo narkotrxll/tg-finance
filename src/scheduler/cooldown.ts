@@ -1,6 +1,6 @@
 import { eq, and, lte } from "drizzle-orm";
 import { DatabaseInstance } from "../db/index.js";
-import { impulseCooldowns, transactions, ImpulseCooldown } from "../db/schema.js";
+import { impulseCooldowns, transactions, ImpulseCooldown } from "@bublik/core/db/schema.js";
 import { env } from "../config/env.js";
 
 export type CooldownNotificationHandler = (cooldown: ImpulseCooldown) => Promise<void>;

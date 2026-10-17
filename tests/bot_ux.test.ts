@@ -1,16 +1,16 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { createDatabase } from "../src/db/index.js";
-import { initDatabaseTables } from "../src/db/migrate.js";
-import { FinanceService } from "../src/engine/service.js";
+import { initDatabaseTables } from "@bublik/core/db/migrate.js";
+import { FinanceService } from "@bublik/core/engine/service.js";
 import { DigestManager } from "../src/scheduler/digests.js";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { BOT_COMMANDS, registerCommandMenu } from "../src/bot/commands-menu.js";
-import { escapeMarkdown, formatMinutes, t } from "../src/i18n/translations.js";
+import { escapeMarkdown, formatMinutes, t } from "@bublik/core/i18n/translations.js";
 import { isCancelText, isMenuButton } from "../src/bot/handlers/menu-buttons.js";
-import { FinanceEngine } from "../src/engine/finance.js";
-import { MonobankService } from "../src/services/monobank.js";
+import { FinanceEngine } from "@bublik/core/engine/finance.js";
+import { MonobankService } from "@bublik/core/services/monobank.js";
 
 describe("Telegram command menu", () => {
   it("offers the same commands in every language", () => {

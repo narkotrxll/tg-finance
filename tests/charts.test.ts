@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { ChartService } from "../src/services/charts.js";
-import { CategoryStat } from "../src/engine/types.js";
+import { CategoryStat } from "@bublik/core/engine/types.js";
 import { createStatsKeyboard } from "../src/bot/keyboards.js";
 
 describe("Visual Spending Charts (ChartService)", () => {

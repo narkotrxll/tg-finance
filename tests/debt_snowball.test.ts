@@ -1,11 +1,11 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { FinanceEngine } from "../src/engine/finance.js";
-import { FinanceService } from "../src/engine/service.js";
-import { DebtSnowballItem } from "../src/engine/types.js";
+import { FinanceEngine } from "@bublik/core/engine/finance.js";
+import { FinanceService } from "@bublik/core/engine/service.js";
+import { DebtSnowballItem } from "@bublik/core/engine/types.js";
 import { createDatabase } from "../src/db/index.js";
-import { initDatabaseTables } from "../src/db/migrate.js";
+import { initDatabaseTables } from "@bublik/core/db/migrate.js";
 import { createDebtsKeyboard, createSnowballKeyboard } from "../src/bot/keyboards.js";
-import { t } from "../src/i18n/translations.js";
+import { t } from "@bublik/core/i18n/translations.js";
 
 describe("Debt Snowball & Avalanche Calculator", () => {
   let financeService: FinanceService;

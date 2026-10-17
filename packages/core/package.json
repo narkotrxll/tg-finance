@@ -1,0 +1,20 @@
+{
+  "name": "@bublik/core",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Budget engine shared by the Telegram bot, the Mini App API and the desktop app: money math, bank ledger, database schema, translations.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    "./*.js": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -b"
+  },
+  "dependencies": {
+    "drizzle-orm": "^0.45.2"
+  }
+}

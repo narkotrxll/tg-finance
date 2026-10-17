@@ -1,10 +1,10 @@
 import { householdIdOf, memberIdOf } from "../household-context.js";
 import { CommandContext, Context } from "grammy";
-import type { FinanceService } from "../../engine/service.js";
+import type { FinanceService } from "@bublik/core/engine/service.js";
 import { createMainMenuKeyboard } from "../keyboards.js";
 import { wizardStore } from "../wizard.js";
 import { dialogueManager } from "../../llm/session.js";
-import { SupportedLanguage, languageFromTelegram, t } from "../../i18n/translations.js";
+import { SupportedLanguage, languageFromTelegram, t } from "@bublik/core/i18n/translations.js";
 import { showStart } from "./views/start.js";
 import { showHistory, showIncomeOverview, showStats, showStatus, undoLastTransaction } from "./views/status.js";
 import { showGoals } from "./views/goals.js";

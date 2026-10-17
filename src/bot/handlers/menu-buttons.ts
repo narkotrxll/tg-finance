@@ -1,4 +1,4 @@
-import { translations } from "../../i18n/translations.js";
+import { translations } from "@bublik/core/i18n/translations.js";
 
 export type MenuKey =
   | "menu_status"

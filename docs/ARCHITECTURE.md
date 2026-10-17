@@ -6,7 +6,7 @@ For installation and everyday use see the [README](../README.md).
 ## Principles
 
 1. **No AI arithmetic.** Balances, limits, debts and penalties are computed in plain TypeScript
-   (`src/engine/finance.ts`). The language model only turns numbers that were already calculated
+   (`packages/core/src/engine/finance.ts`). The language model only turns numbers that were already calculated
    into friendly text, and it is optional.
 2. **Integer cents.** All money is stored and calculated in integer cents to avoid floating-point drift.
 3. **Everything persists.** Purchases, confirmations, cancellations, overrides and cool-down timers
@@ -15,14 +15,16 @@ For installation and everyday use see the [README](../README.md).
 
 ## Module map
 
+The repository is an npm workspace. The budget engine lives in `packages/core` (`@bublik/core`) so that
+the bot, the Mini App API and the coming desktop app share one implementation of the money math.
+It has no Telegram, HTTP or `.env` code: whoever opens the SQLite file passes the database in.
+
 ```
-src/
-├── index.ts                  startup: config checks, DB, encryption key, schedulers, bot
-├── config/env.ts             .env parsing and validation (zod)
+packages/core/src/            @bublik/core: imported as "@bublik/core/<path>.js"
 ├── db/
 │   ├── schema.ts             tables (drizzle-orm)
 │   ├── migrate.ts            CREATE TABLE + additive column migrations (run on every start)
-│   └── index.ts              SQLite connection
+│   └── types.ts              DatabaseInstance, the drizzle database every service takes
 ├── engine/
 │   ├── finance.ts            pure math: payday calendar, DSTS, overdraft penalty, debt snowball
 │   ├── cashflow.ts           pure math of the balance-based limit: income streams, bills, checkpoints
@@ -32,6 +34,19 @@ src/
 │   ├── bank_ledger.ts        linked accounts, imported operations, rules, transfer pairs, bills, salary
 │   ├── household.ts          family access: members, invite links
 │   └── types.ts
+├── services/
+│   ├── monobank.ts           Monobank personal API, MCC → category, loan detection
+│   ├── bank_classifier.ts    expense / refund / income / transfer / savings / cash
+│   └── currency.ts           USD/EUR → UAH with Monobank's public rates
+├── security/secrets.ts       AES-256-GCM encryption of bank tokens at rest
+└── i18n/
+    ├── translations.ts       keys (TranslationDictionary), t(), language helpers
+    └── locales/              en.ts, uk.ts, ru.ts
+
+src/                          the Telegram bot
+├── index.ts                  startup: config checks, DB, encryption key, schedulers, bot
+├── config/env.ts             .env parsing and validation (zod)
+├── db/index.ts               opens the SQLite file from DATABASE_URL
 ├── llm/
 │   ├── client.ts             OpenAI-compatible client, pause after failures, startup check
 │   ├── parser.ts             intent parsing: LLM → regex fallback
@@ -61,18 +76,13 @@ src/
 │   ├── api.ts                Mini App JSON API (/api/*)
 │   ├── telegram-auth.ts      Mini App sign-in: Telegram initData signature check
 │   └── static.ts             serves the built Mini App at /app/
-├── services/
-│   ├── monobank.ts           Monobank personal API, MCC → category, loan detection
-│   ├── bank_classifier.ts    expense / refund / income / transfer / savings / cash
-│   ├── currency.ts           USD/EUR → UAH with Monobank's public rates
-│   └── charts.ts             doughnut chart drawn locally (SVG to PNG, nothing leaves the computer)
-├── security/
-│   ├── secrets.ts            AES-256-GCM encryption of bank tokens at rest
-│   ├── auth.ts               password comparison and brute-force limiter
-│   └── access.ts             who may use the bot / Mini App (family, allowlist, password)
-└── i18n/
-    ├── translations.ts       keys (TranslationDictionary), t(), language helpers
-    └── locales/              en.ts, uk.ts, ru.ts
+├── services/charts.ts        doughnut chart drawn locally (SVG to PNG, nothing leaves the computer)
+└── security/
+    ├── auth.ts               password comparison and brute-force limiter
+    └── access.ts             who may use the bot / Mini App (family, allowlist, password)
+
+webapp/                       the Telegram Mini App (Preact + Vite)
+tests/                        Vitest; "@bublik/core" resolves to its sources here, no build needed
 ```
 
 ## How a message is processed
@@ -95,7 +105,7 @@ flowchart TD
   I -- no --> K[Cool-down timer, then 'still want it?']
 ```
 
-## Money math (`src/engine/finance.ts`)
+## Money math (`packages/core/src/engine/finance.ts`)
 
 **Free disposable income** for the pay period:
 
@@ -128,7 +138,7 @@ The calendar handles month lengths, leap years and year boundaries.
 ### Balance mode (Monobank linked)
 
 As soon as a tracked card has a known balance, the limit follows the real money
-(`src/engine/cashflow.ts`) instead of the typed income:
+(`packages/core/src/engine/cashflow.ts`) instead of the typed income:
 
 ```
 Start of day = Σ own money on tracked cards (balance − credit limit) + today's card spending
@@ -147,7 +157,7 @@ DSTS = min over E of Limit(E)       (then the savings mode applies)
 - Adding today's card spending back keeps the limit stable during the day.
 - With two salaries on different days the minimum makes the money last until the bigger one.
 
-### What counts as spending (`src/engine/ledger.ts`)
+### What counts as spending (`packages/core/src/engine/ledger.ts`)
 
 | Kind | Effect |
 |---|---|
@@ -159,7 +169,7 @@ DSTS = min over E of Limit(E)       (then the savings mode applies)
 A payment linked to a fixed obligation does not reduce the daily limit (the money was set aside),
 but it is part of the analytics.
 
-## Database (`src/db/schema.ts`)
+## Database (`packages/core/src/db/schema.ts`)
 
 | Table | Purpose |
 |---|---|

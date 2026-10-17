@@ -20,12 +20,12 @@
   },
   "scripts": {
     "setup": "node scripts/setup.mjs",
-    "dev": "tsx watch src/index.ts",
-    "prebuild": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\"",
-    "build": "tsc && vite build --config webapp/vite.config.ts",
+    "dev": "tsc -b packages/core && tsx watch src/index.ts",
+    "prebuild": "node -e \"for (const d of ['dist','packages/core/dist']) require('fs').rmSync(d,{recursive:true,force:true})\"",
+    "build": "tsc -b packages/core && tsc && vite build --config webapp/vite.config.ts",
     "start": "node dist/index.js",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p webapp",
-    "lint": "oxlint src webapp/src tests scripts",
+    "typecheck": "tsc -b packages/core && tsc --noEmit && tsc --noEmit -p webapp",
+    "lint": "oxlint src webapp/src tests scripts packages/core/src",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest run",
@@ -39,7 +39,8 @@
     "drizzle-orm": "^0.45.2",
     "grammy": "^1.46.0",
     "openai": "^7.15.0",
-    "zod": "^4.6.2"
+    "zod": "^4.6.2",
+    "@bublik/core": "*"
   },
   "devDependencies": {
     "@types/better-sqlite3": "^9.6.0",
@@ -55,5 +56,8 @@
   "allowScripts": {
     "better-sqlite3@13.0.3": true,
     "esbuild@0.28.2": true
-  }
+  },
+  "workspaces": [
+    "packages/*"
+  ]
 }

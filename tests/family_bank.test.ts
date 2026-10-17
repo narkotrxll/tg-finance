@@ -1,12 +1,12 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import Database from "better-sqlite3";
 import { drizzle } from "drizzle-orm/better-sqlite3";
-import * as schema from "../src/db/schema.js";
-import { initDatabaseTables } from "../src/db/migrate.js";
-import { FinanceService } from "../src/engine/service.js";
-import { MonobankService, type MonobankStatementItem } from "../src/services/monobank.js";
+import * as schema from "@bublik/core/db/schema.js";
+import { initDatabaseTables } from "@bublik/core/db/migrate.js";
+import { FinanceService } from "@bublik/core/engine/service.js";
+import { MonobankService, type MonobankStatementItem } from "@bublik/core/services/monobank.js";
 import { MonobankSyncScheduler } from "../src/scheduler/monobank_sync.js";
-import { currencyRates } from "../src/services/currency.js";
+import { currencyRates } from "@bublik/core/services/currency.js";
 
 const OWNER = "100";
 const PARTNER = "200";

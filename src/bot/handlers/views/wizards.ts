@@ -1,10 +1,10 @@
 // First steps of the text-input wizards (the following steps live in ../wizard-steps.ts).
 import { memberIdOf } from "../../household-context.js";
 import type { Context } from "grammy";
-import type { FinanceService } from "../../../engine/service.js";
+import type { FinanceService } from "@bublik/core/engine/service.js";
 import { wizardStore } from "../../wizard.js";
 import { dialogueManager } from "../../../llm/session.js";
-import { TranslationDictionary, t } from "../../../i18n/translations.js";
+import { TranslationDictionary, t } from "@bublik/core/i18n/translations.js";
 import { userLanguage } from "./common.js";
 
 type WizardStep = Parameters<typeof wizardStore.setState>[1]["step"];

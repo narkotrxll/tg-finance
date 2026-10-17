@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import { createHash } from "node:crypto";
 import type { Api } from "grammy";
-import { SupportedLanguage } from "../i18n/translations.js";
+import { SupportedLanguage } from "@bublik/core/i18n/translations.js";
 
 /**
  * Commands shown in Telegram's "Menu" button, per interface language.

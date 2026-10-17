@@ -4,18 +4,18 @@ import os from "node:os";
 import path from "node:path";
 import Database from "better-sqlite3";
 import { drizzle } from "drizzle-orm/better-sqlite3";
-import * as schema from "../src/db/schema.js";
-import { initDatabaseTables } from "../src/db/migrate.js";
-import { FinanceService } from "../src/engine/service.js";
+import * as schema from "@bublik/core/db/schema.js";
+import { initDatabaseTables } from "@bublik/core/db/migrate.js";
+import { FinanceService } from "@bublik/core/engine/service.js";
 import {
   configureSecretKey,
   decryptSecret,
   encryptSecret,
   initSecretKey,
   isEncryptedSecret,
-} from "../src/security/secrets.js";
+} from "@bublik/core/security/secrets.js";
 import { LoginAttemptLimiter, passwordsMatch } from "../src/security/auth.js";
-import { languageFromTelegram } from "../src/i18n/translations.js";
+import { languageFromTelegram } from "@bublik/core/i18n/translations.js";
 
 describe("Secrets encryption (AES-256-GCM)", () => {
   beforeEach(() => configureSecretKey("test-key-1"));

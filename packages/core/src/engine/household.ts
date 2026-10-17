@@ -2,7 +2,7 @@
 // The household ID is the owner's Telegram ID; members are linked to it by an invite link.
 import { randomBytes } from "node:crypto";
 import { and, eq, isNull } from "drizzle-orm";
-import type { DatabaseInstance } from "../db/index.js";
+import type { DatabaseInstance } from "../db/types.js";
 import {
   financialProfile,
   householdInvites,

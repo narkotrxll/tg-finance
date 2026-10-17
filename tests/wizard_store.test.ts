@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach } from "vitest";
 import Database from "better-sqlite3";
-import { initDatabaseTables } from "../src/db/migrate.js";
+import { initDatabaseTables } from "@bublik/core/db/migrate.js";
 import { wizardStore } from "../src/bot/wizard.js";
 
 describe("Wizard steps survive a restart", () => {

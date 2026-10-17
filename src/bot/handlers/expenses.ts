@@ -1,6 +1,6 @@
 import { householdIdOf, memberIdOf } from "../household-context.js";
 import { Context } from "grammy";
-import { FinanceService } from "../../engine/service.js";
+import { FinanceService } from "@bublik/core/engine/service.js";
 import { parseExpenseIntent } from "../../llm/parser.js";
 import { auditPurchaseIntent, consultFinancialMentor } from "../../llm/auditor.js";
 import {
@@ -24,8 +24,14 @@ import {
   startAddExtraIncomeWizard,
   showIncomeOverview,
 } from "./commands.js";
-import { DATE_LOCALES, SupportedLanguage, escapeMarkdown, languageFromTelegram, t } from "../../i18n/translations.js";
-import { FinanceEngine } from "../../engine/finance.js";
+import {
+  DATE_LOCALES,
+  SupportedLanguage,
+  escapeMarkdown,
+  languageFromTelegram,
+  t,
+} from "@bublik/core/i18n/translations.js";
+import { FinanceEngine } from "@bublik/core/engine/finance.js";
 import { InlineKeyboard } from "grammy";
 import { MonobankSyncScheduler } from "../../scheduler/monobank_sync.js";
 import { OBLIGATIONS_BUTTON_LABELS, isMenuButton } from "./menu-buttons.js";

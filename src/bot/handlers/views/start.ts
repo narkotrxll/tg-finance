@@ -2,10 +2,10 @@
 import { householdIdOf, memberIdOf } from "../../household-context.js";
 import { InlineKeyboard, type Context } from "grammy";
 import { miniAppUrl, setMiniAppMenuButton } from "../../webapp-link.js";
-import type { FinanceService } from "../../../engine/service.js";
+import type { FinanceService } from "@bublik/core/engine/service.js";
 import { createMainMenuKeyboard, createOnboardingKeyboard } from "../../keyboards.js";
 import { dialogueManager } from "../../../llm/session.js";
-import { SupportedLanguage, languageFromTelegram, t } from "../../../i18n/translations.js";
+import { SupportedLanguage, languageFromTelegram, t } from "@bublik/core/i18n/translations.js";
 
 export async function showStart(ctx: Context, financeService?: FinanceService) {
   const userId = householdIdOf(ctx);

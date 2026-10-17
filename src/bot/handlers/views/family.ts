@@ -1,10 +1,10 @@
 // Family access: invite link, members, partner notifications.
 import { InlineKeyboard, type Context } from "grammy";
-import type { FinanceService } from "../../../engine/service.js";
+import type { FinanceService } from "@bublik/core/engine/service.js";
 import { householdIdOf, memberIdOf, setHouseholdContext } from "../../household-context.js";
 import { createMainMenuKeyboard } from "../../keyboards.js";
 import { setMiniAppMenuButton } from "../../webapp-link.js";
-import { SupportedLanguage, escapeMarkdown, languageFromTelegram, t } from "../../../i18n/translations.js";
+import { SupportedLanguage, escapeMarkdown, languageFromTelegram, t } from "@bublik/core/i18n/translations.js";
 import { replyNotConfigured } from "./common.js";
 
 const INVITE_RE = /^\/start(?:@\w+)?\s+join_([A-Za-z0-9_-]{6,32})$/;
