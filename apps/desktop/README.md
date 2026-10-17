@@ -1,0 +1,54 @@
+# Bublik for desktop
+
+The desktop app of Bublik: the same budget engine as the Telegram bot, in a calm window for
+Windows, macOS and Linux. Built with Electron, Vue 3, Tailwind CSS 4 and reka-ui.
+
+This is the first skeleton. The **Today** screen shows the real budget; Operations,
+Analytics and Plans are placeholders for the next stages.
+
+## Run it
+
+The app bundles the shared engine from `packages/core`, and type-checks against its build,
+so install and build the repository root first:
+
+```bash
+# in the repository root
+npm install
+npm run build
+
+# then here
+cd apps/desktop
+npm install
+npm run dev        # your own data, kept in the app's user data folder
+npm run dev:demo   # made-up data in memory, for trying it out and screenshots
+```
+
+| Command             | What it does                                         |
+| ------------------- | ---------------------------------------------------- |
+| `npm run dev`       | Starts the app with hot reload                       |
+| `npm run dev:demo`  | The same with a demo household                       |
+| `npm run typecheck` | Type-checks the renderer and the main process        |
+| `npm test`          | Runs the unit tests                                  |
+| `npm run build`     | Builds into `out/`                                   |
+| `npm run dist`      | Builds an installer for the current system (`dist/`) |
+| `npm run icons`     | Renders the app icon PNGs from `resources/icons/icon.svg` |
+
+## How it is put together
+
+```
+src/
+  main/       Electron main process: window, database, budget summary, IPC handlers
+  preload/    The bridge: exposes only whitelisted channels as window.bublik
+  shared/     IPC contract (Zod schemas), domain types, language rules
+  renderer/   The Vue app: screens, components, translations (uk, ru, en)
+```
+
+- **Security.** The window is sandboxed with context isolation and no Node.js in the page.
+  The page talks to the main process only through the channels in
+  `src/shared/ipc-contract.ts`; every input is checked with Zod, and calls from any other
+  frame or page are refused. The page itself has a strict Content-Security-Policy with no
+  network access.
+- **Data.** The app keeps its own SQLite database (`bublik.db` in the user data folder) with
+  the same schema and migrations as the bot, opened through `@bublik/core`.
+- **Motion.** Transitions are short and ease out; everything respects the system's reduced
+  motion setting.
