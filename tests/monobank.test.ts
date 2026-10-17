@@ -314,7 +314,7 @@ describe("Monobank Multi-Card Integration & Shared Statistics", () => {
         monthlyIncomeCents: 5000000,
       });
 
-      const account = await financeService.addMonobankAccount({
+      await financeService.addMonobankAccount({
         userId: "user_rate_limit",
         token: "token_rate_check",
         accountName: "Card",

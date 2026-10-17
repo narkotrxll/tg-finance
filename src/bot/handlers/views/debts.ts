@@ -179,9 +179,9 @@ export async function showDetectedCreditsMenu(
     for (let i = 0; i < detected.length; i++) {
       const item = detected[i];
       const amountStr = FinanceEngine.formatCents(item.monthlyAmountCents, profile.currency);
-      const cardStr = item.cardLabel ? ` [${item.cardLabel.replace(/([*_`\[])/g, "\\$1")}]` : "";
+      const cardStr = item.cardLabel ? ` [${item.cardLabel.replace(/([*_`[])/g, "\\$1")}]` : "";
       const statusIcon = item.isAlreadyImported ? "✓" : "💳";
-      const cleanName = item.name.replace(/([*_`\[])/g, "\\$1");
+      const cleanName = item.name.replace(/([*_`[])/g, "\\$1");
 
       msg += `${statusIcon} *${cleanName}*${cardStr}\n`;
       msg += t(lang, "debts_scan_monthly", { amount: amountStr }) + "\n";

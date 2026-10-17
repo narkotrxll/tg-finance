@@ -161,7 +161,7 @@ async function runWizardStep(input: WizardStepInput): Promise<unknown> {
 
     wizardStore.clearState(memberId);
 
-    const cleanName = name.replace(/([*_`\[])/g, "\\$1");
+    const cleanName = name.replace(/([*_`[])/g, "\\$1");
     await ctx.reply(
       t(lang, "debts_balance_updated", {
         name: cleanName,

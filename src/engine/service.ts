@@ -19,7 +19,6 @@ import {
   FinancialGoal,
   ExtraIncome,
   MonobankAccount,
-  NewMonobankAccount,
 } from "../db/schema.js";
 import { FinanceEngine } from "./finance.js";
 import {

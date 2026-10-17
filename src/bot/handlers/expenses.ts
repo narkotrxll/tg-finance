@@ -159,7 +159,7 @@ export function registerExpenseHandler(
         // Continue active multi-turn dialogue with Financial Mentor
         try {
           await ctx.replyWithChatAction("typing");
-        } catch (e) {}
+        } catch {}
 
         const history = dialogueManager.getHistory(memberId);
         const advice = await consultFinancialMentor({
@@ -178,7 +178,7 @@ export function registerExpenseHandler(
             parse_mode: "Markdown",
             reply_markup: createDialogueKeyboard(lang),
           });
-        } catch (markdownErr) {
+        } catch {
           await ctx.reply(advice, {
             reply_markup: createDialogueKeyboard(lang),
           });
@@ -195,7 +195,7 @@ export function registerExpenseHandler(
     if (parsed.isAdvice) {
       try {
         await ctx.replyWithChatAction("typing");
-      } catch (e) {}
+      } catch {}
 
       const advice = await consultFinancialMentor({
         query: parsed.queryText || text,
@@ -213,7 +213,7 @@ export function registerExpenseHandler(
           parse_mode: "Markdown",
           reply_markup: createDialogueKeyboard(lang),
         });
-      } catch (markdownErr) {
+      } catch {
         await ctx.reply(advice, {
           reply_markup: createDialogueKeyboard(lang),
         });
@@ -242,7 +242,7 @@ export function registerExpenseHandler(
     if (parsed.isWhatIf) {
       try {
         await ctx.replyWithChatAction("typing");
-      } catch (e) {}
+      } catch {}
       const advice = await auditPurchaseIntent({
         item: parsed.item,
         evaluation,
@@ -261,7 +261,7 @@ export function registerExpenseHandler(
           parse_mode: "Markdown",
           reply_markup: createDialogueKeyboard(lang),
         });
-      } catch (markdownErr) {
+      } catch {
         await ctx.reply(advice, {
           reply_markup: createDialogueKeyboard(lang),
         });

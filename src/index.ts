@@ -142,7 +142,7 @@ async function main() {
     httpServer?.close();
     try {
       await bot.stop();
-    } catch (e) {
+    } catch {
       // Ignore if bot was not running
     }
     sqlite.close();

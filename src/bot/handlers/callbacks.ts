@@ -69,7 +69,7 @@ export function registerCallbackHandlers(
       await ctx.answerCallbackQuery({ text: t(lang, "dialogue_end_btn") });
       try {
         await ctx.editMessageReplyMarkup({ reply_markup: undefined });
-      } catch (e) {}
+      } catch {}
       await ctx.reply(t(lang, "dialogue_ended_msg"), {
         parse_mode: "Markdown",
       });
@@ -113,7 +113,7 @@ export function registerCallbackHandlers(
       await ctx.answerCallbackQuery({ text: ok ? t(lang, "obl_marked_paid") : t(lang, "tx_not_found") });
       try {
         await ctx.deleteMessage();
-      } catch (e) {}
+      } catch {}
       return showObligations(ctx, financeService);
     }
 
@@ -132,7 +132,7 @@ export function registerCallbackHandlers(
       kb.text(t(lang, "btn_back"), "menu:goals");
       try {
         await ctx.editMessageReplyMarkup({ reply_markup: kb });
-      } catch (e) {
+      } catch {
         await ctx.reply(t(lang, "goal_pick_jar"), { reply_markup: kb });
       }
       return;
@@ -240,7 +240,7 @@ export function registerCallbackHandlers(
         text: t(lang, "debts_import_success", { name: item.name }),
       });
 
-      const cleanName = item.name.replace(/([*_`\[])/g, "\\$1");
+      const cleanName = item.name.replace(/([*_`[])/g, "\\$1");
       const promptMsg =
         `${t(lang, "debts_import_success", { name: cleanName })}\n\n` +
         `${t(lang, "debts_adjust_due_day_desc", { currentDay: item.dueDayOfMonth })}`;
@@ -292,7 +292,7 @@ export function registerCallbackHandlers(
       });
 
       await ctx.answerCallbackQuery();
-      const cleanName = name.replace(/([*_`\[])/g, "\\$1");
+      const cleanName = name.replace(/([*_`[])/g, "\\$1");
       await ctx.reply(
         t(lang, "debts_prompt_enter_balance", { name: cleanName }),
         { parse_mode: "Markdown" }
@@ -405,7 +405,7 @@ export function registerCallbackHandlers(
           parse_mode: "Markdown",
           reply_markup: createTimezoneKeyboard(lang),
         });
-      } catch (e) {}
+      } catch {}
       return;
     }
 
@@ -432,7 +432,7 @@ export function registerCallbackHandlers(
         await ctx.editMessageText(tzConfirm, {
           parse_mode: "Markdown",
         });
-      } catch (e) {}
+      } catch {}
       return showSettings(ctx, financeService);
     }
 
@@ -442,7 +442,7 @@ export function registerCallbackHandlers(
       await ctx.answerCallbackQuery({ text: t(lang, "wizard_cancelled") });
       try {
         await ctx.editMessageText(t(lang, "wizard_cancelled"));
-      } catch (e) {}
+      } catch {}
       return;
     }
 
@@ -457,7 +457,7 @@ export function registerCallbackHandlers(
           await ctx.editMessageText(t(lang, "sched_pick_day_prompt"), {
             reply_markup: createPaydayPickerKeyboard(amountCents, lang),
           });
-        } catch (e) {}
+        } catch {}
         return;
       }
 
@@ -473,7 +473,7 @@ export function registerCallbackHandlers(
           await ctx.editMessageText(t(lang, "sched_last_day_set"), {
             parse_mode: "Markdown",
           });
-        } catch (e) {}
+        } catch {}
         return showStatus(ctx, financeService);
       }
 
@@ -485,7 +485,7 @@ export function registerCallbackHandlers(
 
         try {
           await ctx.editMessageText(t(lang, "sched_biweekly_prompt"), { parse_mode: "Markdown" });
-        } catch (e) {}
+        } catch {}
         return;
       }
 
@@ -497,7 +497,7 @@ export function registerCallbackHandlers(
 
         try {
           await ctx.editMessageText(t(lang, "sched_twice_prompt"), { parse_mode: "Markdown" });
-        } catch (e) {}
+        } catch {}
         return;
       }
     }
@@ -525,7 +525,7 @@ export function registerCallbackHandlers(
         await ctx.editMessageText(confirmText, {
           parse_mode: "Markdown",
         });
-      } catch (e) {}
+      } catch {}
 
       return showStatus(ctx, financeService);
     }
@@ -551,7 +551,7 @@ export function registerCallbackHandlers(
           parse_mode: "Markdown",
           reply_markup: createDueDayPickerKeyboard(tempId, lang),
         });
-      } catch (e) {}
+      } catch {}
       return;
     }
 
@@ -582,7 +582,7 @@ export function registerCallbackHandlers(
 
       try {
         await ctx.editMessageText(addedMsg, { parse_mode: "Markdown" });
-      } catch (e) {}
+      } catch {}
 
       return showObligations(ctx, financeService);
     }
@@ -601,7 +601,7 @@ export function registerCallbackHandlers(
 
       try {
         await ctx.deleteMessage();
-      } catch (e) {}
+      } catch {}
 
       if (isDebt) {
         return showDebts(ctx, financeService);
@@ -658,7 +658,7 @@ export function registerCallbackHandlers(
             t(lang, "undo_success", { amount: formatted, item: escapeMarkdown(reverted.itemName) }),
           { parse_mode: "Markdown" }
         );
-      } catch (e) {}
+      } catch {}
       return;
     }
 
@@ -685,7 +685,7 @@ export function registerCallbackHandlers(
       await ctx.answerCallbackQuery({ text: t(lang, "manual_duplicate_dropped") });
       try {
         await ctx.editMessageText(t(lang, "manual_duplicate_dropped"));
-      } catch (e) {}
+      } catch {}
       return;
     }
 
@@ -712,7 +712,7 @@ export function registerCallbackHandlers(
             reply_markup: createUndoKeyboard(tx.id, lang),
           }
         );
-      } catch (e) {}
+      } catch {}
       return;
     }
 
@@ -743,7 +743,7 @@ export function registerCallbackHandlers(
             t(lang, "impulse_saved_body", { amount: formattedAmount, item: escapeMarkdown(tx.itemName), total: totalSaved }),
           { parse_mode: "Markdown" }
         );
-      } catch (e) {}
+      } catch {}
       return;
     }
 
@@ -775,7 +775,7 @@ export function registerCallbackHandlers(
             reply_markup: createUndoKeyboard(tx.id, lang),
           }
         );
-      } catch (e) {}
+      } catch {}
       return;
     }
   });

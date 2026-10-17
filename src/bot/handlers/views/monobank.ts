@@ -37,7 +37,7 @@ async function reply(ctx: Context, body: string, keyboard: InlineKeyboard) {
     try {
       await ctx.editMessageText(body, { parse_mode: "Markdown", reply_markup: keyboard });
       return;
-    } catch (e) {}
+    } catch {}
   }
   await ctx.reply(body, { parse_mode: "Markdown", reply_markup: keyboard });
 }
@@ -116,7 +116,7 @@ export async function startAddMonobankWizard(ctx: Context, financeService: Finan
         link_preview_options: { is_disabled: true },
       });
       return;
-    } catch (e) {}
+    } catch {}
   }
 
   await ctx.reply(t(lang, "mono_prompt_token"), {

@@ -49,7 +49,7 @@ export async function showSettings(ctx: Context, financeService: FinanceService)
         reply_markup: createSettingsKeyboard(profile),
       });
       return;
-    } catch (e) {}
+    } catch {}
   }
 
   await ctx.reply(message, {
@@ -72,7 +72,7 @@ export async function showLanguageMenu(ctx: Context, financeService: FinanceServ
         reply_markup: createLanguageKeyboard(lang),
       });
       return;
-    } catch (e) {}
+    } catch {}
   }
 
   await ctx.reply(text, {
@@ -118,7 +118,7 @@ export async function showSavingsModeMenu(ctx: Context, financeService: FinanceS
         reply_markup: createSavingsModeKeyboard(profile.savingsMode || "normal", lang),
       });
       return;
-    } catch (e) {}
+    } catch {}
   }
 
   await ctx.reply(text, {

@@ -130,7 +130,7 @@ export async function showStatus(ctx: Context, financeService: FinanceService) {
         reply_markup: createStatusInlineKeyboard(lang),
       });
       return;
-    } catch (e) {}
+    } catch {}
   }
 
   await ctx.reply(message, {
@@ -240,7 +240,7 @@ async function showBalanceStatus(ctx: Context, financeService: FinanceService, t
     try {
       await ctx.editMessageText(message, { parse_mode: "Markdown", reply_markup: kb });
       return;
-    } catch (e) {}
+    } catch {}
   }
   await ctx.reply(message, { parse_mode: "Markdown", reply_markup: kb });
 }
