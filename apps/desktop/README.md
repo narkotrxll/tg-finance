@@ -33,6 +33,12 @@ npm run dev:demo   # made-up data in memory, for trying it out and screenshots
 | `npm run dist`      | Builds an installer for the current system (`dist/`) |
 | `npm run icons`     | Renders the app icon PNGs from `resources/icons/icon.svg` |
 
+## Try an installer
+
+Every CI run builds a Windows installer: open the run under **Actions**, then download
+**Bublik-Setup-windows** at the bottom. It is not code-signed yet, so Windows SmartScreen may
+say *"Windows protected your PC"*: click **More info → Run anyway**.
+
 ## How it is put together
 
 ```
