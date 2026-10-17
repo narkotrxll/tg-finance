@@ -8,4 +8,8 @@ export default defineConfig({
     // Tests run against the core sources, so no build is needed first
     alias: [{ find: /^@bublik\/core\/(.*)\.js$/, replacement: `${coreSrc}$1.ts` }],
   },
+  test: {
+    // The desktop app has its own test setup in apps/desktop
+    include: ["tests/**/*.test.ts"],
+  },
 });

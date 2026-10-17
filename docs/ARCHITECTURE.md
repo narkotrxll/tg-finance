@@ -16,7 +16,7 @@ For installation and everyday use see the [README](../README.md).
 ## Module map
 
 The repository is an npm workspace. The budget engine lives in `packages/core` (`@bublik/core`) so that
-the bot, the Mini App API and the coming desktop app share one implementation of the money math.
+the bot, the Mini App API and the desktop app share one implementation of the money math.
 It has no Telegram, HTTP or `.env` code: whoever opens the SQLite file passes the database in.
 
 ```
@@ -82,6 +82,7 @@ src/                          the Telegram bot
     └── access.ts             who may use the bot / Mini App (family, allowlist, password)
 
 webapp/                       the Telegram Mini App (Preact + Vite)
+apps/desktop/                 the desktop app (Electron + Vue), see "Desktop app" below
 tests/                        Vitest; "@bublik/core" resolves to its sources here, no build needed
 ```
 
@@ -224,6 +225,20 @@ AI dialogues stay per person. Invite links (`/start join_<code>`) pass the allow
 - The bot sets the chat menu button to the app and adds "open in the app" to card notifications
   (`?tx=<id>` opens that operation).
 - Development: run the bot with `PUBLIC_URL` set, then `npm run dev:webapp` (Vite proxies `/api` to the bot).
+
+## Desktop app (`apps/desktop/`)
+
+- Electron + electron-vite, Vue 3, Tailwind CSS 4 and reka-ui, the same setup as InputSplit. It is a separate
+  npm package with its own lockfile, not a workspace: it needs TypeScript 5 for `vue-tsc`, while the root uses
+  TypeScript 7.
+- The main process bundles `@bublik/core` from its sources (a Vite alias) and type-checks against
+  `packages/core/dist`, so the root is built first. `drizzle-orm` and `better-sqlite3` come from the app's own
+  `node_modules` (deduped in Vite, mapped in `tsconfig.node.json`), so there is one copy of each.
+- The app opens its own `bublik.db` in the user data folder with the bot's schema and migrations.
+  `BUBLIK_DEMO=1` (`npm run dev:demo`, never in the packaged app) uses an in-memory database with a demo household.
+- The renderer is sandboxed and reaches the main process only through `window.bublik` (preload), with the channels
+  in `src/shared/ipc-contract.ts`. Every input is parsed with Zod; calls from other frames or pages are refused.
+- Commands and layout: [apps/desktop/README.md](../apps/desktop/README.md).
 
 ## AI pipeline (`src/llm/`)
 

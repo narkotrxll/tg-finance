@@ -1,0 +1,13 @@
+/**
+ * Channel names only (no schemas), so the sandboxed preload script stays tiny and does not
+ * bundle Zod. `ipc-contract.test.ts` checks that these lists match the contract exactly.
+ */
+export const INVOKE_CHANNEL_NAMES = [
+  "app:getInfo",
+  "app:openExternal",
+  "settings:get",
+  "settings:update",
+  "budget:summary",
+] as const;
+
+export const EVENT_CHANNEL_NAMES = ["settings:changed", "budget:changed"] as const;

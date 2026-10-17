@@ -21,3 +21,6 @@ tests
 # Windows helper scripts are not used inside the container
 scripts/*.bat
 scripts/*.vbs
+
+# The desktop app is not part of the bot image
+apps

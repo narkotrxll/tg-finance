@@ -1,0 +1,47 @@
+# Installers for Windows (NSIS), macOS (DMG) and Linux (AppImage): `npm run dist` on each system.
+appId: io.github.narkotrxll.bublik
+productName: Bublik
+copyright: Copyright (c) 2026 narkotrxll
+directories:
+  output: dist
+  buildResources: resources
+files:
+  - out/**
+  - package.json
+asar: true
+# The SQLite engine is a native module; it has to be a real file outside app.asar.
+asarUnpack:
+  - node_modules/better-sqlite3/**
+# better-sqlite3 ships Node-API binaries that Electron loads as they are.
+npmRebuild: false
+extraResources:
+  - from: resources/icons
+    to: icons
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+  icon: resources/icons/icon.png
+  requestedExecutionLevel: asInvoker
+  artifactName: ${productName}-Setup-${version}.${ext}
+nsis:
+  oneClick: false
+  perMachine: false
+  allowElevation: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Bublik
+  uninstallDisplayName: Bublik
+  # The budget stays when the app is removed; it is the person's data, not ours.
+  deleteAppDataOnUninstall: false
+mac:
+  target: dmg
+  icon: resources/icons/icon.png
+  category: public.app-category.finance
+linux:
+  target: AppImage
+  icon: resources/icons
+  category: Office
+  artifactName: ${productName}-${version}.${ext}
+publish: null
