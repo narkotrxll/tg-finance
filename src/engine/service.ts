@@ -408,6 +408,7 @@ export class FinanceService {
     let extraIncomesInPeriod = 0;
     let freeDisposable: number;
     let remainingFreeDisposable: number;
+    let shortfall: number;
     let dailySafeToSpend: number;
     let savingsBufferCents: number;
     let daysUntilPayday = paydayInfo.daysRemaining;
@@ -480,11 +481,18 @@ export class FinanceService {
 
       freeDisposable = budget.freeUntilBinding;
       remainingFreeDisposable = Math.max(0, budget.freeUntilBinding - todaySpent);
+      shortfall = Math.max(0, todaySpent - budget.freeUntilBinding);
       dailySafeToSpend = budget.dailyLimit;
       savingsBufferCents = budget.savingsBufferCents;
       daysUntilPayday = budget.daysRemaining;
       nextPayday = budget.bindingDate;
+      const syncTimes = (await this.getMonobankAccounts(userId))
+        .filter((a) => a.isTracked && !a.isJar)
+        .map((a) => a.lastSyncTime);
+      const dataUpdatedAt =
+        syncTimes.length > 0 && syncTimes.every((x) => x) ? new Date(Math.min(...(syncTimes as number[])) * 1000) : null;
       bank = {
+        dataUpdatedAt,
         availableOnCards: available,
         reservedObligations: budget.reservedObligations,
         savingsReserve,
@@ -521,6 +529,7 @@ export class FinanceService {
         extraIncomesInPeriod
       );
       remainingFreeDisposable = Math.max(0, freeDisposable - totalSpentInPeriod);
+      shortfall = Math.max(0, totalSpentInPeriod - freeDisposable);
 
       // The daily limit is fixed at the start of the day: today's purchases do not shrink it
       const spentBeforeToday = totalSpentInPeriod - sumSpending(todayTxs.filter((t) => at(t, periodStart)));
@@ -564,6 +573,7 @@ export class FinanceService {
       freeDisposableIncome: freeDisposable,
       totalSpentInPeriod,
       remainingFreeDisposable,
+      shortfall,
       daysUntilPayday,
       nextPayday,
       dailySafeToSpend,

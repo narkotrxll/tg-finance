@@ -11,86 +11,59 @@ describe("Visual Spending Charts (ChartService)", () => {
     { category: "entertainment", amountCents: 10000, percentage: 10, count: 2 },
   ];
 
-  it("should generate a valid QuickChart URL for category statistics", () => {
-    const url = ChartService.generateCategoryPieChartUrl(
-      sampleStats,
-      100000, // 1 000 UAH
-      "UAH",
-      "ru"
-    );
-
-    expect(url).toContain("https://quickchart.io/chart");
-    expect(url).toContain("w=600");
-    expect(url).toContain("h=450");
-    expect(url).toContain("devicePixelRatio=2.0");
-
-    // Decoded config check
-    const configParam = url.split("c=")[1];
-    const decodedConfig = decodeURIComponent(configParam);
-    const parsed = JSON.parse(decodedConfig);
-
-    expect(parsed.type).toBe("doughnut");
-    expect(parsed.data.labels.length).toBe(4);
-    expect(parsed.data.datasets[0].data).toEqual([450, 300, 150, 100]);
-    expect(parsed.options.plugins.doughnutlabel).toBeDefined();
+  it("builds one segment per category with the total in the centre", () => {
+    const chart = ChartService.buildCategoryChart(sampleStats, 100000, "UAH", "ru")!;
+    expect(chart.segments.map((s) => s.amountCents)).toEqual([45000, 30000, 15000, 10000]);
+    expect(chart.centerValue).toContain("1");
+    expect(chart.centerLabel).toBe("ПОТРАЧЕНО");
   });
 
-  it("should aggregate categories beyond 6 into 'Other'", () => {
-    const manyStats: CategoryStat[] = [
-      { category: "cat1", amountCents: 10000, percentage: 10, count: 1 },
-      { category: "cat2", amountCents: 10000, percentage: 10, count: 1 },
-      { category: "cat3", amountCents: 10000, percentage: 10, count: 1 },
-      { category: "cat4", amountCents: 10000, percentage: 10, count: 1 },
-      { category: "cat5", amountCents: 10000, percentage: 10, count: 1 },
-      { category: "cat6", amountCents: 10000, percentage: 10, count: 1 },
-      { category: "cat7", amountCents: 10000, percentage: 10, count: 1 },
-      { category: "cat8", amountCents: 10000, percentage: 10, count: 1 },
-    ];
-
-    const url = ChartService.generateCategoryPieChartUrl(manyStats, 80000, "UAH", "en");
-    const configParam = url.split("c=")[1];
-    const decoded = JSON.parse(decodeURIComponent(configParam));
-
-    // Top 5 + 1 aggregated Other = 6 labels
-    expect(decoded.data.labels.length).toBe(6);
-    expect(decoded.data.labels[5]).toContain("Other");
-    expect(decoded.data.datasets[0].data[5]).toBe(300); // 3 items of 100 = 300 UAH
+  it("aggregates categories beyond the top 5 into 'Other'", () => {
+    const manyStats: CategoryStat[] = Array.from({ length: 8 }, (_, i) => ({
+      category: `cat${i + 1}`,
+      amountCents: 10000,
+      percentage: 10,
+      count: 1,
+    }));
+    const chart = ChartService.buildCategoryChart(manyStats, 80000, "UAH", "en")!;
+    expect(chart.segments.length).toBe(6);
+    expect(chart.segments[5].label).toContain("Other");
+    expect(chart.segments[5].amountCents).toBe(30000);
   });
 
-  it("should return empty string when stats array is empty or total is 0", () => {
-    expect(ChartService.generateCategoryPieChartUrl([], 0, "UAH")).toBe("");
-    expect(ChartService.generateCategoryPieChartUrl(sampleStats, 0, "UAH")).toBe("");
+  it("returns nothing when there is nothing to draw", () => {
+    expect(ChartService.buildCategoryChart([], 0, "UAH")).toBeNull();
+    expect(ChartService.buildCategoryChart(sampleStats, 0, "UAH")).toBeNull();
+    expect(ChartService.renderCategoryChartPng([], 0, "UAH")).toBeNull();
   });
 
-  it("should support Ukrainian, Russian, and English center labels", () => {
-    const urlUk = ChartService.generateCategoryPieChartUrl(sampleStats, 100000, "UAH", "uk");
-    const decodedUk = JSON.parse(decodeURIComponent(urlUk.split("c=")[1]));
-    expect(decodedUk.options.plugins.doughnutlabel.labels[1].text).toBe("ВИТРАЧЕНО");
-
-    const urlRu = ChartService.generateCategoryPieChartUrl(sampleStats, 100000, "UAH", "ru");
-    const decodedRu = JSON.parse(decodeURIComponent(urlRu.split("c=")[1]));
-    expect(decodedRu.options.plugins.doughnutlabel.labels[1].text).toBe("ПОТРАЧЕНО");
-
-    const urlEn = ChartService.generateCategoryPieChartUrl(sampleStats, 100000, "UAH", "en");
-    const decodedEn = JSON.parse(decodeURIComponent(urlEn.split("c=")[1]));
-    expect(decodedEn.options.plugins.doughnutlabel.labels[1].text).toBe("TOTAL SPENT");
+  it("translates the centre label", () => {
+    expect(ChartService.buildCategoryChart(sampleStats, 100000, "UAH", "uk")!.centerLabel).toBe("ВИТРАЧЕНО");
+    expect(ChartService.buildCategoryChart(sampleStats, 100000, "UAH", "en")!.centerLabel).toBe("TOTAL SPENT");
   });
 
-  it("should render a prominent golden segment for saved capital", () => {
-    const url = ChartService.generateCategoryPieChartUrl(
-      sampleStats,
-      8000, // 80 UAH
-      "UAH",
-      "ru",
-      44000 // 440 UAH saved
-    );
+  it("adds a golden segment for saved capital", () => {
+    const chart = ChartService.buildCategoryChart(sampleStats, 8000, "UAH", "ru", 44000)!;
+    const saved = chart.segments.at(-1)!;
+    expect(saved.label).toContain("Сэкономлено");
+    expect(saved.color).toBe("#fbbf24");
+    expect(saved.amountCents).toBe(44000);
+  });
 
-    const configParam = url.split("c=")[1];
-    const decoded = JSON.parse(decodeURIComponent(configParam));
+  it("escapes text in the SVG and draws a full ring for a single category", () => {
+    const svg = ChartService.buildCategoryChartSvg({
+      segments: [{ label: "Кафе <&>", amountCents: 100, color: "#10b981" }],
+      centerValue: "1 ₴",
+      centerLabel: "TOTAL",
+    });
+    expect(svg).toContain("Кафе &lt;&amp;&gt;");
+    expect(svg).toContain("<circle");
+  });
 
-    expect(decoded.data.labels).toContain("💎 Сэкономлено");
-    expect(decoded.data.datasets[0].backgroundColor).toContain("#fbbf24");
-    expect(decoded.data.datasets[0].data).toContain(440);
+  it("renders a PNG locally, without any online chart service", () => {
+    const png = ChartService.renderCategoryChartPng(sampleStats, 100000, "UAH", "ru", 5000)!;
+    expect(png.subarray(1, 4).toString("ascii")).toBe("PNG");
+    expect(png.length).toBeGreaterThan(1000);
   });
 
   it("createStatsKeyboard should contain refresh and back buttons", () => {

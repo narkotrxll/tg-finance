@@ -38,6 +38,9 @@ export function Home() {
   if (!data) return <Skeleton blocks={[300, 96, 180]} />;
 
   const over = data.today.spent > data.today.limit && data.today.spent > 0;
+  const staleHours = data.bank?.updatedAt
+    ? Math.floor((Date.now() - new Date(data.bank.updatedAt).getTime()) / 3_600_000)
+    : 0;
   const multiple = app.boot.members.length > 1;
   const bank = data.bank;
 
@@ -54,6 +57,13 @@ export function Home() {
         <span>{t("tab_home")}</span>
         <AddCashButton />
       </div>
+
+      {staleHours >= 2 && (
+        <div class="card hint-card" role="status" style={{ marginBottom: 12 }}>
+          <IconWarning />
+          <span class="small">{t("data_stale", { n: staleHours })}</span>
+        </div>
+      )}
 
       {/* Hero: today's limit */}
       <div class="card hero">
@@ -73,7 +83,15 @@ export function Home() {
             {t("over_limit", { amount: money(data.today.spent - data.today.limit) })}
           </div>
         ) : (
-          data.today.limit === 0 && <div class="hero-status muted">{t("limit_zero")}</div>
+          data.today.limit === 0 &&
+          (data.period.shortfall > 0 ? (
+            <div class="hero-status bad" role="status">
+              <IconWarning />
+              {t("limit_short", { amount: money(data.period.shortfall) })}
+            </div>
+          ) : (
+            <div class="hero-status muted">{t("limit_zero")}</div>
+          ))
         )}
         {data.streak > 0 && <div class="small muted" style={{ marginTop: 10 }}>{t("streak", { n: data.streak })}</div>}
         {multiple ? (
@@ -139,9 +157,9 @@ export function Home() {
                   <span>{money(i.amount, { sign: true })}</span>
                 </div>
               ))}
-            <div class="receipt-line total">
-              <span>{t("free_for_life")}</span>
-              <span>{money(data.period.remaining)}</span>
+            <div class={`receipt-line total${data.period.shortfall > 0 ? " bad" : ""}`}>
+              <span>{data.period.shortfall > 0 ? t("short_until_payday") : t("free_for_life")}</span>
+              <span>{money(data.period.shortfall > 0 ? -data.period.shortfall : data.period.remaining)}</span>
             </div>
             {data.savings.buffer > 0 && (
               <div class="small muted" style={{ marginTop: 6 }}>
@@ -168,9 +186,9 @@ export function Home() {
               <span class="muted">{t("spent_period")}</span>
               <span>{money(-data.period.spent)}</span>
             </div>
-            <div class="receipt-line total">
-              <span>{t("available_until_payday")}</span>
-              <span>{money(data.period.remaining)}</span>
+            <div class={`receipt-line total${data.period.shortfall > 0 ? " bad" : ""}`}>
+              <span>{data.period.shortfall > 0 ? t("short_until_payday") : t("available_until_payday")}</span>
+              <span>{money(data.period.shortfall > 0 ? -data.period.shortfall : data.period.remaining)}</span>
             </div>
           </>
         )}

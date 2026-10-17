@@ -10,7 +10,7 @@ import { dialogueManager } from "../../../llm/session.js";
 import { currencyRates } from "../../../services/currency.js";
 import { SupportedLanguage, escapeMarkdown, languageFromTelegram, t } from "../../../i18n/translations.js";
 
-function formatSyncAgo(lastSyncSec: number | null | undefined, lang: SupportedLanguage): string {
+export function formatSyncAgo(lastSyncSec: number | null | undefined, lang: SupportedLanguage): string {
   if (!lastSyncSec) return t(lang, "sync_pending");
   const diffSec = Math.floor(Date.now() / 1000) - lastSyncSec;
   if (diffSec < 60) return t(lang, "sync_just_now");

@@ -66,6 +66,8 @@ export interface FinancialTelemetry {
   freeDisposableIncome: number; // in cents
   totalSpentInPeriod: number; // in cents
   remainingFreeDisposable: number; // in cents
+  /** How much money is missing until payday (0 when there is enough); `remainingFreeDisposable` stops at 0 and hides it. */
+  shortfall: number; // in cents
   daysUntilPayday: number;
   nextPayday: Date;
   dailySafeToSpend: number; // in cents (DSTS)
@@ -96,6 +98,8 @@ export interface BankBudgetDetails {
   unallocatedCash: number;
   upcomingIncomes: Array<{ label: string; amount: number; date: Date }>;
   upcomingObligations: Array<{ id?: number; label: string; amount: number; date: Date; overdue?: boolean }>;
+  /** When the least recently synced tracked card was read from the bank (null before the first sync). */
+  dataUpdatedAt: Date | null;
 }
 
 export interface CategoryStat {

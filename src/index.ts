@@ -4,6 +4,7 @@ import { db, sqlite } from "./db/index.js";
 import { initSecretKey } from "./security/secrets.js";
 import { checkLlmConnection } from "./llm/client.js";
 import { initDatabaseTables } from "./db/migrate.js";
+import { wizardStore } from "./bot/wizard.js";
 import { FinanceService } from "./engine/service.js";
 import { CooldownManager } from "./scheduler/cooldown.js";
 import { DigestManager } from "./scheduler/digests.js";
@@ -33,6 +34,7 @@ async function main() {
   // 1. Initialize SQLite tables & indexes
   console.log("📦 Initializing database tables...");
   initDatabaseTables(sqlite);
+  wizardStore.attach(sqlite);
   console.log("✅ Database initialized successfully.");
 
   // 1b. Encryption key for bank tokens stored in the database
