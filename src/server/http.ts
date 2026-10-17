@@ -1,7 +1,7 @@
 // HTTP server of the bot: Monobank's webhook, the Mini App and its API. Only needed when the
 // computer is reachable from the internet over HTTPS (PUBLIC_URL), e.g. through Tailscale Funnel.
 import http from "node:http";
-import { deriveSecret } from "../security/secrets.js";
+import { deriveSecret } from "@bublik/core/security/secrets.js";
 
 export interface HttpServerOptions {
   host: string;

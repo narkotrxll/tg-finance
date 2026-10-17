@@ -1,10 +1,10 @@
 import type { InlineKeyboard } from "grammy";
-import { FinanceService } from "../engine/service.js";
-import { MonobankService, type MonobankStatementItem } from "../services/monobank.js";
-import type { MonobankAccount, Transaction } from "../db/schema.js";
-import type { RecordOperationResult } from "../engine/bank_ledger.js";
-import { currencyRates, UAH } from "../services/currency.js";
-import { SupportedLanguage, t, TranslationDictionary } from "../i18n/translations.js";
+import { FinanceService } from "@bublik/core/engine/service.js";
+import { MonobankService, type MonobankStatementItem } from "@bublik/core/services/monobank.js";
+import type { MonobankAccount, Transaction } from "@bublik/core/db/schema.js";
+import type { RecordOperationResult } from "@bublik/core/engine/bank_ledger.js";
+import { currencyRates, UAH } from "@bublik/core/services/currency.js";
+import { SupportedLanguage, t, TranslationDictionary } from "@bublik/core/i18n/translations.js";
 import { createBankTxKeyboard, formatBankNotification } from "../bot/bank_notifications.js";
 
 export type NotificationSender = (userId: string, message: string, keyboard?: InlineKeyboard) => Promise<void>;

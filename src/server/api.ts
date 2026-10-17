@@ -1,15 +1,15 @@
 // JSON API of the Mini App. Every request carries Telegram's signed launch data
 // ("Authorization: tma <initData>"); the user is resolved to their household like in the bot.
 import type http from "node:http";
-import type { FinanceService } from "../engine/service.js";
-import type { Transaction, TransactionKind } from "../db/schema.js";
-import { FinanceEngine } from "../engine/finance.js";
-import { periodKey, dateInMonth } from "../engine/cashflow.js";
-import { discretionaryAmount, isCounted, spendingAmount } from "../engine/ledger.js";
-import { startOfLocalDay } from "../engine/time.js";
-import { normalizeMerchant } from "../services/bank_classifier.js";
+import type { FinanceService } from "@bublik/core/engine/service.js";
+import type { Transaction, TransactionKind } from "@bublik/core/db/schema.js";
+import { FinanceEngine } from "@bublik/core/engine/finance.js";
+import { periodKey, dateInMonth } from "@bublik/core/engine/cashflow.js";
+import { discretionaryAmount, isCounted, spendingAmount } from "@bublik/core/engine/ledger.js";
+import { startOfLocalDay } from "@bublik/core/engine/time.js";
+import { normalizeMerchant } from "@bublik/core/services/bank_classifier.js";
 import { PICKABLE_CATEGORIES } from "../bot/bank_notifications.js";
-import { SupportedLanguage, languageFromTelegram, t } from "../i18n/translations.js";
+import { SupportedLanguage, languageFromTelegram, t } from "@bublik/core/i18n/translations.js";
 import { isAllowedUser, type AccessPolicy } from "../security/access.js";
 import { validateInitData } from "./telegram-auth.js";
 

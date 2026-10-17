@@ -1,11 +1,11 @@
 import path from "node:path";
 import { env } from "./config/env.js";
 import { db, sqlite } from "./db/index.js";
-import { initSecretKey } from "./security/secrets.js";
+import { initSecretKey } from "@bublik/core/security/secrets.js";
 import { checkLlmConnection } from "./llm/client.js";
-import { initDatabaseTables } from "./db/migrate.js";
+import { initDatabaseTables } from "@bublik/core/db/migrate.js";
 import { wizardStore } from "./bot/wizard.js";
-import { FinanceService } from "./engine/service.js";
+import { FinanceService } from "@bublik/core/engine/service.js";
 import { CooldownManager } from "./scheduler/cooldown.js";
 import { DigestManager } from "./scheduler/digests.js";
 import { MonobankSyncScheduler } from "./scheduler/monobank_sync.js";
@@ -15,7 +15,7 @@ import { monobankWebhookPath, startHttpServer } from "./server/http.js";
 import { createApiHandler } from "./server/api.js";
 import { createStaticHandler, findWebappDir } from "./server/static.js";
 import { setMiniAppMenuButton } from "./bot/webapp-link.js";
-import { SupportedLanguage } from "./i18n/translations.js";
+import { SupportedLanguage } from "@bublik/core/i18n/translations.js";
 
 async function main() {
   console.log("==================================================");

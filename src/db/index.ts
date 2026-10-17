@@ -1,11 +1,13 @@
 import fs from "node:fs";
 import path from "node:path";
 import Database, { type Database as BetterSqlite3Database } from "better-sqlite3";
-import { drizzle, type BetterSQLite3Database } from "drizzle-orm/better-sqlite3";
-import * as schema from "./schema.js";
+import { drizzle } from "drizzle-orm/better-sqlite3";
+import * as schema from "@bublik/core/db/schema.js";
 import { env } from "../config/env.js";
 
-export type DatabaseInstance = BetterSQLite3Database<typeof schema>;
+import type { DatabaseInstance } from "@bublik/core/db/types.js";
+
+export type { DatabaseInstance };
 
 export interface DatabaseConnection {
   db: DatabaseInstance;

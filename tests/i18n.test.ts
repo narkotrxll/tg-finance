@@ -1,13 +1,13 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { FinanceService } from "../src/engine/service.js";
-import { translations, t, DEFAULT_LANGUAGE } from "../src/i18n/translations.js";
+import { FinanceService } from "@bublik/core/engine/service.js";
+import { translations, t, DEFAULT_LANGUAGE } from "@bublik/core/i18n/translations.js";
 import {
   createMainMenuKeyboard,
   createLanguageKeyboard,
   createSettingsKeyboard,
   createSavingsModeKeyboard,
 } from "../src/bot/keyboards.js";
-import { initDatabaseTables } from "../src/db/migrate.js";
+import { initDatabaseTables } from "@bublik/core/db/migrate.js";
 import { createDatabase } from "../src/db/index.js";
 
 describe("i18n & Clear Status Limits Presentation", () => {

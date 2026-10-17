@@ -1,6 +1,6 @@
-import { FinanceService } from "../engine/service.js";
-import { FinanceEngine } from "../engine/finance.js";
-import { DATE_LOCALES, SupportedLanguage, escapeMarkdown, t } from "../i18n/translations.js";
+import { FinanceService } from "@bublik/core/engine/service.js";
+import { FinanceEngine } from "@bublik/core/engine/finance.js";
+import { DATE_LOCALES, SupportedLanguage, escapeMarkdown, t } from "@bublik/core/i18n/translations.js";
 
 export type DigestSendHandler = (userId: string, message: string) => Promise<void>;
 

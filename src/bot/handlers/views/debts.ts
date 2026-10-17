@@ -1,8 +1,8 @@
 // Fixed obligations, debts, Monobank loan import and the snowball/avalanche planner.
 import { householdIdOf, memberIdOf } from "../../household-context.js";
 import { InlineKeyboard, type Context } from "grammy";
-import type { FinanceService } from "../../../engine/service.js";
-import { FinanceEngine } from "../../../engine/finance.js";
+import type { FinanceService } from "@bublik/core/engine/service.js";
+import { FinanceEngine } from "@bublik/core/engine/finance.js";
 import {
   createDebtsKeyboard,
   createDetectedCreditsKeyboard,
@@ -10,9 +10,9 @@ import {
   createObligationsKeyboard,
   createSnowballKeyboard,
 } from "../../keyboards.js";
-import type { DetectedCreditItem } from "../../../services/monobank.js";
+import type { DetectedCreditItem } from "@bublik/core/services/monobank.js";
 import { dialogueManager } from "../../../llm/session.js";
-import { SupportedLanguage, escapeMarkdown, t } from "../../../i18n/translations.js";
+import { SupportedLanguage, escapeMarkdown, t } from "@bublik/core/i18n/translations.js";
 import { replyNotConfigured } from "./common.js";
 
 export async function showObligations(ctx: Context, financeService: FinanceService) {

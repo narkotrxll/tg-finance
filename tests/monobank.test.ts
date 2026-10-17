@@ -1,10 +1,10 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import Database from "better-sqlite3";
 import { drizzle } from "drizzle-orm/better-sqlite3";
-import * as schema from "../src/db/schema.js";
-import { initDatabaseTables } from "../src/db/migrate.js";
-import { FinanceService } from "../src/engine/service.js";
-import { MonobankService } from "../src/services/monobank.js";
+import * as schema from "@bublik/core/db/schema.js";
+import { initDatabaseTables } from "@bublik/core/db/migrate.js";
+import { FinanceService } from "@bublik/core/engine/service.js";
+import { MonobankService } from "@bublik/core/services/monobank.js";
 import { MonobankSyncScheduler } from "../src/scheduler/monobank_sync.js";
 
 describe("Monobank Multi-Card Integration & Shared Statistics", () => {

@@ -1,7 +1,7 @@
 import { Resvg } from "@resvg/resvg-js";
-import { CategoryStat } from "../engine/types.js";
-import { FinanceEngine } from "../engine/finance.js";
-import { SupportedLanguage, t } from "../i18n/translations.js";
+import { CategoryStat } from "@bublik/core/engine/types.js";
+import { FinanceEngine } from "@bublik/core/engine/finance.js";
+import { SupportedLanguage, t } from "@bublik/core/i18n/translations.js";
 
 export interface ChartSegment {
   label: string;

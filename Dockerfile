@@ -10,9 +10,11 @@ RUN apt-get update \
   && rm -rf /var/lib/apt/lists/*
 
 COPY package.json package-lock.json ./
+COPY packages/core/package.json ./packages/core/
 RUN npm ci
 
 COPY tsconfig.json ./
+COPY packages ./packages
 COPY src ./src
 COPY webapp ./webapp
 RUN npm run build && npm prune --omit=dev
@@ -25,6 +27,9 @@ WORKDIR /app
 
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
+# The shared budget engine (node_modules/@bublik/core links here)
+COPY --from=build /app/packages/core/package.json ./packages/core/
+COPY --from=build /app/packages/core/dist ./packages/core/dist
 COPY package.json ./
 COPY scripts/docker/entrypoint.sh /usr/local/bin/tg-finance-entrypoint
 

@@ -1,7 +1,7 @@
 // Links into the Mini App. It needs the public HTTPS address (PUBLIC_URL); without it there is no app.
 import type { Api } from "grammy";
 import { env } from "../config/env.js";
-import { SupportedLanguage, t } from "../i18n/translations.js";
+import { SupportedLanguage, t } from "@bublik/core/i18n/translations.js";
 
 /** Full URL of an app screen, or null when the app is not available. */
 export function miniAppUrl(query = ""): string | null {

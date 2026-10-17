@@ -1,9 +1,9 @@
 // Status dashboard, spending analytics, transaction history and undo.
 import { householdIdOf, memberIdOf } from "../../household-context.js";
 import { InlineKeyboard, InputFile, type Context } from "grammy";
-import type { FinancialTelemetry } from "../../../engine/types.js";
-import type { FinanceService } from "../../../engine/service.js";
-import { FinanceEngine } from "../../../engine/finance.js";
+import type { FinancialTelemetry } from "@bublik/core/engine/types.js";
+import type { FinanceService } from "@bublik/core/engine/service.js";
+import { FinanceEngine } from "@bublik/core/engine/finance.js";
 import { createStatsKeyboard, createStatusInlineKeyboard } from "../../keyboards.js";
 import { ChartService } from "../../../services/charts.js";
 import { formatSyncAgo } from "./monobank.js";
@@ -15,7 +15,7 @@ import {
   escapeMarkdown,
   languageFromTelegram,
   t,
-} from "../../../i18n/translations.js";
+} from "@bublik/core/i18n/translations.js";
 import { replyNotConfigured } from "./common.js";
 import { miniAppUrl } from "../../webapp-link.js";
 

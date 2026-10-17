@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { FinanceEngine } from "../src/engine/finance.js";
-import { FinanceService } from "../src/engine/service.js";
+import { FinanceEngine } from "@bublik/core/engine/finance.js";
+import { FinanceService } from "@bublik/core/engine/service.js";
 import { createDatabase } from "../src/db/index.js";
-import { initDatabaseTables } from "../src/db/migrate.js";
+import { initDatabaseTables } from "@bublik/core/db/migrate.js";
 
 describe("Savings Modes & Limit Regulation", () => {
   describe("FinanceEngine: calculateDailyBudgetAndBuffer", () => {

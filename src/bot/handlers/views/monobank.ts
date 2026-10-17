@@ -1,14 +1,14 @@
 // Linked Monobank accounts: list with balances, which ones the budget counts, add, remove.
 import { householdIdOf, memberIdOf } from "../../household-context.js";
 import { InlineKeyboard, type Context } from "grammy";
-import type { FinanceService } from "../../../engine/service.js";
-import type { MonobankAccount } from "../../../db/schema.js";
-import { FinanceEngine } from "../../../engine/finance.js";
+import type { FinanceService } from "@bublik/core/engine/service.js";
+import type { MonobankAccount } from "@bublik/core/db/schema.js";
+import { FinanceEngine } from "@bublik/core/engine/finance.js";
 import { createMonobankDeleteKeyboard, createMonobankKeyboard } from "../../keyboards.js";
 import { wizardStore } from "../../wizard.js";
 import { dialogueManager } from "../../../llm/session.js";
-import { currencyRates } from "../../../services/currency.js";
-import { SupportedLanguage, escapeMarkdown, languageFromTelegram, t } from "../../../i18n/translations.js";
+import { currencyRates } from "@bublik/core/services/currency.js";
+import { SupportedLanguage, escapeMarkdown, languageFromTelegram, t } from "@bublik/core/i18n/translations.js";
 
 export function formatSyncAgo(lastSyncSec: number | null | undefined, lang: SupportedLanguage): string {
   if (!lastSyncSec) return t(lang, "sync_pending");

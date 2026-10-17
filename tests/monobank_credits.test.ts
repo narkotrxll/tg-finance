@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { MonobankService } from "../src/services/monobank.js";
+import { MonobankService } from "@bublik/core/services/monobank.js";
 import { createDatabase } from "../src/db/index.js";
-import { initDatabaseTables } from "../src/db/migrate.js";
-import { FinanceService } from "../src/engine/service.js";
+import { initDatabaseTables } from "@bublik/core/db/migrate.js";
+import { FinanceService } from "@bublik/core/engine/service.js";
 
 describe("Monobank Credits & Installments Auto-Detection & 1-Click Import", () => {
   let financeService: FinanceService;

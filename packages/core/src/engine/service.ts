@@ -1,5 +1,5 @@
 import { eq, and, gte, lte, desc, sum, ne, inArray } from "drizzle-orm";
-import { DatabaseInstance } from "../db/index.js";
+import type { DatabaseInstance } from "../db/types.js";
 import {
   financialProfile,
   fixedObligations,

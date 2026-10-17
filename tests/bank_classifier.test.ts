@@ -4,8 +4,8 @@ import {
   isTransferPair,
   normalizeMerchant,
   type ClassifierContext,
-} from "../src/services/bank_classifier.js";
-import type { MerchantRule } from "../src/db/schema.js";
+} from "@bublik/core/services/bank_classifier.js";
+import type { MerchantRule } from "@bublik/core/db/schema.js";
 
 const emptyCtx: ClassifierContext = { householdIbans: new Set(), jarTitles: [], rules: [] };
 

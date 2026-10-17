@@ -2,7 +2,7 @@
 // Data (profile, transactions, cards...) is read and written with the household ID;
 // per-person state (open wizards, AI dialogue) stays keyed by the member's own Telegram ID.
 import type { Context, NextFunction } from "grammy";
-import type { FinanceService } from "../engine/service.js";
+import type { FinanceService } from "@bublik/core/engine/service.js";
 
 interface HouseholdInfo {
   householdId: string;

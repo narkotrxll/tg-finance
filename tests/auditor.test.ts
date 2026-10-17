@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { generateDeterministicVerdict } from "../src/llm/auditor.js";
-import { FinanceEngine } from "../src/engine/finance.js";
-import { FinancialTelemetry } from "../src/engine/types.js";
+import { FinanceEngine } from "@bublik/core/engine/finance.js";
+import { FinancialTelemetry } from "@bublik/core/engine/types.js";
 
 describe("Financial Mentor: Zero-Hallucination & Empathetic Verdict Generation", () => {
   const dummyTelemetry: FinancialTelemetry = {

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { FinanceEngine } from "../src/engine/finance.js";
+import { FinanceEngine } from "@bublik/core/engine/finance.js";
 
 describe("FinanceEngine: Deterministic Calculations", () => {
   describe("Calendar & Payday Calculations", () => {

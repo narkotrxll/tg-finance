@@ -1,8 +1,8 @@
 import { InlineKeyboard, Keyboard } from "grammy";
-import { FinanceEngine } from "../engine/finance.js";
-import { FixedObligation, FinancialGoal, FinancialProfile, MonobankAccount } from "../db/schema.js";
-import { SupportedLanguage, t, translations } from "../i18n/translations.js";
-import { DetectedCreditItem } from "../services/monobank.js";
+import { FinanceEngine } from "@bublik/core/engine/finance.js";
+import { FixedObligation, FinancialGoal, FinancialProfile, MonobankAccount } from "@bublik/core/db/schema.js";
+import { SupportedLanguage, t, translations } from "@bublik/core/i18n/translations.js";
+import { DetectedCreditItem } from "@bublik/core/services/monobank.js";
 
 /**
  * Persistent Main Menu Keyboard (displayed at bottom of chat).

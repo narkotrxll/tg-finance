@@ -1,10 +1,10 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import Database from "better-sqlite3";
 import { drizzle } from "drizzle-orm/better-sqlite3";
-import * as schema from "../src/db/schema.js";
-import { initDatabaseTables } from "../src/db/migrate.js";
-import { FinanceEngine } from "../src/engine/finance.js";
-import { FinanceService } from "../src/engine/service.js";
+import * as schema from "@bublik/core/db/schema.js";
+import { initDatabaseTables } from "@bublik/core/db/migrate.js";
+import { FinanceEngine } from "@bublik/core/engine/finance.js";
+import { FinanceService } from "@bublik/core/engine/service.js";
 import { fallbackParseExpense } from "../src/llm/parser.js";
 
 describe("New Features: Biweekly, Goals, Extra Income, Undo, What-If & Stats", () => {

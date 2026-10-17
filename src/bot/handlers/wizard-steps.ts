@@ -1,12 +1,12 @@
 import { memberIdOf } from "../household-context.js";
 import type { Context } from "grammy";
-import type { FinanceService } from "../../engine/service.js";
-import type { FinancialProfile } from "../../db/schema.js";
-import { FinanceEngine } from "../../engine/finance.js";
+import type { FinanceService } from "@bublik/core/engine/service.js";
+import type { FinancialProfile } from "@bublik/core/db/schema.js";
+import { FinanceEngine } from "@bublik/core/engine/finance.js";
 import { createCategoryPickerKeyboard, createPaydayScheduleKeyboard } from "../keyboards.js";
 import { wizardStore } from "../wizard.js";
-import { SupportedLanguage, escapeMarkdown, t } from "../../i18n/translations.js";
-import { MonobankService } from "../../services/monobank.js";
+import { SupportedLanguage, escapeMarkdown, t } from "@bublik/core/i18n/translations.js";
+import { MonobankService } from "@bublik/core/services/monobank.js";
 import type { MonobankSyncScheduler } from "../../scheduler/monobank_sync.js";
 import { showStatus } from "./views/status.js";
 import { showGoals } from "./views/goals.js";

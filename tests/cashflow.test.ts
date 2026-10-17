@@ -5,8 +5,8 @@ import {
   nextExpectedDate,
   type CashflowObligation,
   type IncomeStream,
-} from "../src/engine/cashflow.js";
-import { startOfLocalDay, startOfLocalWeek } from "../src/engine/time.js";
+} from "@bublik/core/engine/cashflow.js";
+import { startOfLocalDay, startOfLocalWeek } from "@bublik/core/engine/time.js";
 
 const d = (y: number, m: number, day: number) => new Date(y, m - 1, day);
 
