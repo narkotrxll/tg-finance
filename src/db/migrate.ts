@@ -145,6 +145,14 @@ export function initDatabaseTables(sqlite: Database.Database): void {
       created_at INTEGER NOT NULL
     );
 
+    CREATE TABLE IF NOT EXISTS wizard_states (
+      kind TEXT NOT NULL,
+      key TEXT NOT NULL,
+      payload TEXT NOT NULL,
+      updated_at INTEGER NOT NULL,
+      PRIMARY KEY (kind, key)
+    );
+
     CREATE INDEX IF NOT EXISTS idx_daily_budgets_user_date ON daily_budgets(user_id, date);
     CREATE INDEX IF NOT EXISTS idx_transactions_user ON transactions(user_id);
     CREATE INDEX IF NOT EXISTS idx_transactions_external_id ON transactions(external_id);

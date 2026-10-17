@@ -186,7 +186,7 @@ export function createApiHandler(options: ApiOptions) {
       },
       until: { date: t.nextPayday.toISOString(), days: t.daysUntilPayday, label: t.bank?.bindingLabel || null },
       week: { spent: t.weeklySpent, limit: t.weeklyLimit },
-      period: { spent: t.totalSpentInPeriod, free: t.freeDisposableIncome, remaining: t.remainingFreeDisposable },
+      period: { spent: t.totalSpentInPeriod, free: t.freeDisposableIncome, remaining: t.remainingFreeDisposable, shortfall: t.shortfall },
       income: { monthly: t.monthlyIncome, extra: t.extraIncomesInPeriod, obligations: t.totalFixedObligations },
       bank: t.bank
         ? {
@@ -195,6 +195,7 @@ export function createApiHandler(options: ApiOptions) {
             savingsReserve: t.bank.savingsReserve,
             unallocatedCash: t.bank.unallocatedCash,
             salaryRecognized: t.bank.salaryRecognized,
+            updatedAt: t.bank.dataUpdatedAt?.toISOString() ?? null,
             bills: t.bank.upcomingObligations.map((o) => ({ ...o, date: o.date.toISOString() })),
             incomes: t.bank.upcomingIncomes.map((o) => ({ ...o, date: o.date.toISOString() })),
           }

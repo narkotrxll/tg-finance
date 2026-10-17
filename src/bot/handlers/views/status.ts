@@ -1,11 +1,12 @@
 // Status dashboard, spending analytics, transaction history and undo.
 import { householdIdOf, memberIdOf } from "../../household-context.js";
-import { InlineKeyboard, type Context } from "grammy";
+import { InlineKeyboard, InputFile, type Context } from "grammy";
 import type { FinancialTelemetry } from "../../../engine/types.js";
 import type { FinanceService } from "../../../engine/service.js";
 import { FinanceEngine } from "../../../engine/finance.js";
 import { createStatsKeyboard, createStatusInlineKeyboard } from "../../keyboards.js";
 import { ChartService } from "../../../services/charts.js";
+import { formatSyncAgo } from "./monobank.js";
 import { dialogueManager } from "../../../llm/session.js";
 import {
   DATE_LOCALES,
@@ -17,6 +18,10 @@ import {
 } from "../../../i18n/translations.js";
 import { replyNotConfigured } from "./common.js";
 import { miniAppUrl } from "../../webapp-link.js";
+
+
+/** With a webhook cards are re-read twice an hour; older than this means the bank has not answered. */
+const STALE_DATA_MS = 2 * 60 * 60_000;
 
 export async function showStatus(ctx: Context, financeService: FinanceService) {
   const userId = householdIdOf(ctx);
@@ -111,7 +116,11 @@ export async function showStatus(ctx: Context, financeService: FinanceService) {
     t(lang, "status_obligations", { amount: obligationsStr }) + "\n" +
     t(lang, "status_free_disposable", { amount: freeStr }) + "\n" +
     t(lang, "status_spent_cycle", { amount: spentPeriodStr }) + "\n" +
-    t(lang, "status_available_until_payday", { amount: remFreeStr }) + "\n\n" +
+    t(lang, "status_available_until_payday", { amount: remFreeStr }) + "\n" +
+    (telemetry.shortfall > 0
+      ? t(lang, "status_shortfall", { amount: FinanceEngine.formatCents(telemetry.shortfall, cur) }) + "\n"
+      : "") +
+    "\n" +
     t(lang, "status_saved_capital", { amount: savedStr });
 
   if (ctx.callbackQuery) {
@@ -193,12 +202,20 @@ async function showBalanceStatus(ctx: Context, financeService: FinanceService, t
       })
     );
   }
-  lines.push(t(lang, "bstatus_free", { amount: fmt(Math.max(0, telemetry.freeDisposableIncome)) }));
+  if (telemetry.shortfall > 0) {
+    lines.push(t(lang, "bstatus_short", { amount: fmt(telemetry.shortfall) }));
+  } else {
+    lines.push(t(lang, "bstatus_free", { amount: fmt(Math.max(0, telemetry.freeDisposableIncome)) }));
+  }
   if (telemetry.savingsBufferCents > 0) {
     lines.push(t(lang, "bstatus_buffer", { amount: fmt(telemetry.savingsBufferCents) }));
   }
   if (bank.unallocatedCash > 0) {
     lines.push(t(lang, "bstatus_cash", { amount: fmt(bank.unallocatedCash) }));
+  }
+  const updatedAt = bank.dataUpdatedAt?.getTime();
+  if (updatedAt && Date.now() - updatedAt >= STALE_DATA_MS) {
+    lines.push("", t(lang, "bstatus_stale", { ago: formatSyncAgo(Math.floor(updatedAt / 1000), lang) }));
   }
   if (!bank.salaryRecognized) {
     lines.push("", t(lang, "bstatus_salary_hint"));
@@ -297,25 +314,25 @@ export async function showStats(ctx: Context, financeService: FinanceService) {
   }
 
   // 4. GENERATE CHART WITH SAVED CAPITAL SEGMENT
-  const chartUrl = ChartService.generateCategoryPieChartUrl(
-    stats,
-    totalSpent,
-    profile.currency,
-    lang,
-    savedCapitalCents
-  );
+  let chartPng: Buffer | null = null;
+  try {
+    chartPng = ChartService.renderCategoryChartPng(stats, totalSpent, profile.currency, lang, savedCapitalCents);
+  } catch (renderErr) {
+    console.warn("Chart rendering failed, sending text only:", renderErr);
+  }
 
-  if (chartUrl) {
+  if (chartPng) {
+    const chartFile = new InputFile(chartPng, "spending.png");
     try {
       if (message.length <= 1024) {
-        await ctx.replyWithPhoto(chartUrl, {
+        await ctx.replyWithPhoto(chartFile, {
           caption: message,
           parse_mode: "Markdown",
           reply_markup: createStatsKeyboard(lang),
         });
         return;
       } else {
-        await ctx.replyWithPhoto(chartUrl, {
+        await ctx.replyWithPhoto(chartFile, {
           caption: header,
           parse_mode: "Markdown",
         });

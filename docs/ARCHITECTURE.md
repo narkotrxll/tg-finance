@@ -44,7 +44,7 @@ src/
 │   ├── bank_notifications.ts card operation messages and their buttons
 │   ├── commands-menu.ts      commands shown in Telegram's "Menu" button
 │   ├── keyboards.ts          reply and inline keyboards
-│   ├── wizard.ts             in-memory state of multi-step wizards
+│   ├── wizard.ts             multi-step wizard state (memory, mirrored to SQLite)
 │   └── handlers/
 │       ├── commands.ts       slash commands (/start, /status, /cancel...)
 │       ├── callbacks.ts      inline button presses
@@ -65,7 +65,7 @@ src/
 │   ├── monobank.ts           Monobank personal API, MCC → category, loan detection
 │   ├── bank_classifier.ts    expense / refund / income / transfer / savings / cash
 │   ├── currency.ts           USD/EUR → UAH with Monobank's public rates
-│   └── charts.ts             doughnut chart via QuickChart
+│   └── charts.ts             doughnut chart drawn locally (SVG to PNG, nothing leaves the computer)
 ├── security/
 │   ├── secrets.ts            AES-256-GCM encryption of bank tokens at rest
 │   ├── auth.ts               password comparison and brute-force limiter
@@ -177,6 +177,7 @@ but it is part of the analytics.
 | `household_invites` | one-time invite links (24 h) |
 | `merchant_rules` | what the household taught the bot: category, kind or "salary" per merchant / IBAN |
 | `obligation_payments` | which fixed obligation was paid in which month (and by which transaction) |
+| `wizard_states` | unfinished wizard steps (forgotten after an hour; a bank token is never stored here) |
 
 Migrations are additive and idempotent: `initDatabaseTables()` creates missing tables and
 adds missing columns on every start, so old databases keep working after an update.

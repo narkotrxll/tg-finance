@@ -59,7 +59,7 @@ export interface Summary {
   today: { limit: number; spent: number; remaining: number; byMember: Record<string, number> };
   until: { date: string; days: number; label: string | null };
   week: { spent: number; limit: number };
-  period: { spent: number; free: number; remaining: number };
+  period: { spent: number; free: number; remaining: number; shortfall: number };
   income: { monthly: number; extra: number; obligations: number };
   bank: {
     onCards: number;
@@ -67,6 +67,7 @@ export interface Summary {
     savingsReserve: number;
     unallocatedCash: number;
     salaryRecognized: boolean;
+    updatedAt: string | null;
     bills: CashflowItem[];
     incomes: CashflowItem[];
   } | null;

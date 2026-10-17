@@ -201,6 +201,23 @@ describe("Family budget with two Monobank cards", () => {
     expect(telemetry.remainingToday).toBe(0); // the 10 000 rent transfer was today
   });
 
+  it("reports how much is missing until payday instead of hiding it behind a zero", async () => {
+    // 2 000 on the card, an 8 000 rent bill due before payday: 6 000 short
+    await linkCard(OWNER, "acc_owner", "UA111", 200_000);
+    await fs.addFixedObligation({ userId: OWNER, name: "Оренда", amountCents: 800_000, category: "housing", dueDayOfMonth: 10 });
+
+    const telemetry = (await fs.getFinancialTelemetry(OWNER))!;
+    expect(telemetry.budgetMode).toBe("balance");
+    expect(telemetry.dailySafeToSpend).toBe(0);
+    expect(telemetry.remainingFreeDisposable).toBe(0);
+    expect(telemetry.shortfall).toBe(600_000);
+  });
+
+  it("has no shortfall while there is enough money", async () => {
+    await linkCard(OWNER, "acc_owner", "UA111", 5_000_000);
+    expect((await fs.getFinancialTelemetry(OWNER))!.shortfall).toBe(0);
+  });
+
   it("does not reduce the daily limit with a bill the budget already reserved", async () => {
     const mine = await linkCard(OWNER, "acc_owner", "UA111", 1_000_000);
     const internet = await fs.addFixedObligation({

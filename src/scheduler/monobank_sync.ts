@@ -29,6 +29,19 @@ const NOTIFY_MAX_AGE_SECONDS = 30 * 60;
 /** A payment to a person waits a little: if it was a transfer to the partner, it is not spending. */
 const P2P_NOTIFY_DELAY_MS = 3 * 60_000;
 const LARGE_PAYMENT_CENTS = 100_000;
+/** After failed requests a token waits longer and longer, up to this. */
+const MAX_BACKOFF_MS = 30 * 60_000;
+/** Tell the household once when the bank has not answered for this long. */
+const SYNC_DOWN_ALERT_MS = 2 * 60 * 60_000;
+/** While a token keeps failing, the log repeats the error only every N attempts. */
+const LOG_EVERY_N_FAILURES = 10;
+
+interface TokenHealth {
+  failures: number;
+  since: number;
+  lastError: string;
+  alerted: boolean;
+}
 
 export class MonobankSyncScheduler {
   private timer: NodeJS.Timeout | null = null;
@@ -44,6 +57,7 @@ export class MonobankSyncScheduler {
   /** Operations are stored one batch at a time (webhook and polling may arrive together). */
   private processing: Promise<unknown> = Promise.resolve();
   private webhookUrl: string | null = null;
+  private health = new Map<string, TokenHealth>();
 
   constructor(
     private financeService: FinanceService,
@@ -111,6 +125,7 @@ export class MonobankSyncScheduler {
         try {
           if (now - (this.lastClientInfoAt.get(token) || 0) >= CLIENT_INFO_INTERVAL_MS) {
             await this.refreshClientInfo(token, accounts);
+            await this.recordSuccess(token, accounts);
             continue;
           }
           const interval = this.webhookActive.get(token) ? WEBHOOK_RECHECK_MS : POLL_INTERVAL_MS;
@@ -120,12 +135,13 @@ export class MonobankSyncScheduler {
             .sort((a, b) => (this.lastPolledAt.get(a.id) || 0) - (this.lastPolledAt.get(b.id) || 0));
           if (due.length > 0) {
             await this.syncAccount(due[0], { notify: true });
+            await this.recordSuccess(token, accounts);
           }
         } catch (err: any) {
           if (err?.message === "RATE_LIMIT") {
             this.tokenLastCallTime.set(token, Date.now() + 30_000);
           } else {
-            console.error(`Monobank sync failed (${accounts[0]?.accountName}):`, err?.message || err);
+            await this.recordFailure(token, accounts, err);
           }
         }
       }
@@ -133,6 +149,58 @@ export class MonobankSyncScheduler {
       console.error("Failed to load Monobank accounts during poll:", err);
     } finally {
       this.isTicking = false;
+    }
+  }
+
+  /**
+   * A failed request (no internet, Monobank down, revoked token): wait longer before the next try,
+   * log the error once instead of every minute, and tell the card owner if it lasts for hours.
+   */
+  private async recordFailure(token: string, accounts: MonobankAccount[], err: any): Promise<void> {
+    const now = Date.now();
+    const message = String(err?.message || err);
+    const h = this.health.get(token) || { failures: 0, since: now, lastError: "", alerted: false };
+    h.failures++;
+    const name = accounts[0]?.accountName;
+    if (h.failures === 1 || message !== h.lastError) {
+      console.error(`Monobank sync failed (${name}): ${message}`);
+    } else if (h.failures % LOG_EVERY_N_FAILURES === 0) {
+      const minutes = Math.round((now - h.since) / 60_000);
+      console.error(`Monobank sync still failing (${name}): ${message}; ${h.failures} attempts in ${minutes} min`);
+    }
+    h.lastError = message;
+    this.health.set(token, h);
+
+    const backoff = Math.min(MAX_BACKOFF_MS, TOKEN_COOLDOWN_MS * 2 ** (h.failures - 1));
+    this.tokenLastCallTime.set(token, now + backoff - TOKEN_COOLDOWN_MS);
+
+    if (!h.alerted && now - h.since >= SYNC_DOWN_ALERT_MS && this.notificationSender) {
+      h.alerted = true;
+      const account = accounts[0];
+      if (!account) return;
+      const lang = await this.languageOf(account.userId);
+      const hours = Math.floor((now - h.since) / 3_600_000);
+      try {
+        await this.notificationSender(account.memberId || account.userId, t(lang, "mono_sync_down", { hours }));
+      } catch (sendErr) {
+        console.error("Failed to send the Monobank sync alert:", sendErr);
+      }
+    }
+  }
+
+  private async recordSuccess(token: string, accounts: MonobankAccount[]): Promise<void> {
+    const h = this.health.get(token);
+    if (!h) return;
+    this.health.delete(token);
+    console.log(`✅ Monobank sync restored (${accounts[0]?.accountName}) after ${h.failures} failed attempts`);
+    const account = accounts[0];
+    if (h.alerted && account && this.notificationSender) {
+      const lang = await this.languageOf(account.userId);
+      try {
+        await this.notificationSender(account.memberId || account.userId, t(lang, "mono_sync_restored"));
+      } catch (sendErr) {
+        console.error("Failed to send the Monobank sync notice:", sendErr);
+      }
     }
   }
 

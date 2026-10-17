@@ -28,6 +28,11 @@ COPY --from=build /app/dist ./dist
 COPY package.json ./
 COPY scripts/docker/entrypoint.sh /usr/local/bin/tg-finance-entrypoint
 
+# A font with Cyrillic for the spending chart, which is drawn locally
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends fonts-dejavu-core \
+  && rm -rf /var/lib/apt/lists/*
+
 RUN chmod +x /usr/local/bin/tg-finance-entrypoint \
   && mkdir -p /app/data \
   && chown node:node /app/data

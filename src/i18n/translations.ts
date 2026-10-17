@@ -427,6 +427,11 @@ export interface TranslationDictionary {
   bstatus_savings_reserve: string;
   bstatus_income_expected: string;
   bstatus_free: string;
+  bstatus_stale: string;
+  mono_sync_down: string;
+  mono_sync_restored: string;
+  bstatus_short: string;
+  status_shortfall: string;
   bstatus_buffer: string;
   bstatus_cash: string;
   bstatus_salary_hint: string;
