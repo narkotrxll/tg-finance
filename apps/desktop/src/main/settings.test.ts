@@ -17,7 +17,7 @@ describe("SettingsStore", () => {
   it("keeps the valid fields of a damaged file", async () => {
     const file = join(dir, "settings.json");
     await writeFile(file, JSON.stringify({ theme: "light", language: "klingon" }));
-    expect(await new SettingsStore(file).load()).toEqual({ theme: "light", language: null });
+    expect(await new SettingsStore(file).load()).toEqual({ ...DEFAULT_SETTINGS, theme: "light" });
   });
 
   it("saves updates", async () => {

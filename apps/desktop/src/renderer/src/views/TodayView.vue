@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { CalendarClock, CalendarRange, CircleAlert, CreditCard, Flame, Gem, Send, Wallet } from "@lucide/vue";
+import { CalendarClock, CalendarRange, CircleAlert, CreditCard, Flame, Gem, Wallet } from "@lucide/vue";
 import { computed, onMounted } from "vue";
-import { call } from "../api";
 import LimitRing from "../components/LimitRing.vue";
 import PageHeader from "../components/PageHeader.vue";
 import ProgressBar from "../components/ProgressBar.vue";
+import SetupWizard from "../components/SetupWizard.vue";
 import StatCard from "../components/StatCard.vue";
 import { useAnimatedNumber } from "../composables/useAnimatedNumber";
 import { categoryVisual, TONE_CLASSES } from "../lib/categories";
@@ -45,24 +45,7 @@ const staleSince = computed(() => {
     </div>
 
     <!-- No budget yet -->
-    <div
-      v-else-if="!s"
-      class="rise-in flex flex-col items-center rounded-2xl border border-line bg-surface px-8 py-14 text-center"
-    >
-      <div class="grid size-14 place-items-center rounded-2xl bg-accent-soft text-accent-text">
-        <Wallet class="size-6" aria-hidden="true" />
-      </div>
-      <h2 class="mt-5 text-[17px] font-semibold tracking-[-0.01em]">{{ $t("setup.title") }}</h2>
-      <p class="mt-2 max-w-[460px] text-[13.5px] text-text-muted">{{ $t("setup.text") }}</p>
-      <button
-        type="button"
-        class="mt-6 inline-flex h-9 items-center gap-2 rounded-lg bg-accent px-4 text-[13px] font-semibold text-on-accent transition-colors duration-150 hover:bg-accent-hover"
-        @click="call('app:openExternal', 'repository')"
-      >
-        <Send class="size-4" aria-hidden="true" />
-        {{ $t("setup.guide") }}
-      </button>
-    </div>
+    <SetupWizard v-else-if="!s" />
 
     <template v-else>
       <div

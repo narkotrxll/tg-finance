@@ -8,7 +8,13 @@
  * The preload script exposes exactly these channels and nothing else.
  */
 import { z } from "zod";
-import { AppInfoSchema, BudgetSummarySchema, SettingsPatchSchema, SettingsSchema } from "./domain";
+import {
+  AppInfoSchema,
+  BudgetSummarySchema,
+  CreateBudgetInputSchema,
+  SettingsPatchSchema,
+  SettingsSchema,
+} from "./domain";
 
 const none = z.undefined();
 const ok = z.object({ ok: z.literal(true) });
@@ -25,8 +31,15 @@ export const invokeContract = {
   "settings:get": { input: none, output: SettingsSchema },
   "settings:update": { input: SettingsPatchSchema, output: SettingsSchema },
 
-  /** null until a budget is set up (in the bot today, in the app later). */
+  /** null until a budget is set up. */
   "budget:summary": { input: none, output: BudgetSummarySchema.nullable() },
+
+  /** First launch: a new budget in the app's own database. */
+  "setup:createBudget": { input: CreateBudgetInputSchema, output: ok },
+  /** Work on the Telegram bot's database, picked in a file dialog; false when the dialog is cancelled. */
+  "setup:connectBotDatabase": { input: none, output: z.object({ connected: z.boolean() }) },
+  /** Back to the app's own database; the bot's file is left untouched. */
+  "setup:disconnectBotDatabase": { input: none, output: ok },
 } as const;
 
 export const eventContract = {

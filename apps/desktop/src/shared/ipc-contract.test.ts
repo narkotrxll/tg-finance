@@ -13,6 +13,19 @@ describe("IPC contract", () => {
     expect(invokeContract["settings:update"].input.safeParse({ theme: "pink" }).success).toBe(false);
     expect(invokeContract["settings:update"].input.safeParse({ language: "de" }).success).toBe(false);
     expect(invokeContract["settings:update"].input.safeParse({ token: "x" }).success).toBe(false);
+    // The page cannot point the app at another file; only the main process's dialog can.
+    expect(invokeContract["settings:update"].input.safeParse({ databasePath: "/etc/passwd" }).success).toBe(false);
+  });
+
+  it("checks a new budget", () => {
+    const input = invokeContract["setup:createBudget"].input;
+    const valid = { monthlyIncomeCents: 40_000_00, payday: { type: "monthly", day: 5 }, currency: "UAH" };
+    expect(input.safeParse(valid).success).toBe(true);
+    expect(input.safeParse({ ...valid, payday: { type: "last_day" } }).success).toBe(true);
+    expect(input.safeParse({ ...valid, monthlyIncomeCents: 0 }).success).toBe(false);
+    expect(input.safeParse({ ...valid, monthlyIncomeCents: 12.5 }).success).toBe(false);
+    expect(input.safeParse({ ...valid, payday: { type: "monthly", day: 32 } }).success).toBe(false);
+    expect(input.safeParse({ ...valid, currency: "RUB" }).success).toBe(false);
   });
 
   it("accepts channels without input only when nothing is passed", () => {

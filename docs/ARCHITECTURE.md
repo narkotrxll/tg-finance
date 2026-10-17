@@ -234,7 +234,10 @@ AI dialogues stay per person. Invite links (`/start join_<code>`) pass the allow
 - The main process bundles `@bublik/core` from its sources (a Vite alias) and type-checks against
   `packages/core/dist`, so the root is built first. `drizzle-orm` and `better-sqlite3` come from the app's own
   `node_modules` (deduped in Vite, mapped in `tsconfig.node.json`), so there is one copy of each.
-- The app opens its own `bublik.db` in the user data folder with the bot's schema and migrations.
+- The app opens its own `bublik.db` in the user data folder, or the bot's `finance.db` when the person connects it
+  (first-launch wizard or Settings). The path is set only by the main process after a system file dialog. The
+  `.encryption-key` next to the open database is used, and `PRAGMA data_version` is polled every 4 seconds so the
+  app redraws after the bot writes.
   `BUBLIK_DEMO=1` (`npm run dev:demo`, never in the packaged app) uses an in-memory database with a demo household.
 - The renderer is sandboxed and reaches the main process only through `window.bublik` (preload), with the channels
   in `src/shared/ipc-contract.ts`. Every input is parsed with Zod; calls from other frames or pages are refused.

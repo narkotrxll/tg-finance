@@ -54,7 +54,11 @@ src/
   `src/shared/ipc-contract.ts`; every input is checked with Zod, and calls from any other
   frame or page are refused. The page itself has a strict Content-Security-Policy with no
   network access.
-- **Data.** The app keeps its own SQLite database (`bublik.db` in the user data folder) with
-  the same schema and migrations as the bot, opened through `@bublik/core`.
+- **Data.** On first launch a short wizard either creates a budget in the app's own SQLite
+  database (`bublik.db` in the user data folder) or connects the bot's `data/finance.db`, picked
+  in a system dialog. Both use the same schema and migrations, opened through `@bublik/core`.
+  With the bot's database the app sees the bot's changes within a few seconds
+  (`PRAGMA data_version`), and the bot keeps syncing Monobank. The path can be changed in
+  Settings, Data.
 - **Motion.** Transitions are short and ease out; everything respects the system's reduced
   motion setting.

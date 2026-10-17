@@ -5,11 +5,10 @@
  * with the channel's Zod schema, (3) the handler runs, (4) the result is wrapped as
  * `{ ok, data }` / `{ ok: false, error: { code, message } }` so error codes survive IPC.
  */
-import { app, ipcMain, shell, type BrowserWindow } from "electron";
+import { app, dialog, ipcMain, shell, type BrowserWindow } from "electron";
 import type { z } from "zod";
-import type { FinanceService } from "@bublik/core/engine/service.js";
 import type { Language } from "@shared/domain";
-import { toAppError } from "@shared/errors";
+import { AppException, toAppError } from "@shared/errors";
 import {
   EXTERNAL_LINKS,
   invokeContract,
@@ -20,12 +19,17 @@ import {
   type IpcResult,
 } from "@shared/ipc-contract";
 import { buildBudgetSummary } from "../budget";
+import type { BudgetStore } from "../budget-store";
 import type { SettingsStore } from "../settings";
+import { assertBotDatabase, createBudget } from "../setup";
 import { isTrustedSender } from "./security";
 
 export interface IpcDependencies {
-  finance: FinanceService;
+  store: BudgetStore;
   settings: SettingsStore;
+  getWindow: () => BrowserWindow | null;
+  /** Opens the database the settings point at (the bot's file or the app's own). */
+  reopenDatabase: () => void;
   /** The language the UI shows now (the setting, or the system language). */
   language: () => Language;
   demo: boolean;
@@ -37,7 +41,7 @@ type ParsedInput<C extends InvokeChannel> = z.output<(typeof invokeContract)[C][
 type Handler<C extends InvokeChannel> = (input: ParsedInput<C>) => Promise<InvokeOutput<C>> | InvokeOutput<C>;
 
 export function registerIpc(deps: IpcDependencies): void {
-  const { finance, settings } = deps;
+  const { store, settings } = deps;
 
   function handle<C extends InvokeChannel>(channel: C, handler: Handler<C>): void {
     ipcMain.handle(channel, async (event, raw: unknown): Promise<IpcResult<InvokeOutput<C>>> => {
@@ -79,7 +83,45 @@ export function registerIpc(deps: IpcDependencies): void {
     return updated;
   });
 
-  handle("budget:summary", () => buildBudgetSummary(finance, deps.language()));
+  handle("budget:summary", () => buildBudgetSummary(store.finance, deps.language()));
+
+  handle("setup:createBudget", async (input) => {
+    await createBudget(store, input, deps.language());
+    deps.broadcast("budget:changed", undefined);
+    return { ok: true as const };
+  });
+  handle("setup:connectBotDatabase", async () => {
+    if (deps.demo) throw new AppException("demoMode", "Demo data cannot be replaced.");
+    const window = deps.getWindow();
+    const options = {
+      properties: ["openFile" as const],
+      filters: [{ name: "SQLite", extensions: ["db", "sqlite", "sqlite3"] }],
+    };
+    const result = window ? await dialog.showOpenDialog(window, options) : await dialog.showOpenDialog(options);
+    const filePath = result.filePaths[0];
+    if (result.canceled || filePath === undefined) return { connected: false };
+    assertBotDatabase(filePath);
+    const previous = settings.get().databasePath;
+    await settings.update({ databasePath: filePath });
+    try {
+      deps.reopenDatabase();
+    } catch (error) {
+      // The file passed the check but could not be opened (locked, read-only): stay where we were.
+      await settings.update({ databasePath: previous });
+      deps.reopenDatabase();
+      throw error;
+    }
+    deps.broadcast("settings:changed", settings.get());
+    deps.broadcast("budget:changed", undefined);
+    return { connected: true };
+  });
+  handle("setup:disconnectBotDatabase", async () => {
+    await settings.update({ databasePath: null });
+    deps.reopenDatabase();
+    deps.broadcast("settings:changed", settings.get());
+    deps.broadcast("budget:changed", undefined);
+    return { ok: true as const };
+  });
 }
 
 export type Broadcast = <E extends EventChannel>(event: E, payload: EventPayload<E>) => void;

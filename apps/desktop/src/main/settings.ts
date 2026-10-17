@@ -4,7 +4,7 @@
  */
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
-import { DEFAULT_SETTINGS, SettingsSchema, type Settings, type SettingsPatch } from "@shared/domain";
+import { DEFAULT_SETTINGS, SettingsSchema, type Settings } from "@shared/domain";
 
 export class SettingsStore {
   private current: Settings = { ...DEFAULT_SETTINGS };
@@ -38,7 +38,7 @@ export class SettingsStore {
     return this.current;
   }
 
-  async update(patch: SettingsPatch): Promise<Settings> {
+  async update(patch: Partial<Settings>): Promise<Settings> {
     this.current = SettingsSchema.parse({ ...this.current, ...patch });
     if (this.filePath !== null) {
       // Write to a temporary file first so a crash never leaves half a file behind.
