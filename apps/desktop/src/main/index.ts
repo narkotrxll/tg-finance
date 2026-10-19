@@ -5,6 +5,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { app, nativeTheme, type BrowserWindow } from "electron";
+import { MonobankSync } from "@bublik/core/services/monobank_sync.js";
 import { resolveLanguage } from "@shared/language";
 import { BudgetStore } from "./budget-store";
 import { seedDemo } from "./demo";
@@ -18,6 +19,8 @@ const demo = !app.isPackaged && process.env["BUBLIK_DEMO"] === "1";
 
 /** How often the app looks for changes the bot wrote to a shared database. */
 const EXTERNAL_CHANGE_CHECK_MS = 4000;
+/** How often the bank sync looks for a card that is due (each token still gets one request a minute). */
+const BANK_SYNC_TICK_MS = 15_000;
 
 let mainWindow: BrowserWindow | null = null;
 
@@ -37,10 +40,19 @@ async function main(): Promise<void> {
   await settings.load();
   const language = () => resolveLanguage(settings.get().language, app.getPreferredSystemLanguages());
 
+  const broadcast = createBroadcaster(() => mainWindow);
   const store = new BudgetStore();
+  let bankSync: MonobankSync | null = null;
   const reopenDatabase = () => {
+    bankSync?.stop();
+    bankSync = null;
     const botDatabase = settings.get().databasePath;
     store.open(demo ? ":memory:" : (botDatabase ?? join(userData, "bublik.db")), userData);
+    // With the bot's database the bot syncs the cards; two syncs would share Monobank's limit.
+    if (!demo && botDatabase === null) {
+      bankSync = new MonobankSync(store.finance, { onDataChanged: () => broadcast("budget:changed", undefined) });
+      bankSync.start(BANK_SYNC_TICK_MS);
+    }
   };
   const botDatabase = settings.get().databasePath;
   if (botDatabase !== null && !existsSync(botDatabase)) {
@@ -58,9 +70,9 @@ async function main(): Promise<void> {
     }
   };
 
-  const broadcast = createBroadcaster(() => mainWindow);
   registerIpc({
     store,
+    bank: () => ({ finance: store.finance, sync: bankSync, managedByBot: settings.get().databasePath !== null }),
     settings,
     getWindow: () => mainWindow,
     reopenDatabase,
@@ -86,5 +98,8 @@ async function main(): Promise<void> {
   app.on("window-all-closed", () => {
     if (process.platform !== "darwin") app.quit();
   });
-  app.on("will-quit", () => store.close());
+  app.on("will-quit", () => {
+    bankSync?.stop();
+    store.close();
+  });
 }

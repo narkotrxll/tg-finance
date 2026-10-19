@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { ArrowLeft, Bot, ChevronRight, FolderOpen, Info, Sparkles } from "@lucide/vue";
+import { ArrowLeft, Bot, ChevronRight, CreditCard, FolderOpen, Info, Sparkles } from "@lucide/vue";
 import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { CURRENCIES, type CreateBudgetInput, type Currency } from "@shared/domain";
 import { call, errorCode } from "../api";
 import { errorText } from "../i18n";
+import { useBankStore } from "../stores/bank";
 import { useBudgetStore } from "../stores/budget";
 import LogoMark from "./LogoMark.vue";
 import UiSegmented from "./UiSegmented.vue";
@@ -14,6 +15,7 @@ type PaydayType = CreateBudgetInput["payday"]["type"];
 
 const { t } = useI18n();
 const budget = useBudgetStore();
+const bank = useBankStore();
 
 const step = ref<Step>("choose");
 const busy = ref(false);
@@ -41,6 +43,24 @@ const dayValid = computed(() => Number.isInteger(paydayDay.value) && paydayDay.v
 const canFinish = computed(
   () => incomeCents.value !== null && (paydayType.value === "last_day" || dayValid.value) && !busy.value
 );
+
+// Monobank first: with real balances the limit is right from day one.
+const startOptions = computed(() => [
+  {
+    step: "monobank" as const,
+    icon: CreditCard,
+    title: t("setup.monobank"),
+    text: t("setup.monobankText"),
+    recommended: true,
+  },
+  { step: "income" as const, icon: Sparkles, title: t("setup.fresh"), text: t("setup.freshText"), recommended: false },
+  { step: "bot" as const, icon: Bot, title: t("setup.fromBot"), text: t("setup.fromBotText"), recommended: false },
+]);
+
+function start(option: "monobank" | Step): void {
+  if (option === "monobank") bank.connectOpen = true;
+  else go(option);
+}
 
 function go(next: Step): void {
   error.value = null;
@@ -87,21 +107,26 @@ function pickBotDatabase(): void {
         </div>
         <div class="mt-7 grid gap-3">
           <button
-            v-for="(option, index) in [
-              { step: 'income' as const, icon: Sparkles, title: $t('setup.fresh'), text: $t('setup.freshText') },
-              { step: 'bot' as const, icon: Bot, title: $t('setup.fromBot'), text: $t('setup.fromBotText') },
-            ]"
+            v-for="(option, index) in startOptions"
             :key="option.step"
             type="button"
             class="rise-in group flex items-center gap-4 rounded-xl border border-line bg-bg-subtle px-4 py-4 text-left transition-[border-color,background-color,transform] duration-150 hover:-translate-y-px hover:border-accent/50 hover:bg-surface-2"
             :style="{ '--stagger': index + 1 }"
-            @click="go(option.step)"
+            @click="start(option.step)"
           >
             <div class="grid size-11 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent-text">
               <component :is="option.icon" class="size-5" aria-hidden="true" />
             </div>
             <div class="min-w-0 flex-1">
-              <div class="text-[14px] font-semibold">{{ option.title }}</div>
+              <div class="flex items-center gap-2 text-[14px] font-semibold">
+                {{ option.title }}
+                <span
+                  v-if="option.recommended"
+                  class="rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-semibold text-accent-text"
+                >
+                  {{ $t("setup.recommended") }}
+                </span>
+              </div>
               <div class="mt-0.5 text-[12.5px] text-text-muted">{{ option.text }}</div>
             </div>
             <ChevronRight

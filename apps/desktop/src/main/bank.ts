@@ -1,0 +1,114 @@
+/**
+ * Monobank cards of the budget: linking by personal token, the list, removing, "sync now".
+ *
+ * With the app's own database the app syncs the cards itself (`MonobankSync`). With the bot's
+ * database the bot does: it already holds the tokens, encrypted with its own key, so the app
+ * only shows the cards and leaves linking to the bot.
+ */
+import type { MonobankAccount } from "@bublik/core/db/schema.js";
+import type { FinanceService } from "@bublik/core/engine/service.js";
+import type { SupportedLanguage } from "@bublik/core/i18n/translations.js";
+import { MonobankService } from "@bublik/core/services/monobank.js";
+import { accountTypeName, type MonobankSync } from "@bublik/core/services/monobank_sync.js";
+import type { BankAccount, BankState, Language } from "@shared/domain";
+import { AppException } from "@shared/errors";
+import { DESKTOP_HOUSEHOLD } from "./setup";
+
+const CURRENCY_LETTERS: Record<number, string> = { 980: "UAH", 840: "USD", 978: "EUR", 985: "PLN", 826: "GBP" };
+
+export interface BankContext {
+  finance: FinanceService;
+  /** The app's scheduler; null when the bot's database is open (or in demo mode). */
+  sync: MonobankSync | null;
+  managedByBot: boolean;
+}
+
+/** The household whose cards the app shows: the budget's, or the app's own before any budget exists. */
+async function householdOf(finance: FinanceService): Promise<string | null> {
+  const [profile] = await finance.getAllProfiles();
+  return profile?.userId ?? null;
+}
+
+export function toBankAccount(account: MonobankAccount): BankAccount {
+  const balance = account.balance === null ? null : account.balance - account.creditLimit;
+  return {
+    id: account.id,
+    name: account.accountName,
+    last4: account.maskedPan ? account.maskedPan.slice(-4) : null,
+    currency: CURRENCY_LETTERS[account.currencyCode] ?? String(account.currencyCode),
+    balance,
+    creditLimit: account.creditLimit,
+    isJar: account.isJar,
+    isTracked: account.isTracked,
+    updatedAt: account.balanceUpdatedAt ? new Date(account.balanceUpdatedAt * 1000).toISOString() : null,
+  };
+}
+
+export async function bankState(context: BankContext): Promise<BankState> {
+  const household = await householdOf(context.finance);
+  const accounts = household ? await context.finance.getMonobankAccounts(household) : [];
+  // Cards first, then jars; within each, as Monobank listed them.
+  const sorted = [...accounts].sort((a, b) => Number(a.isJar) - Number(b.isJar) || a.id - b.id);
+  return { accounts: sorted.map(toBankAccount), managedByBot: context.managedByBot };
+}
+
+function assertManagedHere(context: BankContext): void {
+  if (context.managedByBot) {
+    throw new AppException("bankManagedByBot", "Cards of the bot's database are linked in the bot.");
+  }
+}
+
+/**
+ * Checks the token with Monobank and links every card and jar of that client.
+ * Without a budget yet, this creates one that follows the real card balance.
+ */
+export async function connectMonobank(context: BankContext, token: string, language: Language): Promise<number> {
+  assertManagedHere(context);
+  const { finance } = context;
+  const lang: SupportedLanguage = language;
+
+  let info;
+  try {
+    info = await MonobankService.getClientInfo(token);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    if (message === "INVALID_TOKEN") throw new AppException("invalidToken", "Monobank did not accept the token.");
+    if (message === "RATE_LIMIT") throw new AppException("rateLimited", "Monobank allows one request a minute.");
+    throw new AppException("bankUnavailable", `Monobank did not answer: ${message}`);
+  } finally {
+    // Even a failed request counts against the token's minute.
+    context.sync?.noteTokenCall(token);
+  }
+  if (!info.accounts || info.accounts.length === 0) {
+    throw new AppException("invalidToken", "Monobank returned no accounts for this token.");
+  }
+
+  const household = (await householdOf(finance)) ?? DESKTOP_HOUSEHOLD;
+  await finance.ensureProfile(household, lang);
+  const before = (await finance.getMonobankAccounts(household)).length;
+  await finance.bank.upsertClientAccounts({
+    householdId: household,
+    memberId: household,
+    token,
+    clientInfo: info,
+    nameForType: (type) => accountTypeName(type, lang),
+  });
+  await finance.syncJarGoals(household);
+  return (await finance.getMonobankAccounts(household)).length - before;
+}
+
+export async function removeBankAccount(context: BankContext, id: number): Promise<void> {
+  assertManagedHere(context);
+  const household = await householdOf(context.finance);
+  if (!household || !(await context.finance.removeMonobankAccount(id, household))) {
+    throw new AppException("notFound", "There is no such card.");
+  }
+}
+
+export async function syncNow(context: BankContext): Promise<{ imported: number; waitSeconds: number | null }> {
+  assertManagedHere(context);
+  const household = await householdOf(context.finance);
+  if (!household || !context.sync) return { imported: 0, waitSeconds: null };
+  const result = await context.sync.manualSyncUser(household);
+  return { imported: result.count, waitSeconds: result.success ? null : (result.waitSeconds ?? 60) };
+}

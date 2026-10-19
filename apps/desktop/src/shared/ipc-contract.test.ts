@@ -36,4 +36,18 @@ describe("IPC contract", () => {
   it("never fills in settings a patch does not mention", () => {
     expect(invokeContract["settings:update"].input.parse({ theme: "light" })).toEqual({ theme: "light" });
   });
+
+  it("accepts only a token-shaped Monobank token", () => {
+    const input = invokeContract["bank:connectMonobank"].input;
+    expect(input.parse("  uAbc_DEF-0123456789xyzXYZ  ")).toBe("uAbc_DEF-0123456789xyzXYZ");
+    for (const bad of ["", "short", "has spaces in the middle of it", "x".repeat(201), "токен0123456789абвгдежз"]) {
+      expect(input.safeParse(bad).success, bad).toBe(false);
+    }
+  });
+
+  it("opens only the known links", () => {
+    const input = invokeContract["app:openExternal"].input;
+    expect(input.safeParse("monobankApi").success).toBe(true);
+    expect(input.safeParse("https://example.com").success).toBe(false);
+  });
 });

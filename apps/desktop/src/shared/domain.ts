@@ -87,3 +87,33 @@ export const BudgetSummarySchema = z.object({
   recent: z.array(RecentOperationSchema),
 });
 export type BudgetSummary = z.infer<typeof BudgetSummarySchema>;
+
+/** A Monobank personal token: letters, digits, "-" and "_" (about 44 characters). */
+export const MonobankTokenSchema = z
+  .string()
+  .trim()
+  .regex(/^[\w-]{20,200}$/);
+
+export const BankAccountSchema = z.object({
+  id: z.number().int(),
+  name: z.string(),
+  /** Last four digits of the card, when it has one (jars have none). */
+  last4: z.string().nullable(),
+  /** ISO 4217 letters ("UAH"); the numeric code when it is not a known one. */
+  currency: z.string(),
+  /** Money of the account itself, without the credit limit; null until Monobank reports it. */
+  balance: cents.nullable(),
+  creditLimit: cents,
+  isJar: z.boolean(),
+  /** Untracked accounts (a business or a currency account) do not count in the budget. */
+  isTracked: z.boolean(),
+  updatedAt: z.string().nullable(),
+});
+export type BankAccount = z.infer<typeof BankAccountSchema>;
+
+export const BankStateSchema = z.object({
+  accounts: z.array(BankAccountSchema),
+  /** The bot's database is open: the bot links cards and syncs them, the app only shows them. */
+  managedByBot: z.boolean(),
+});
+export type BankState = z.infer<typeof BankStateSchema>;

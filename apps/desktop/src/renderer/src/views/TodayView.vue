@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CalendarClock, CalendarRange, CircleAlert, CreditCard, Flame, Gem, Wallet } from "@lucide/vue";
+import { CalendarClock, CalendarRange, ChevronRight, CircleAlert, CreditCard, Flame, Gem, Wallet } from "@lucide/vue";
 import { computed, onMounted } from "vue";
 import LimitRing from "../components/LimitRing.vue";
 import PageHeader from "../components/PageHeader.vue";
@@ -9,6 +9,8 @@ import StatCard from "../components/StatCard.vue";
 import { useAnimatedNumber } from "../composables/useAnimatedNumber";
 import { categoryVisual, TONE_CLASSES } from "../lib/categories";
 import { formatAgo, formatDayMonth, formatLongDate, formatMoney, formatOperationTime } from "../lib/format";
+import { useAppStore } from "../stores/app";
+import { useBankStore } from "../stores/bank";
 import { useBudgetStore } from "../stores/budget";
 import { useSettingsStore } from "../stores/settings";
 
@@ -17,6 +19,8 @@ const STALE_DATA_MS = 2 * 60 * 60 * 1000;
 
 const budget = useBudgetStore();
 const settings = useSettingsStore();
+const bank = useBankStore();
+const app = useAppStore();
 onMounted(() => void budget.refresh());
 
 const s = computed(() => budget.summary);
@@ -26,6 +30,10 @@ const money = (cents: number, whole = false) => formatMoney(cents, s.value?.curr
 const remaining = computed(() => s.value?.today.remaining ?? 0);
 const animatedRemaining = useAnimatedNumber(computed(() => Math.abs(remaining.value)));
 const overspent = computed(() => remaining.value < 0);
+/** Without linked cards the limit comes from the stated income; Monobank makes it follow the real balance. */
+const offerMonobank = computed(
+  () => !s.value?.bank && bank.state.accounts.length === 0 && !bank.state.managedByBot && !app.info?.demo
+);
 const staleSince = computed(() => {
   const updatedAt = s.value?.bank?.updatedAt;
   return updatedAt && Date.now() - new Date(updatedAt).getTime() >= STALE_DATA_MS ? updatedAt : null;
@@ -138,6 +146,26 @@ const staleSince = computed(() => {
           </StatCard>
         </div>
       </div>
+
+      <button
+        v-if="offerMonobank"
+        type="button"
+        class="rise-in group mt-4 flex w-full items-center gap-4 rounded-2xl border border-accent/30 bg-accent-soft px-5 py-4 text-left transition-colors hover:border-accent/60"
+        style="--stagger: 5"
+        @click="bank.connectOpen = true"
+      >
+        <div class="grid size-10 shrink-0 place-items-center rounded-xl bg-accent text-on-accent">
+          <CreditCard class="size-5" aria-hidden="true" />
+        </div>
+        <div class="min-w-0 flex-1">
+          <div class="text-[14px] font-semibold">{{ $t("bank.hintTitle") }}</div>
+          <div class="mt-0.5 text-[12.5px] text-text-muted">{{ $t("bank.hintText") }}</div>
+        </div>
+        <ChevronRight
+          class="size-4.5 shrink-0 text-accent-text transition-transform duration-150 group-hover:translate-x-0.5"
+          aria-hidden="true"
+        />
+      </button>
 
       <p v-if="staleSince" class="mt-3 text-[12.5px] text-warning">
         {{ $t("today.staleData", { time: formatAgo(staleSince, lang) }) }}

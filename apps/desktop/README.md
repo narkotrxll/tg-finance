@@ -60,5 +60,10 @@ src/
   With the bot's database the app sees the bot's changes within a few seconds
   (`PRAGMA data_version`), and the bot keeps syncing Monobank. The path can be changed in
   Settings, Data.
+- **Monobank.** Cards are linked with the person's Monobank token (Settings, Cards, or the first-launch
+  wizard). The main process checks it with Monobank, stores it encrypted, and runs the same sync as
+  the bot (`@bublik/core/services/monobank_sync`), one request per token a minute. The token never
+  stays in the page. With the bot's database the bot links and syncs the cards, and the app only
+  shows them.
 - **Motion.** Transitions are short and ease out; everything respects the system's reduced
   motion setting.
