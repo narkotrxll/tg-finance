@@ -10,13 +10,35 @@ export const SettingsSchema = z.object({
   theme: z.enum(["system", "dark", "light"]),
   /** null follows the system language. */
   language: z.enum(LANGUAGES).nullable(),
+  /**
+   * The Telegram bot's database the app works on, or null for the app's own database.
+   * Set only by the main process after the person picks the file in a system dialog.
+   */
+  databasePath: z.string().nullable(),
 });
 export type Settings = z.infer<typeof SettingsSchema>;
 
-export const SettingsPatchSchema = SettingsSchema.partial().strict();
+/** What the page may change; the database is chosen through the setup channels. */
+export const SettingsPatchSchema = SettingsSchema.pick({ theme: true, language: true }).partial().strict();
 export type SettingsPatch = z.infer<typeof SettingsPatchSchema>;
 
-export const DEFAULT_SETTINGS: Settings = { theme: "system", language: null };
+export const DEFAULT_SETTINGS: Settings = { theme: "system", language: null, databasePath: null };
+
+export const CURRENCIES = ["UAH", "USD", "EUR", "PLN"] as const;
+export type Currency = (typeof CURRENCIES)[number];
+
+export const CreateBudgetInputSchema = z
+  .object({
+    /** Typical monthly income in cents. */
+    monthlyIncomeCents: z.number().int().positive().max(100_000_000_00),
+    payday: z.discriminatedUnion("type", [
+      z.object({ type: z.literal("monthly"), day: z.number().int().min(1).max(31) }),
+      z.object({ type: z.literal("last_day") }),
+    ]),
+    currency: z.enum(CURRENCIES),
+  })
+  .strict();
+export type CreateBudgetInput = z.infer<typeof CreateBudgetInputSchema>;
 
 export const AppInfoSchema = z.object({
   name: z.string(),

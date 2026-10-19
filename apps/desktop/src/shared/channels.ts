@@ -8,6 +8,9 @@ export const INVOKE_CHANNEL_NAMES = [
   "settings:get",
   "settings:update",
   "budget:summary",
+  "setup:createBudget",
+  "setup:connectBotDatabase",
+  "setup:disconnectBotDatabase",
 ] as const;
 
 export const EVENT_CHANNEL_NAMES = ["settings:changed", "budget:changed"] as const;
