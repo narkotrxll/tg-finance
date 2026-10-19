@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Bot, Bug, Code, Database } from "@lucide/vue";
+import { Bot, Bug, Code, CreditCard, Database, PiggyBank, Plus, RefreshCw } from "@lucide/vue";
 import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import type { Language, Settings } from "@shared/domain";
@@ -8,12 +8,16 @@ import LogoMark from "../components/LogoMark.vue";
 import PageHeader from "../components/PageHeader.vue";
 import UiSegmented from "../components/UiSegmented.vue";
 import { errorText } from "../i18n";
+import { formatAgo, formatMoney } from "../lib/format";
 import { useAppStore } from "../stores/app";
+import { useBankStore } from "../stores/bank";
 import { useSettingsStore } from "../stores/settings";
 
 const { t } = useI18n();
 const settings = useSettingsStore();
 const app = useAppStore();
+const bank = useBankStore();
+void bank.refresh().catch(() => {});
 
 const themes = computed(() =>
   (["system", "dark", "light"] as const).map((value) => ({ value, label: t(`settings.themes.${value}`) }))
@@ -39,6 +43,46 @@ const language = computed({
 const botDatabase = computed(() => settings.settings.databasePath);
 const dataBusy = ref(false);
 const dataError = ref<string | null>(null);
+
+// Cards: "update now" and removing, with a second click to confirm the removal.
+const bankBusy = ref(false);
+const bankNote = ref<{ text: string; error: boolean } | null>(null);
+const confirmRemove = ref<number | null>(null);
+
+async function bankAction(action: () => Promise<string | null>): Promise<void> {
+  bankBusy.value = true;
+  bankNote.value = null;
+  try {
+    const text = await action();
+    if (text) bankNote.value = { text, error: false };
+  } catch (failure) {
+    const message = errorText(errorCode(failure), failure instanceof Error ? failure.message : undefined);
+    bankNote.value = { text: message, error: true };
+  } finally {
+    bankBusy.value = false;
+  }
+}
+
+function syncNow(): void {
+  void bankAction(async () => {
+    const result = await bank.syncNow();
+    return result.waitSeconds === null
+      ? t("bank.synced", { n: result.imported })
+      : t("bank.syncWait", { seconds: result.waitSeconds });
+  });
+}
+
+function remove(id: number): void {
+  if (confirmRemove.value !== id) {
+    confirmRemove.value = id;
+    return;
+  }
+  confirmRemove.value = null;
+  void bankAction(async () => {
+    await bank.remove(id);
+    return null;
+  });
+}
 
 async function changeDatabase(action: () => Promise<unknown>): Promise<void> {
   dataBusy.value = true;
@@ -72,6 +116,96 @@ async function changeDatabase(action: () => Promise<unknown>): Promise<void> {
     </section>
 
     <section class="rise-in mt-4 rounded-2xl border border-line bg-surface" style="--stagger: 1">
+      <div class="flex items-center justify-between gap-3 px-5 pt-4 pb-2">
+        <h2 class="text-[12.5px] font-semibold tracking-wide text-text-faint uppercase">{{ $t("bank.title") }}</h2>
+        <div v-if="!bank.state.managedByBot && !app.info?.demo" class="flex gap-2">
+          <button
+            v-if="bank.state.accounts.length > 0"
+            type="button"
+            :disabled="bankBusy"
+            class="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line px-3 text-[12.5px] font-medium text-text-muted transition-colors hover:bg-surface-2 hover:text-text disabled:opacity-45"
+            @click="syncNow"
+          >
+            <RefreshCw class="size-3.5" :class="bankBusy ? 'animate-spin' : ''" aria-hidden="true" />
+            {{ $t("bank.syncNow") }}
+          </button>
+          <button
+            type="button"
+            class="inline-flex h-8 items-center gap-1.5 rounded-lg bg-accent px-3 text-[12.5px] font-semibold text-on-accent transition-colors hover:bg-accent-hover"
+            :title="bank.state.accounts.length > 0 ? $t('bank.connectMore') : undefined"
+            @click="bank.connectOpen = true"
+          >
+            <Plus class="size-3.5" aria-hidden="true" />
+            {{ $t("bank.connect") }}
+          </button>
+        </div>
+      </div>
+      <p v-if="bank.state.managedByBot" class="border-t border-line px-5 py-3 text-[12.5px] text-text-muted">
+        {{ $t("bank.managedByBot") }}
+      </p>
+      <p
+        v-if="bank.state.accounts.length === 0 && !bank.state.managedByBot"
+        class="border-t border-line px-5 py-4 text-[13px] text-text-muted"
+      >
+        {{ $t("bank.empty") }}
+      </p>
+      <ul v-else>
+        <li
+          v-for="account in bank.state.accounts"
+          :key="account.id"
+          class="flex items-center gap-3 border-t border-line px-5 py-3"
+        >
+          <div class="grid size-9 shrink-0 place-items-center rounded-xl bg-surface-2 text-text-muted">
+            <component :is="account.isJar ? PiggyBank : CreditCard" class="size-4.5" aria-hidden="true" />
+          </div>
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center gap-2">
+              <span class="truncate text-[13.5px] font-medium">{{ account.name }}</span>
+              <span
+                v-if="!account.isTracked"
+                class="shrink-0 rounded-full bg-surface-2 px-2 py-0.5 text-[11px] font-medium text-text-faint"
+              >
+                {{ $t("bank.notTracked") }}
+              </span>
+            </div>
+            <div class="text-[12px] text-text-faint">
+              <template v-if="account.balance !== null">{{
+                formatMoney(account.balance, account.currency, settings.language)
+              }}</template>
+              <template v-if="account.updatedAt">
+                · {{ $t("bank.updated", { time: formatAgo(account.updatedAt, settings.language) }) }}
+              </template>
+            </div>
+          </div>
+          <button
+            v-if="!bank.state.managedByBot"
+            type="button"
+            :disabled="bankBusy"
+            class="inline-flex h-8 shrink-0 items-center rounded-lg px-3 text-[12.5px] font-medium transition-colors disabled:opacity-45"
+            :class="
+              confirmRemove === account.id
+                ? 'bg-danger-soft text-danger'
+                : 'text-text-faint hover:bg-surface-2 hover:text-text'
+            "
+            :title="confirmRemove === account.id ? $t('bank.removeConfirm', { name: account.name }) : undefined"
+            @click="remove(account.id)"
+            @blur="confirmRemove = confirmRemove === account.id ? null : confirmRemove"
+          >
+            {{ confirmRemove === account.id ? $t("bank.removeSure") : $t("bank.remove") }}
+          </button>
+        </li>
+      </ul>
+      <p
+        v-if="bankNote"
+        class="border-t border-line px-5 py-3 text-[12.5px]"
+        :class="bankNote.error ? 'text-danger' : 'text-text-muted'"
+        role="status"
+      >
+        {{ bankNote.text }}
+      </p>
+    </section>
+
+    <section class="rise-in mt-4 rounded-2xl border border-line bg-surface" style="--stagger: 2">
       <h2 class="px-5 pt-4 pb-2 text-[12.5px] font-semibold tracking-wide text-text-faint uppercase">
         {{ $t("settings.data") }}
       </h2>
@@ -103,7 +237,7 @@ async function changeDatabase(action: () => Promise<unknown>): Promise<void> {
       </p>
     </section>
 
-    <section class="rise-in mt-4 rounded-2xl border border-line bg-surface" style="--stagger: 2">
+    <section class="rise-in mt-4 rounded-2xl border border-line bg-surface" style="--stagger: 3">
       <h2 class="px-5 pt-4 pb-2 text-[12.5px] font-semibold tracking-wide text-text-faint uppercase">
         {{ $t("settings.about") }}
       </h2>

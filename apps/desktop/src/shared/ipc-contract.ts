@@ -10,8 +10,10 @@
 import { z } from "zod";
 import {
   AppInfoSchema,
+  BankStateSchema,
   BudgetSummarySchema,
   CreateBudgetInputSchema,
+  MonobankTokenSchema,
   SettingsPatchSchema,
   SettingsSchema,
 } from "./domain";
@@ -22,11 +24,15 @@ const ok = z.object({ ok: z.literal(true) });
 export const EXTERNAL_LINKS = {
   repository: "https://github.com/narkotrxll/tg-finance",
   issues: "https://github.com/narkotrxll/tg-finance/issues",
+  /** Where a Monobank client gets their personal token. */
+  monobankApi: "https://api.monobank.ua/",
 } as const;
+type ExternalLink = keyof typeof EXTERNAL_LINKS;
+const externalLinks = Object.keys(EXTERNAL_LINKS) as [ExternalLink, ...ExternalLink[]];
 
 export const invokeContract = {
   "app:getInfo": { input: none, output: AppInfoSchema },
-  "app:openExternal": { input: z.enum(["repository", "issues"]), output: ok },
+  "app:openExternal": { input: z.enum(externalLinks), output: ok },
 
   "settings:get": { input: none, output: SettingsSchema },
   "settings:update": { input: SettingsPatchSchema, output: SettingsSchema },
@@ -40,6 +46,17 @@ export const invokeContract = {
   "setup:connectBotDatabase": { input: none, output: z.object({ connected: z.boolean() }) },
   /** Back to the app's own database; the bot's file is left untouched. */
   "setup:disconnectBotDatabase": { input: none, output: ok },
+
+  /** Linked cards and jars of the budget. */
+  "bank:state": { input: none, output: BankStateSchema },
+  /** Links every card and jar of a Monobank client by their personal token. */
+  "bank:connectMonobank": { input: MonobankTokenSchema, output: z.object({ linked: z.number().int() }) },
+  "bank:removeAccount": { input: z.number().int().positive(), output: ok },
+  /** One statement request per token now; null wait when it ran, else seconds until Monobank allows it. */
+  "bank:syncNow": {
+    input: none,
+    output: z.object({ imported: z.number().int(), waitSeconds: z.number().int().nullable() }),
+  },
 } as const;
 
 export const eventContract = {

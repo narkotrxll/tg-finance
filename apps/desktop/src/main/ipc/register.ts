@@ -18,6 +18,7 @@ import {
   type InvokeOutput,
   type IpcResult,
 } from "@shared/ipc-contract";
+import { bankState, connectMonobank, removeBankAccount, syncNow, type BankContext } from "../bank";
 import { buildBudgetSummary } from "../budget";
 import type { BudgetStore } from "../budget-store";
 import type { SettingsStore } from "../settings";
@@ -26,6 +27,8 @@ import { isTrustedSender } from "./security";
 
 export interface IpcDependencies {
   store: BudgetStore;
+  /** The open database's cards and the scheduler that syncs them. */
+  bank: () => BankContext;
   settings: SettingsStore;
   getWindow: () => BrowserWindow | null;
   /** Opens the database the settings point at (the bot's file or the app's own). */
@@ -121,6 +124,24 @@ export function registerIpc(deps: IpcDependencies): void {
     deps.broadcast("settings:changed", settings.get());
     deps.broadcast("budget:changed", undefined);
     return { ok: true as const };
+  });
+
+  handle("bank:state", () => bankState(deps.bank()));
+  handle("bank:connectMonobank", async (token) => {
+    if (deps.demo) throw new AppException("demoMode", "Demo data has no real cards.");
+    const linked = await connectMonobank(deps.bank(), token, deps.language());
+    deps.broadcast("budget:changed", undefined);
+    return { linked };
+  });
+  handle("bank:removeAccount", async (id) => {
+    await removeBankAccount(deps.bank(), id);
+    deps.broadcast("budget:changed", undefined);
+    return { ok: true as const };
+  });
+  handle("bank:syncNow", async () => {
+    const result = await syncNow(deps.bank());
+    if (result.imported > 0) deps.broadcast("budget:changed", undefined);
+    return result;
   });
 }
 

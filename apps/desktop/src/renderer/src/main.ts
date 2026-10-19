@@ -6,6 +6,7 @@ import { subscribe } from "./api";
 import { applyLanguage, i18n } from "./i18n";
 import { router } from "./router";
 import { useAppStore } from "./stores/app";
+import { useBankStore } from "./stores/bank";
 import { useBudgetStore } from "./stores/budget";
 import { useSettingsStore } from "./stores/settings";
 
@@ -16,6 +17,7 @@ async function bootstrap(): Promise<void> {
   const settings = useSettingsStore();
   const budget = useBudgetStore();
   const appInfo = useAppStore();
+  const bank = useBankStore();
 
   const [info] = await Promise.all([appInfo.load(), settings.load().catch(() => {})]);
   if (info) settings.setSystemLanguages(info.systemLanguages);
@@ -26,7 +28,12 @@ async function bootstrap(): Promise<void> {
     () => settings.language,
     () => void budget.refresh()
   );
-  subscribe("budget:changed", () => void budget.refresh());
+  // Cards and balances change together with the budget (a sync, a new token, another database).
+  subscribe("budget:changed", () => {
+    void budget.refresh();
+    void bank.refresh().catch(() => {});
+  });
+  void bank.refresh().catch(() => {});
   subscribe("settings:changed", (updated) => (settings.settings = updated));
 
   app.mount("#app");

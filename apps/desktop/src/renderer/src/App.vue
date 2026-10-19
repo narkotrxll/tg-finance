@@ -4,6 +4,7 @@ import { onBeforeUnmount, onMounted, watchEffect } from "vue";
 import { useRouter } from "vue-router";
 import AppSidebar from "./components/AppSidebar.vue";
 import AppTitleBar from "./components/AppTitleBar.vue";
+import MonobankConnectDialog from "./components/MonobankConnectDialog.vue";
 import { useSettingsStore } from "./stores/settings";
 
 const router = useRouter();
@@ -58,5 +59,6 @@ onBeforeUnmount(() => {
         </main>
       </div>
     </div>
+    <MonobankConnectDialog />
   </TooltipProvider>
 </template>

@@ -199,6 +199,45 @@
   animation-delay: calc(var(--stagger, 0) * 45ms);
 }
 
+/* Dialogs: the backdrop fades, the panel settles from slightly smaller. */
+@keyframes dialog-overlay-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes dialog-overlay-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -48%) scale(0.97);
+  }
+}
+@keyframes dialog-out {
+  to {
+    opacity: 0;
+    transform: translate(-50%, -49%) scale(0.98);
+  }
+}
+.dialog-overlay[data-state="open"] {
+  animation: dialog-overlay-in 180ms var(--ease-out-soft);
+}
+.dialog-overlay[data-state="closed"] {
+  animation: dialog-overlay-out 140ms ease-in;
+}
+.dialog-content {
+  transform: translate(-50%, -50%);
+}
+.dialog-content[data-state="open"] {
+  animation: dialog-in 220ms var(--ease-out-soft);
+}
+.dialog-content[data-state="closed"] {
+  animation: dialog-out 140ms ease-in;
+}
+
 @keyframes shimmer {
   100% {
     transform: translateX(100%);

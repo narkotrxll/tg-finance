@@ -37,7 +37,8 @@ packages/core/src/            @bublik/core: imported as "@bublik/core/<path>.js"
 ├── services/
 │   ├── monobank.ts           Monobank personal API, MCC → category, loan detection
 │   ├── bank_classifier.ts    expense / refund / income / transfer / savings / cash
-│   └── currency.ts           USD/EUR → UAH with Monobank's public rates
+│   ├── currency.ts           USD/EUR → UAH with Monobank's public rates
+│   └── monobank_sync.ts      Monobank sync: per-token rate limit, safe cursor, holds, webhook
 ├── security/secrets.ts       AES-256-GCM encryption of bank tokens at rest
 └── i18n/
     ├── translations.ts       keys (TranslationDictionary), t(), language helpers
@@ -70,7 +71,7 @@ src/                          the Telegram bot
 ├── scheduler/
 │   ├── cooldown.ts           cool-down queue for over-budget purchases (SQLite-backed)
 │   ├── digests.ts            morning (09:00) and evening (22:00) summaries
-│   └── monobank_sync.ts      Monobank sync: per-token rate limit, safe cursor, holds, webhook, notifications
+│   └── monobank_sync.ts      the core Monobank sync with Telegram messages and buttons
 ├── server/
 │   ├── http.ts               optional web server (PUBLIC_URL): Monobank webhook, Mini App, API
 │   ├── api.ts                Mini App JSON API (/api/*)
@@ -193,7 +194,10 @@ but it is part of the analytics.
 Migrations are additive and idempotent: `initDatabaseTables()` creates missing tables and
 adds missing columns on every start, so old databases keep working after an update.
 
-## Monobank sync (`src/scheduler/monobank_sync.ts`)
+## Monobank sync (`packages/core/src/services/monobank_sync.ts`)
+
+The bot and the desktop app share one scheduler. The host decides what a new operation turns into:
+the bot sends a chat message with buttons (`src/scheduler/monobank_sync.ts`), the app redraws.
 
 - Monobank allows one request per token per minute. Each tick gives every token at most one request:
   a client-info refresh (balances, new jars, webhook check, every 30 min) or the statement of its most
@@ -239,6 +243,8 @@ AI dialogues stay per person. Invite links (`/start join_<code>`) pass the allow
   `.encryption-key` next to the open database is used, and `PRAGMA data_version` is polled every 4 seconds so the
   app redraws after the bot writes.
   `BUBLIK_DEMO=1` (`npm run dev:demo`, never in the packaged app) uses an in-memory database with a demo household.
+- With its own database the app syncs Monobank itself with the core scheduler and redraws after each stored
+  operation. With the bot's database it does not sync, so the two never share Monobank's per-token limit.
 - The renderer is sandboxed and reaches the main process only through `window.bublik` (preload), with the channels
   in `src/shared/ipc-contract.ts`. Every input is parsed with Zod; calls from other frames or pages are refused.
 - Commands and layout: [apps/desktop/README.md](../apps/desktop/README.md).
