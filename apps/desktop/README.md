@@ -3,8 +3,8 @@
 The desktop app of Bublik: the same budget engine as the Telegram bot, in a calm window for
 Windows, macOS and Linux. Built with Electron, Vue 3, Tailwind CSS 4 and reka-ui.
 
-This is the first skeleton. The **Today** screen shows the real budget; Operations,
-Analytics and Plans are placeholders for the next stages.
+The **Today**, **Operations** and **Analytics** screens work on the real budget; Plans is a
+placeholder for the next stage.
 
 ## Run it
 
@@ -69,5 +69,9 @@ src/
   same rules as the bot and the Mini App: a bank operation's new category is remembered for the
   merchant, a typed amount that matches a fresh card payment asks first, and only typed operations
   can be deleted.
+- **Analytics.** The pay period (or the previous one) by day, category and merchant, from the
+  same report as the Mini App (`@bublik/core/engine/reports`). A running period is compared with
+  the same number of days of the one before. The daily chart leaves bills out, like the daily
+  limit, and has a table for screen readers.
 - **Motion.** Transitions are short and ease out; everything respects the system's reduced
   motion setting.

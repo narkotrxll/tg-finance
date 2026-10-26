@@ -18,6 +18,7 @@ import {
   type InvokeOutput,
   type IpcResult,
 } from "@shared/ipc-contract";
+import { buildAnalytics } from "../analytics";
 import { bankState, connectMonobank, removeBankAccount, syncNow, type BankContext } from "../bank";
 import { buildBudgetSummary } from "../budget";
 import type { BudgetStore } from "../budget-store";
@@ -143,6 +144,8 @@ export function registerIpc(deps: IpcDependencies): void {
     deps.broadcast("budget:changed", undefined);
     return { ok: true as const };
   });
+
+  handle("analytics:report", (period) => buildAnalytics(store.finance, period, deps.language()));
 
   handle("bank:state", () => bankState(deps.bank()));
   handle("bank:connectMonobank", async (token) => {

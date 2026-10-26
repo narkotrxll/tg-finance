@@ -182,3 +182,34 @@ export const UpdateOperationInputSchema = z
   })
   .strict();
 export type UpdateOperationInput = z.input<typeof UpdateOperationInputSchema>;
+
+export const ANALYTICS_PERIODS = ["current", "previous"] as const;
+
+/** Where the money went in a pay period, and how that compares with the period before. */
+export const AnalyticsSchema = z.object({
+  period: z.enum(ANALYTICS_PERIODS),
+  from: z.string(),
+  to: z.string(),
+  total: cents,
+  previousTotal: cents,
+  categories: z.array(
+    z.object({
+      category: z.string(),
+      title: z.string(),
+      amount: cents,
+      /** Whole percent of the period's spending. */
+      share: z.number().int(),
+      count: z.number().int(),
+      previous: cents,
+    })
+  ),
+  /** Everyday spending per local day (yyyy-mm-dd); bills are left out, as in the daily limit. */
+  daily: z.array(z.object({ date: z.string(), amount: cents })),
+  /** Today's daily limit, for the current period only. */
+  dailyLimit: cents.nullable(),
+  topMerchants: z.array(z.object({ title: z.string(), amount: cents, count: z.number().int() })),
+  /** Who spent what; one entry per household member, the owner first. */
+  members: z.array(z.object({ id: z.string(), name: z.string().nullable(), owner: z.boolean(), amount: cents })),
+  savedByDeclining: cents,
+});
+export type Analytics = z.infer<typeof AnalyticsSchema>;

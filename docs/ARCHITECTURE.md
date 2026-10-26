@@ -34,6 +34,7 @@ packages/core/src/            @bublik/core: imported as "@bublik/core/<path>.js"
 │   ├── bank_ledger.ts        linked accounts, imported operations, rules, transfer pairs, bills, salary
 │   ├── household.ts          family access: members, invite links
 │   ├── categories.ts         categories and kinds a person can set by hand (every app)
+│   ├── reports.ts            what Analytics and Plans show: period spending, bills, goals, jars
 │   └── types.ts
 ├── services/
 │   ├── monobank.ts           Monobank personal API, MCC → category, loan detection
