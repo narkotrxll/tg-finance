@@ -9,6 +9,8 @@
  */
 import { z } from "zod";
 import {
+  AddBillInputSchema,
+  AddGoalInputSchema,
   AddOperationInputSchema,
   AddOperationResultSchema,
   ANALYTICS_PERIODS,
@@ -20,10 +22,13 @@ import {
   MonobankTokenSchema,
   OperationListInputSchema,
   OperationPageSchema,
-  OperationSchema,
+  PlansSchema,
   SettingsPatchSchema,
   SettingsSchema,
+  UpdateBillInputSchema,
+  UpdateGoalInputSchema,
   UpdateOperationInputSchema,
+  UpdateOperationResultSchema,
 } from "./domain";
 
 const none = z.undefined();
@@ -71,15 +76,25 @@ export const invokeContract = {
   /** A purchase paid in cash or outside the linked cards. */
   "operations:add": { input: AddOperationInputSchema, output: AddOperationResultSchema },
   /** A new category or kind; for bank operations the choice is remembered for the merchant. */
-  "operations:update": {
-    input: UpdateOperationInputSchema,
-    output: z.object({ operation: OperationSchema, affected: z.number().int() }),
-  },
+  "operations:update": { input: UpdateOperationInputSchema, output: UpdateOperationResultSchema },
   /** Only typed operations; the bank's come back on the next sync. */
   "operations:delete": { input: z.number().int().positive(), output: ok },
 
   /** null until a budget is set up. */
   "analytics:report": { input: z.enum(ANALYTICS_PERIODS), output: AnalyticsSchema.nullable() },
+
+  /** Monthly bills and savings goals; null until a budget is set up. */
+  "plans:get": { input: none, output: PlansSchema.nullable() },
+  "plans:addBill": { input: AddBillInputSchema, output: ok },
+  /** Fixed or variable amount, and the day it is due. */
+  "plans:updateBill": { input: UpdateBillInputSchema, output: ok },
+  /** Paid this month some other way (cash, another bank): the budget stops reserving it. */
+  "plans:markBillPaid": { input: z.number().int().positive(), output: ok },
+  "plans:deleteBill": { input: z.number().int().positive(), output: ok },
+  "plans:addGoal": { input: AddGoalInputSchema, output: ok },
+  /** Link or unlink a jar, or put money aside towards the goal. */
+  "plans:updateGoal": { input: UpdateGoalInputSchema, output: ok },
+  "plans:deleteGoal": { input: z.number().int().positive(), output: ok },
 } as const;
 
 export const eventContract = {

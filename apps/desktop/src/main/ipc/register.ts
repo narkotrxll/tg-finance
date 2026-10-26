@@ -23,6 +23,7 @@ import { bankState, connectMonobank, removeBankAccount, syncNow, type BankContex
 import { buildBudgetSummary } from "../budget";
 import type { BudgetStore } from "../budget-store";
 import { addOperation, deleteOperation, listOperations, updateOperation } from "../operations";
+import { addBill, addGoal, deleteBill, deleteGoal, getPlans, markBillPaid, updateBill, updateGoal } from "../plans";
 import type { SettingsStore } from "../settings";
 import { assertBotDatabase, createBudget } from "../setup";
 import { isTrustedSender } from "./security";
@@ -146,6 +147,21 @@ export function registerIpc(deps: IpcDependencies): void {
   });
 
   handle("analytics:report", (period) => buildAnalytics(store.finance, period, deps.language()));
+
+  handle("plans:get", () => getPlans(store.finance));
+  /** Bills and goals change what the budget reserves, so every change refreshes the summary too. */
+  const changed = async (action: Promise<void>) => {
+    await action;
+    deps.broadcast("budget:changed", undefined);
+    return { ok: true as const };
+  };
+  handle("plans:addBill", (input) => changed(addBill(store.finance, input)));
+  handle("plans:updateBill", (input) => changed(updateBill(store.finance, input)));
+  handle("plans:markBillPaid", (id) => changed(markBillPaid(store.finance, id)));
+  handle("plans:deleteBill", (id) => changed(deleteBill(store.finance, id)));
+  handle("plans:addGoal", (input) => changed(addGoal(store.finance, input)));
+  handle("plans:updateGoal", (input) => changed(updateGoal(store.finance, input)));
+  handle("plans:deleteGoal", (id) => changed(deleteGoal(store.finance, id)));
 
   handle("bank:state", () => bankState(deps.bank()));
   handle("bank:connectMonobank", async (token) => {

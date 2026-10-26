@@ -10,6 +10,7 @@ import { useAppStore } from "./stores/app";
 import { useBankStore } from "./stores/bank";
 import { useBudgetStore } from "./stores/budget";
 import { useOperationsStore } from "./stores/operations";
+import { usePlansStore } from "./stores/plans";
 import { useSettingsStore } from "./stores/settings";
 
 async function bootstrap(): Promise<void> {
@@ -22,6 +23,7 @@ async function bootstrap(): Promise<void> {
   const bank = useBankStore();
   const operations = useOperationsStore();
   const analytics = useAnalyticsStore();
+  const plans = usePlansStore();
 
   const [info] = await Promise.all([appInfo.load(), settings.load().catch(() => {})]);
   if (info) settings.setSystemLanguages(info.systemLanguages);
@@ -42,6 +44,7 @@ async function bootstrap(): Promise<void> {
     void bank.refresh().catch(() => {});
     if (operations.loaded) void operations.refresh().catch(() => {});
     if (analytics.loaded) void analytics.refresh().catch(() => {});
+    if (plans.loaded) void plans.refresh().catch(() => {});
   });
   void bank.refresh().catch(() => {});
   subscribe("settings:changed", (updated) => (settings.settings = updated));

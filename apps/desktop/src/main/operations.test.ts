@@ -121,4 +121,40 @@ describe("operations", () => {
     await expect(deleteOperation(store.finance, typed.operation.id)).rejects.toMatchObject({ code: "notFound" });
     await expect(deleteOperation(store.finance, 9999)).rejects.toMatchObject({ code: "notFound" });
   });
+
+  it("links a card payment to a bill, which then counts as paid, and unlinks it", async () => {
+    const bill = await store.finance.addFixedObligation({
+      userId: DESKTOP_HOUSEHOLD,
+      name: "Інтернет",
+      amountCents: 300_00,
+      category: "utilities",
+      dueDayOfMonth: 10,
+    });
+    const id = await cardPayment("Volia", 300_00);
+    expect((await listOperations(store.finance, {}, "uk")).bills).toEqual([{ id: bill.id, name: "Інтернет" }]);
+
+    const linked = await updateOperation(store.finance, { id, billId: bill.id }, "uk");
+    expect(linked.operation.billId).toBe(bill.id);
+    expect(linked.link).toEqual({ becameVariable: false, alsoLinked: 0 });
+    expect(linked.operation.spending).toBe(300_00);
+
+    const unlinked = await updateOperation(store.finance, { id, billId: null }, "uk");
+    expect(unlinked.operation.billId).toBeNull();
+    expect(unlinked.link).toBeNull();
+
+    const typed = await addOperation(
+      store.finance,
+      { amountCents: 300_00, title: "Інтернет", category: "general", force: true },
+      "uk"
+    );
+    if (typed.status !== "added") throw new Error("not added");
+    await expect(
+      updateOperation(store.finance, { id: typed.operation.id, billId: bill.id }, "uk")
+    ).rejects.toMatchObject({
+      code: "invalidInput",
+    });
+    await expect(updateOperation(store.finance, { id, billId: 9999 }, "uk")).rejects.toMatchObject({
+      code: "notFound",
+    });
+  });
 });
