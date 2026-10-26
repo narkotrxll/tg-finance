@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 220" width="360" height="220" role="img" aria-label="BotFather: a name and a username ending in bot">
+<title>BotFather: a name and a username ending in bot</title>
+<rect x="0.5" y="0.5" width="359" height="219" rx="16" fill="#1d1a17" stroke="rgb(255 244 230 / 0.12)"/>
+
+<circle cx="32" cy="24" r="12" fill="#6aaeff" opacity="0.9"/>
+<text x="32" y="28" font-size="10" font-weight="700" fill="#161412" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif">BF</text>
+<text x="52" y="22" font-size="12.5" font-weight="600" fill="#f1ece6" text-anchor="start" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif">BotFather</text>
+<circle cx="117" cy="18" r="5" fill="#6aaeff"/><path d="M114.6 18.1l1.7 1.7 3.1-3.2" fill="none" stroke="#161412" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="52" y="36" font-size="10.5" font-weight="400" fill="#736d65" text-anchor="start" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif">bot</text>
+<line x1="0" y1="48" x2="360" y2="48" stroke="rgb(255 244 230 / 0.12)"/>
+
+<rect x="278.2" y="58" width="61.8" height="30" rx="12" fill="rgb(240 168 60 / 0.14)"/><text x="290.2" y="78" font-size="12" font-weight="400" fill="#f5b95c" text-anchor="start" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif">Бублик</text>
+<rect x="20" y="94" width="250" height="46" rx="12" fill="#26221e"/><text x="32" y="114" font-size="12" font-weight="400" fill="#f1ece6" text-anchor="start" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif">Good. Now let's choose a username</text><text x="32" y="130" font-size="12" font-weight="400" fill="#f1ece6" text-anchor="start" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif">for your bot. It must end in “bot”.</text>
+<rect x="234.10000000000002" y="152" width="105.89999999999999" height="30" rx="12" fill="rgb(240 168 60 / 0.14)"/><text x="246.10000000000002" y="172" font-size="12" font-weight="400" fill="#f5b95c" text-anchor="start" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif">my_bublik_bot</text>
+</svg>
