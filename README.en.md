@@ -31,6 +31,8 @@ First create a Telegram bot:
 1. Open [@BotFather](https://t.me/BotFather) and send `/newbot`.
 2. Pick a name — BotFather replies with a **token** like `123456789:AAE...`. You'll need it during setup.
 
+Step by step with pictures: [getting the bot and Monobank tokens](docs/guide/tokens.en.md).
+
 Then choose how to run it.
 
 ### Option 1. Windows, no command line
@@ -138,7 +140,7 @@ Also available from the **Menu** button next to the message field.
 ## Monobank
 
 1. Open [api.monobank.ua](https://api.monobank.ua) and scan the QR code with the Monobank app.
-2. Copy your personal token.
+2. Copy your personal token ([step by step with pictures](docs/guide/tokens.en.md#the-monobank-token)).
 3. In the bot: **Settings → Monobank Cards → Link Monobank** (or the button on the first start), send the token.
 
 One token links all your cards and jars. The bot deletes the message with the token right away and stores the token encrypted; the token can only read statements.

@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 220" width="360" height="220" role="img" aria-label="BotFather: the message with the token">
+<title>BotFather: the message with the token</title>
+<rect x="0.5" y="0.5" width="359" height="219" rx="16" fill="#1d1a17" stroke="rgb(255 244 230 / 0.12)"/>
+
+<circle cx="32" cy="24" r="12" fill="#6aaeff" opacity="0.9"/>
+<text x="32" y="28" font-size="10" font-weight="700" fill="#161412" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif">BF</text>
+<text x="52" y="22" font-size="12.5" font-weight="600" fill="#f1ece6" text-anchor="start" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif">BotFather</text>
+<circle cx="117" cy="18" r="5" fill="#6aaeff"/><path d="M114.6 18.1l1.7 1.7 3.1-3.2" fill="none" stroke="#161412" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="52" y="36" font-size="10.5" font-weight="400" fill="#736d65" text-anchor="start" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif">bot</text>
+<line x1="0" y1="48" x2="360" y2="48" stroke="rgb(255 244 230 / 0.12)"/>
+
+<rect x="20" y="60" width="320" height="146" rx="12" fill="#26221e"/>
+<text x="32" y="81" font-size="12" font-weight="400" fill="#f1ece6" text-anchor="start" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif">Done! Congratulations on your new bot.</text>
+<text x="32" y="97" font-size="12" font-weight="400" fill="#f1ece6" text-anchor="start" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif">You will find it at t.me/my_bublik_bot.</text>
+<text x="32" y="117" font-size="12" font-weight="400" fill="#f1ece6" text-anchor="start" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif">Use this token to access the HTTP API:</text>
+<rect x="30" y="127" width="300" height="30" rx="8" fill="rgb(240 168 60 / 0.14)" stroke="#f0a83c" stroke-width="1.5"/>
+<text x="42" y="147" font-size="12.5" font-weight="600" fill="#f5b95c" text-anchor="start" font-family="ui-monospace, 'Cascadia Mono', Consolas, monospace">1234567890:AAE•••••••••••••••</text>
+<rect x="308" y="134" width="9" height="11" rx="2" fill="none" stroke="#f5b95c" stroke-width="1.4"/><rect x="304" y="138" width="9" height="11" rx="2" fill="#26221e" stroke="#f5b95c" stroke-width="1.4"/>
+<text x="32" y="179" font-size="12" font-weight="400" fill="#a8a29a" text-anchor="start" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif">Keep your token secure and store it</text>
+<text x="32" y="195" font-size="12" font-weight="400" fill="#a8a29a" text-anchor="start" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif">safely, it can be used by anyone…</text>
+</svg>

@@ -66,7 +66,7 @@ src/
   the bot writes. Bank tokens imported from the bot are moved to the app's key; a copy made on
   another computer needs the Monobank token again.
 - **Monobank.** Cards are linked with the person's Monobank token (Settings, Cards, or the first-launch
-  wizard). The main process checks it with Monobank, stores it encrypted, and runs the same sync as
+  wizard), with drawings of each step from [the token guide](../../docs/guide/tokens.en.md). The main process checks it with Monobank, stores it encrypted, and runs the same sync as
   the bot (`@bublik/core/services/monobank_sync`), one request per token a minute. The token never
   stays in the page. With the bot's database the bot links and syncs the cards, and the app only
   shows them.

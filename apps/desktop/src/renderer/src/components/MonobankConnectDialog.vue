@@ -15,6 +15,9 @@ import { call, errorCode } from "../api";
 import { errorText } from "../i18n";
 import { useBankStore } from "../stores/bank";
 import { useBudgetStore } from "../stores/budget";
+import pictureSite from "../assets/guide/monobank-1-site.svg?raw";
+import picturePhone from "../assets/guide/monobank-2-phone.svg?raw";
+import pictureToken from "../assets/guide/monobank-3-token.svg?raw";
 
 const bank = useBankStore();
 const budget = useBudgetStore();
@@ -54,6 +57,8 @@ async function connect(): Promise<void> {
 }
 
 const steps = ["monobank.step1", "monobank.step2", "monobank.step3"] as const;
+/** Drawings of the three steps (scripts/guide-images.mjs), inlined so they follow the theme. */
+const pictures = [pictureSite, picturePhone, pictureToken];
 </script>
 
 <template>
@@ -61,7 +66,7 @@ const steps = ["monobank.step1", "monobank.step2", "monobank.step3"] as const;
     <DialogPortal>
       <DialogOverlay class="dialog-overlay fixed inset-0 z-40 bg-black/55 backdrop-blur-[2px]" />
       <DialogContent
-        class="dialog-content fixed top-1/2 left-1/2 z-50 w-[min(520px,calc(100vw-48px))] rounded-2xl border border-line bg-surface p-7 shadow-2xl outline-none"
+        class="dialog-content fixed top-1/2 left-1/2 z-50 max-h-[calc(100vh-48px)] w-[min(520px,calc(100vw-48px))] overflow-y-auto rounded-2xl border border-line bg-surface p-7 shadow-2xl outline-none"
       >
         <DialogClose
           class="absolute top-4 right-4 grid size-8 place-items-center rounded-lg text-text-faint transition-colors hover:bg-surface-2 hover:text-text"
@@ -107,6 +112,17 @@ const steps = ["monobank.step1", "monobank.step2", "monobank.step3"] as const;
             <DialogDescription class="mt-1.5 text-[13.5px] text-text-muted">{{
               $t("monobank.intro")
             }}</DialogDescription>
+
+            <div class="mt-5 grid grid-cols-3 gap-2" aria-hidden="true">
+              <div v-for="(picture, index) in pictures" :key="index" class="relative">
+                <div class="[&>svg]:block [&>svg]:h-auto [&>svg]:w-full" v-html="picture" />
+                <span
+                  class="tabular absolute top-1.5 left-1.5 grid size-5 place-items-center rounded-full bg-accent text-[11px] font-semibold text-on-accent"
+                >
+                  {{ index + 1 }}
+                </span>
+              </div>
+            </div>
 
             <ol class="mt-5 space-y-3.5">
               <li v-for="(step, index) in steps" :key="step" class="flex gap-3">
