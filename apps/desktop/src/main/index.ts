@@ -57,9 +57,12 @@ async function main(): Promise<void> {
     closeDatabase();
     const botDatabase = settings.get().databasePath;
     store.open(demo ? ":memory:" : (botDatabase ?? ownDatabase), userData);
-    // With the bot's database the bot syncs the cards; two syncs would share Monobank's limit.
-    if (!demo && botDatabase === null) {
-      bankSync = new MonobankSync(store.finance, { onDataChanged: () => broadcast("budget:changed", undefined) });
+    if (!demo) {
+      // With the bot's database the bot syncs whenever it runs; the app only while it is stopped.
+      bankSync = new MonobankSync(store.finance, {
+        lease: { holder: "desktop", preferred: false },
+        onDataChanged: () => broadcast("budget:changed", undefined),
+      });
       bankSync.start(BANK_SYNC_TICK_MS);
     }
   };
@@ -81,7 +84,7 @@ async function main(): Promise<void> {
 
   registerIpc({
     store,
-    bank: () => ({ finance: store.finance, sync: bankSync, managedByBot: settings.get().databasePath !== null }),
+    bank: () => ({ finance: store.finance, sync: bankSync, sharedWithBot: settings.get().databasePath !== null }),
     settings,
     getWindow: () => mainWindow,
     reopenDatabase,

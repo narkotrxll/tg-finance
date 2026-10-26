@@ -38,7 +38,15 @@ export interface MonobankSyncOptions<Extra> {
   operationMessage?: OperationMessageBuilder<Extra>;
   /** Called after operations or balances were stored, so a host can refresh what it shows. */
   onDataChanged?: () => void;
+  /**
+   * Who this sync is, when the bot and the desktop app may share one database: only one of them
+   * polls Monobank at a time. The preferred one (the bot) takes over whenever it runs.
+   */
+  lease?: { holder: string; preferred: boolean };
 }
+
+/** How long the program that syncs the bank may stay quiet before the other one takes over. */
+export const SYNC_LEASE_TTL_MS = 90_000;
 
 /** Monobank allows one statement or client-info request per token per minute. */
 const TOKEN_COOLDOWN_MS = 61_000;
@@ -92,6 +100,8 @@ export class MonobankSync<Extra = never> {
   private notificationSender?: NotificationSender<Extra>;
   private readonly operationMessage?: OperationMessageBuilder<Extra>;
   private readonly onDataChanged?: () => void;
+  private readonly lease?: { holder: string; preferred: boolean };
+  private tickMs = 15_000;
 
   constructor(
     private financeService: FinanceService,
@@ -100,6 +110,7 @@ export class MonobankSync<Extra = never> {
     this.notificationSender = options.notificationSender;
     this.operationMessage = options.operationMessage;
     this.onDataChanged = options.onDataChanged;
+    this.lease = options.lease;
   }
 
   public setNotificationSender(sender: NotificationSender<Extra>): void {
@@ -114,6 +125,7 @@ export class MonobankSync<Extra = never> {
   public start(tickMs: number = 15_000): void {
     if (this.timer) return;
     this.isRunning = true;
+    this.tickMs = tickMs;
     console.log(
       `💳 Starting Monobank sync (${
         this.webhookUrl ? "webhook; polling once a minute until Monobank accepts it" : "polling about once a minute"
@@ -138,6 +150,14 @@ export class MonobankSync<Extra = never> {
     console.log("🛑 Monobank Sync Scheduler stopped.");
   }
 
+  /** Whether this program polls now, or the other one sharing the database does (see `lease`). */
+  private async mayPoll(): Promise<boolean> {
+    if (!this.lease) return true;
+    // Quiet for a few ticks: the other program has stopped, and this one takes over.
+    const ttlMs = Math.max(SYNC_LEASE_TTL_MS, this.tickMs * 4);
+    return this.financeService.claimSyncLease(this.lease.holder, { preferred: this.lease.preferred, ttlMs });
+  }
+
   /** A request made outside the scheduler (linking a card) still counts against the token's minute. */
   public noteTokenCall(token: string): void {
     this.tokenLastCallTime.set(token.trim(), Date.now());
@@ -156,6 +176,7 @@ export class MonobankSync<Extra = never> {
     if (!this.isRunning || this.isTicking) return;
     this.isTicking = true;
     try {
+      if (!(await this.mayPoll())) return;
       const byToken = this.groupByToken(await this.financeService.getAllMonobankAccounts());
       const now = Date.now();
       for (const [token, accounts] of byToken) {

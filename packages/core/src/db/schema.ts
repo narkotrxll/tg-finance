@@ -264,6 +264,16 @@ export const merchantRules = sqliteTable("merchant_rules", {
     .$defaultFn(() => new Date()),
 });
 
+/**
+ * Which program syncs the bank right now, when the bot and the desktop app share one database:
+ * one row, renewed on every sync tick by its holder.
+ */
+export const syncLease = sqliteTable("sync_lease", {
+  id: integer("id").primaryKey(),
+  holder: text("holder").notNull(),
+  renewedAt: integer("renewed_at", { mode: "timestamp_ms" }).notNull(),
+});
+
 /** How much a category may take between two paydays; it warns, the daily limit stays as it is. */
 export const categoryLimits = sqliteTable("category_limits", {
   id: integer("id").primaryKey({ autoIncrement: true }),

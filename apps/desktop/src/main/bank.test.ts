@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { MonobankService, type MonobankClientInfo } from "@bublik/core/services/monobank.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { bankState, connectMonobank, removeBankAccount, syncNow, type BankContext } from "./bank";
+import { bankState, connectMonobank, removeBankAccount, setAccountTracked, syncNow, type BankContext } from "./bank";
 import { BudgetStore } from "./budget-store";
 import { createBudget, DESKTOP_HOUSEHOLD } from "./setup";
 
@@ -41,7 +41,7 @@ describe("bank", () => {
     dir = await mkdtemp(join(tmpdir(), "bublik-bank-"));
     store = new BudgetStore();
     store.open(join(dir, "bublik.db"), dir);
-    context = { finance: store.finance, sync: null, managedByBot: false };
+    context = { finance: store.finance, sync: null, sharedWithBot: false };
   });
   afterEach(async () => {
     vi.restoreAllMocks();
@@ -57,7 +57,7 @@ describe("bank", () => {
     const [profile] = await store.finance.getAllProfiles();
     expect(profile?.userId).toBe(DESKTOP_HOUSEHOLD);
     const state = await bankState(context);
-    expect(state.managedByBot).toBe(false);
+    expect(state).toMatchObject({ sharedWithBot: false, syncedByBot: false });
     expect(state.accounts.map((a) => [a.last4, a.currency, a.isJar, a.isTracked])).toEqual([
       ["4242", "UAH", false, true],
       ["1111", "USD", false, false],
@@ -94,10 +94,25 @@ describe("bank", () => {
     await expect(removeBankAccount(context, first!.id)).rejects.toMatchObject({ code: "notFound" });
   });
 
-  it("leaves the bot's cards to the bot", async () => {
-    const bot = { ...context, managedByBot: true };
-    await expect(connectMonobank(bot, TOKEN, "uk")).rejects.toMatchObject({ code: "bankManagedByBot" });
-    await expect(syncNow(bot)).rejects.toMatchObject({ code: "bankManagedByBot" });
-    expect((await bankState(bot)).managedByBot).toBe(true);
+  it("counts an account in the budget or leaves it out", async () => {
+    vi.spyOn(MonobankService, "getClientInfo").mockResolvedValue(client);
+    await connectMonobank(context, TOKEN, "uk");
+    const [black] = (await bankState(context)).accounts;
+    await setAccountTracked(context, black!.id, false);
+    expect((await bankState(context)).accounts[0]?.isTracked).toBe(false);
+    await expect(setAccountTracked(context, 999, true)).rejects.toMatchObject({ code: "notFound" });
+  });
+
+  it("links cards with the bot's database too, and leaves syncing to the bot while it runs", async () => {
+    vi.spyOn(MonobankService, "getClientInfo").mockResolvedValue(client);
+    const bot = { ...context, sharedWithBot: true };
+    expect(await connectMonobank(bot, TOKEN, "uk")).toBe(3);
+    expect(await bankState(bot)).toMatchObject({ sharedWithBot: true, syncedByBot: false });
+
+    await store.finance.claimSyncLease("bot", { preferred: true, ttlMs: 90_000 });
+    expect((await bankState(bot)).syncedByBot).toBe(true);
+    await expect(syncNow(bot)).rejects.toMatchObject({ code: "bankSyncedByBot" });
+    // With the app's own database a stray lease means nothing.
+    expect((await bankState(context)).syncedByBot).toBe(false);
   });
 });

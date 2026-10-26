@@ -76,7 +76,11 @@ export const BudgetSummarySchema = z.object({
   period: z.object({ spent: cents, free: cents, remaining: cents, shortfall: cents }),
   bank: z
     .object({
+      /** Own money on the counted cards: what they hold minus their credit limits. */
       onCards: cents,
+      /** What the counted cards hold, credit limits included. */
+      onCardsTotal: cents,
+      creditLimit: cents,
       reservedBills: cents,
       savingsReserve: cents,
       updatedAt: z.string().nullable(),
@@ -113,9 +117,13 @@ export type BankAccount = z.infer<typeof BankAccountSchema>;
 
 export const BankStateSchema = z.object({
   accounts: z.array(BankAccountSchema),
-  /** The bot's database is open: the bot links cards and syncs them, the app only shows them. */
-  managedByBot: z.boolean(),
+  /** The bot's database is open: cards linked here show up in the bot too. */
+  sharedWithBot: z.boolean(),
+  /** The bot is running and syncs the cards itself, so "sync now" is left to it. */
+  syncedByBot: z.boolean(),
 });
+
+export const SetAccountTrackedInputSchema = z.object({ id: z.number().int().positive(), tracked: z.boolean() });
 export type BankState = z.infer<typeof BankStateSchema>;
 
 export const OPERATION_FILTERS = ["all", "spending", "income", "other"] as const;

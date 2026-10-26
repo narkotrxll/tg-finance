@@ -30,7 +30,7 @@ import {
   saveCopy,
   writeSafetyCopy,
 } from "../backup";
-import { bankState, connectMonobank, removeBankAccount, syncNow, type BankContext } from "../bank";
+import { bankState, connectMonobank, removeBankAccount, setAccountTracked, syncNow, type BankContext } from "../bank";
 import { buildBudgetSummary } from "../budget";
 import type { BudgetStore } from "../budget-store";
 import { addOperation, deleteOperation, listOperations, updateOperation } from "../operations";
@@ -247,6 +247,11 @@ export function registerIpc(deps: IpcDependencies): void {
   });
   handle("bank:removeAccount", async (id) => {
     await removeBankAccount(deps.bank(), id);
+    deps.broadcast("budget:changed", undefined);
+    return { ok: true as const };
+  });
+  handle("bank:setTracked", async ({ id, tracked }) => {
+    await setAccountTracked(deps.bank(), id, tracked);
     deps.broadcast("budget:changed", undefined);
     return { ok: true as const };
   });

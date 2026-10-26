@@ -137,6 +137,12 @@ export function initDatabaseTables(sqlite: Database.Database): void {
       created_at INTEGER NOT NULL
     );
 
+    CREATE TABLE IF NOT EXISTS sync_lease (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      holder TEXT NOT NULL,
+      renewed_at INTEGER NOT NULL
+    );
+
     CREATE TABLE IF NOT EXISTS category_limits (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       user_id TEXT NOT NULL REFERENCES financial_profile(user_id) ON DELETE CASCADE,

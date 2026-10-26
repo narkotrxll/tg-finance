@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { ChartPie, Flag, ReceiptText, Settings, Sun } from "@lucide/vue";
+import { ChartPie, CreditCard, Flag, ReceiptText, Settings, Sun } from "@lucide/vue";
 
 const items = [
   { to: "/", name: "today", icon: Sun, key: "1" },
   { to: "/operations", name: "operations", icon: ReceiptText, key: "2" },
   { to: "/analytics", name: "analytics", icon: ChartPie, key: "3" },
   { to: "/plans", name: "plans", icon: Flag, key: "4" },
+  { to: "/cards", name: "cards", icon: CreditCard, key: "5" },
 ] as const;
 </script>
 

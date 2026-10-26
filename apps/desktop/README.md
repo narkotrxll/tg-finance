@@ -65,11 +65,12 @@ src/
   of the current data. Copies are made with SQLite's online backup, so they are consistent while
   the bot writes. Bank tokens imported from the bot are moved to the app's key; a copy made on
   another computer needs the Monobank token again.
-- **Monobank.** Cards are linked with the person's Monobank token (Settings, Cards, or the first-launch
+- **Monobank.** Cards are linked with the person's Monobank token (the Cards section, or the first-launch
   wizard), with drawings of each step from [the token guide](../../docs/guide/tokens.en.md). The main process checks it with Monobank, stores it encrypted, and runs the same sync as
   the bot (`@bublik/core/services/monobank_sync`), one request per token a minute. The token never
-  stays in the page. With the bot's database the bot links and syncs the cards, and the app only
-  shows them.
+  stays in the page. With the bot's database cards are linked from either program, and a lease
+  row in the database (`sync_lease`) decides who polls Monobank: the bot whenever it runs, so its
+  Telegram messages go out, and the app while the bot is stopped.
 - **Operations.** The feed, cash expenses (Ctrl+N), new categories and "not spending" use the
   same rules as the bot and the Mini App: a bank operation's new category is remembered for the
   merchant, a typed amount that matches a fresh card payment asks first, and only typed operations

@@ -3,8 +3,9 @@
  * period, with everyday spending back to the previous period. It lives in an in-memory database only.
  */
 import type { DatabaseInstance } from "@bublik/core/db/types.js";
-import { transactions } from "@bublik/core/db/schema.js";
+import { monobankAccounts, transactions } from "@bublik/core/db/schema.js";
 import type { FinanceService } from "@bublik/core/engine/service.js";
+import { encryptSecret } from "@bublik/core/security/secrets.js";
 import type { Language } from "@shared/domain";
 
 export const DEMO_HOUSEHOLD = "demo";
@@ -66,6 +67,37 @@ const GOALS: { name: Named; target: number; current: number }[] = [
     current: 21_000_00,
   },
   { name: { uk: "Ноутбук", ru: "Ноутбук", en: "Laptop" }, target: 35_000_00, current: 35_000_00 },
+];
+
+/** Linked cards: one in use on credit, so "own money" is less than the card shows; a dollar one not counted. */
+const CARDS: {
+  name: Named;
+  pan: string;
+  currency: number;
+  balance: number;
+  creditLimit?: number;
+  tracked?: boolean;
+}[] = [
+  {
+    name: { uk: "Чорна картка", ru: "Чёрная карта", en: "Black card" },
+    pan: "4242",
+    currency: 980,
+    balance: 18_640_00,
+  },
+  {
+    name: { uk: "Кредитна картка", ru: "Кредитная карта", en: "Credit card" },
+    pan: "7719",
+    currency: 980,
+    balance: 46_310_00,
+    creditLimit: 40_000_00,
+  },
+  {
+    name: { uk: "Доларовий рахунок", ru: "Долларовый счёт", en: "Dollar account" },
+    pan: "1111",
+    currency: 840,
+    balance: 420_00,
+    tracked: false,
+  },
 ];
 
 /** Everyday habits behind the history: every `every` days, shifted by `offset`. */
@@ -151,6 +183,24 @@ export async function seedDemo(
     });
     if (bill.variable) await finance.bank.setObligationAmountMode(DEMO_HOUSEHOLD, created.id, "variable");
     if (bill.paid) await finance.bank.markObligationPaid(DEMO_HOUSEHOLD, created.id, now);
+  }
+  // Cards as the Monobank sync leaves them, balances refreshed a few minutes ago
+  for (const [index, card] of CARDS.entries()) {
+    await db.insert(monobankAccounts).values({
+      userId: DEMO_HOUSEHOLD,
+      memberId: DEMO_HOUSEHOLD,
+      token: encryptSecret("demo"),
+      accountName: card.name[language],
+      accountId: `demo-${index}`,
+      maskedPan: `537541******${card.pan}`,
+      currencyCode: card.currency,
+      accountType: index === 1 ? "white" : "black",
+      isTracked: card.tracked ?? true,
+      balance: card.balance,
+      creditLimit: card.creditLimit ?? 0,
+      lastSyncTime: Math.floor(now.getTime() / 1000) - 240,
+      balanceUpdatedAt: Math.floor(now.getTime() / 1000) - 240,
+    });
   }
   // Limits on a few categories, so the Today card and Analytics show them
   await finance.setCategoryLimit(DEMO_HOUSEHOLD, "groceries", 14_000_00);

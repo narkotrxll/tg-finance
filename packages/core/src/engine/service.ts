@@ -13,6 +13,7 @@ import {
   monobankAccounts,
   obligationPayments,
   categoryLimits,
+  syncLease,
   FinancialProfile,
   FixedObligation,
   DailyBudget,
@@ -855,6 +856,37 @@ export class FinanceService {
       .select()
       .from(transactions)
       .where(and(eq(transactions.userId, userId), gte(transactions.createdAt, from), lte(transactions.createdAt, to)));
+  }
+
+  // ==========================================
+  // WHO SYNCS THE BANK
+  // ==========================================
+
+  /**
+   * Takes or renews the bank sync for `holder`. A preferred holder (the bot, which also sends the
+   * Telegram messages) always takes it; another one only when it is free or has gone quiet for
+   * `ttlMs`. Returns whether `holder` may sync now.
+   */
+  public async claimSyncLease(
+    holder: string,
+    options: { preferred: boolean; ttlMs: number; now?: Date }
+  ): Promise<boolean> {
+    const now = options.now ?? new Date();
+    const [current] = await this.db.select().from(syncLease).where(eq(syncLease.id, 1)).limit(1);
+    const age = current ? now.getTime() - current.renewedAt.getTime() : Infinity;
+    if (current?.holder === holder && age >= 0 && age < options.ttlMs / 3) return true; // fresh enough, no write
+    if (current && current.holder !== holder && age < options.ttlMs && !options.preferred) return false;
+    await this.db
+      .insert(syncLease)
+      .values({ id: 1, holder, renewedAt: now })
+      .onConflictDoUpdate({ target: syncLease.id, set: { holder, renewedAt: now } });
+    return true;
+  }
+
+  /** Who synced the bank last and when; null before anyone did. */
+  public async getSyncLease(): Promise<{ holder: string; renewedAt: Date } | null> {
+    const [current] = await this.db.select().from(syncLease).where(eq(syncLease.id, 1)).limit(1);
+    return current ? { holder: current.holder, renewedAt: current.renewedAt } : null;
   }
 
   // ==========================================

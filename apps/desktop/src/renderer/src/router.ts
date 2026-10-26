@@ -14,6 +14,7 @@ export const router = createRouter({
       component: () => import("./views/CategoryView.vue"),
     },
     { path: "/plans", name: "plans", component: () => import("./views/PlansView.vue") },
+    { path: "/cards", name: "cards", component: () => import("./views/CardsView.vue") },
     { path: "/settings", name: "settings", component: () => import("./views/SettingsView.vue") },
   ],
 });
