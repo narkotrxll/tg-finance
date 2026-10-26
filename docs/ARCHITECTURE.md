@@ -247,6 +247,11 @@ AI dialogues stay per person. Invite links (`/start join_<code>`) pass the allow
   `BUBLIK_DEMO=1` (`npm run dev:demo`, never in the packaged app) uses an in-memory database with a demo household.
 - With its own database the app syncs Monobank itself with the core scheduler and redraws after each stored
   operation. With the bot's database it does not sync, so the two never share Monobank's per-token limit.
+- Backups (`src/main/backup.ts`): a daily copy of the open database in `userData/backups` (the last 7 kept), a copy
+  saved anywhere, and a restore that replaces only the app's own `bublik.db`. The restored file is first copied
+  aside with SQLite's online backup and checked, the current data is saved as a `-before-restore-` copy, and tokens
+  encrypted with the key next to the source (the bot's) are re-encrypted with the app's key
+  (`reencryptSecret` in `@bublik/core/security/secrets`).
 - The renderer is sandboxed and reaches the main process only through `window.bublik` (preload), with the channels
   in `src/shared/ipc-contract.ts`. Every input is parsed with Zod; calls from other frames or pages are refused.
 - Commands and layout: [apps/desktop/README.md](../apps/desktop/README.md).

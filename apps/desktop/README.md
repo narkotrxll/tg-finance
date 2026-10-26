@@ -59,6 +59,12 @@ src/
   With the bot's database the app sees the bot's changes within a few seconds
   (`PRAGMA data_version`), and the bot keeps syncing Monobank. The path can be changed in
   Settings, Data.
+- **Backups.** Once a day the app copies the open database to `backups/` in the user data folder
+  and keeps the last 7 (`src/main/backup.ts`). Settings, Data, also saves a copy anywhere and
+  restores the app's own database from a copy or from the bot's `finance.db`, after a safety copy
+  of the current data. Copies are made with SQLite's online backup, so they are consistent while
+  the bot writes. Bank tokens imported from the bot are moved to the app's key; a copy made on
+  another computer needs the Monobank token again.
 - **Monobank.** Cards are linked with the person's Monobank token (Settings, Cards, or the first-launch
   wizard). The main process checks it with Monobank, stores it encrypted, and runs the same sync as
   the bot (`@bublik/core/services/monobank_sync`), one request per token a minute. The token never

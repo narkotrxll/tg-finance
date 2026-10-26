@@ -28,6 +28,11 @@ export const INVOKE_CHANNEL_NAMES = [
   "plans:addGoal",
   "plans:updateGoal",
   "plans:deleteGoal",
+  "backup:state",
+  "backup:save",
+  "backup:reveal",
+  "backup:pick",
+  "backup:restore",
 ] as const;
 
 export const EVENT_CHANNEL_NAMES = ["settings:changed", "budget:changed"] as const;

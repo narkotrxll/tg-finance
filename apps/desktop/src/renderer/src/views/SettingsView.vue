@@ -1,14 +1,27 @@
 <script setup lang="ts">
-import { Bot, Bug, Code, CreditCard, Database, PiggyBank, Plus, RefreshCw } from "@lucide/vue";
-import { computed, ref } from "vue";
+import {
+  ArchiveRestore,
+  Bot,
+  Bug,
+  Code,
+  CreditCard,
+  Database,
+  DatabaseBackup,
+  FolderOpen,
+  PiggyBank,
+  Plus,
+  RefreshCw,
+} from "@lucide/vue";
+import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import type { Language, Settings } from "@shared/domain";
+import type { BackupFile, BackupState, Language, Settings } from "@shared/domain";
 import { call, errorCode } from "../api";
 import LogoMark from "../components/LogoMark.vue";
 import PageHeader from "../components/PageHeader.vue";
+import RestoreDialog from "../components/RestoreDialog.vue";
 import UiSegmented from "../components/UiSegmented.vue";
 import { errorText } from "../i18n";
-import { formatAgo, formatMoney } from "../lib/format";
+import { formatAgo, formatMoney, formatOperationTime } from "../lib/format";
 import { useAppStore } from "../stores/app";
 import { useBankStore } from "../stores/bank";
 import { useSettingsStore } from "../stores/settings";
@@ -43,6 +56,45 @@ const language = computed({
 const botDatabase = computed(() => settings.settings.databasePath);
 const dataBusy = ref(false);
 const dataError = ref<string | null>(null);
+
+// Copies: the daily ones, one saved by hand, and restoring the app's own database from a file.
+const backup = ref<BackupState | null>(null);
+const backupNote = ref<{ text: string; error: boolean; reveal: boolean } | null>(null);
+const picked = ref<BackupFile | null>(null);
+const refreshBackup = async () => (backup.value = await call("backup:state"));
+void refreshBackup().catch(() => {});
+watch(botDatabase, () => void refreshBackup().catch(() => {}));
+
+function backupAction(action: () => Promise<void>): void {
+  void changeDatabase(async () => {
+    backupNote.value = null;
+    try {
+      await action();
+    } catch (failure) {
+      const text = errorText(errorCode(failure), failure instanceof Error ? failure.message : undefined);
+      backupNote.value = { text, error: true, reveal: false };
+    }
+  });
+}
+
+function saveCopy(): void {
+  backupAction(async () => {
+    const result = await call("backup:save");
+    if (result.saved)
+      backupNote.value = { text: t("settings.saved", { name: result.name }), error: false, reveal: true };
+  });
+}
+
+function pickCopy(): void {
+  backupAction(async () => {
+    picked.value = await call("backup:pick");
+  });
+}
+
+function restored(name: string): void {
+  backupNote.value = { text: t("settings.restored", { name }), error: false, reveal: false };
+  void refreshBackup().catch(() => {});
+}
 
 // Cards: "update now" and removing, with a second click to confirm the removal.
 const bankBusy = ref(false);
@@ -235,7 +287,84 @@ async function changeDatabase(action: () => Promise<unknown>): Promise<void> {
       <p v-if="dataError" class="border-t border-line px-5 py-3 text-[12.5px] text-danger" role="alert">
         {{ dataError }}
       </p>
+
+      <div class="flex items-center gap-4 border-t border-line px-5 py-3.5">
+        <div class="grid size-9 shrink-0 place-items-center rounded-xl bg-surface-2 text-text-muted">
+          <DatabaseBackup class="size-4.5" aria-hidden="true" />
+        </div>
+        <div class="min-w-0 flex-1">
+          <div class="text-[13.5px] font-medium">{{ $t("settings.backups") }}</div>
+          <div v-if="backup?.automatic" class="text-[12px] text-text-faint">
+            {{ $t("settings.backupsDaily", { n: backup.kept }) }}
+            {{
+              backup.latest
+                ? $t("settings.backupsLatest", { time: formatOperationTime(backup.latest.savedAt, settings.language) })
+                : $t("settings.backupsNone")
+            }}
+          </div>
+        </div>
+        <button
+          v-if="backup?.automatic"
+          type="button"
+          class="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-3 text-[12.5px] font-medium text-text-muted transition-colors hover:bg-surface-2 hover:text-text"
+          @click="backupAction(() => call('backup:reveal', 'daily').then(() => {}))"
+        >
+          <FolderOpen class="size-3.5" aria-hidden="true" />
+          {{ $t("settings.openFolder") }}
+        </button>
+        <button
+          type="button"
+          :disabled="dataBusy"
+          class="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-line px-3 text-[12.5px] font-medium text-text-muted transition-colors hover:bg-surface-2 hover:text-text disabled:opacity-45"
+          @click="saveCopy"
+        >
+          {{ $t("settings.saveCopy") }}
+        </button>
+      </div>
+
+      <div class="flex items-center gap-4 border-t border-line px-5 py-3.5">
+        <div class="grid size-9 shrink-0 place-items-center rounded-xl bg-surface-2 text-text-muted">
+          <ArchiveRestore class="size-4.5" aria-hidden="true" />
+        </div>
+        <div class="min-w-0 flex-1">
+          <div class="text-[13.5px] font-medium">{{ $t("settings.restore") }}</div>
+          <div class="text-[12px] text-text-faint">
+            {{
+              backup?.canRestore !== false
+                ? $t("settings.restoreHint")
+                : app.info?.demo
+                  ? $t("errors.demoMode")
+                  : $t("settings.restoreBot")
+            }}
+          </div>
+        </div>
+        <button
+          type="button"
+          :disabled="dataBusy || backup?.canRestore === false"
+          class="inline-flex h-8 shrink-0 items-center rounded-lg border border-line px-3 text-[12.5px] font-medium text-text-muted transition-colors hover:bg-surface-2 hover:text-text disabled:cursor-not-allowed disabled:opacity-45"
+          @click="pickCopy"
+        >
+          {{ $t("settings.chooseFile") }}
+        </button>
+      </div>
+      <p
+        v-if="backupNote"
+        class="flex items-center gap-3 border-t border-line px-5 py-3 text-[12.5px]"
+        :class="backupNote.error ? 'text-danger' : 'text-text-muted'"
+        role="status"
+      >
+        <span class="min-w-0 flex-1">{{ backupNote.text }}</span>
+        <button
+          v-if="backupNote.reveal"
+          type="button"
+          class="shrink-0 font-medium text-accent-text hover:underline"
+          @click="call('backup:reveal', 'saved')"
+        >
+          {{ $t("settings.showSaved") }}
+        </button>
+      </p>
     </section>
+    <RestoreDialog v-model="picked" @restored="restored" />
 
     <section class="rise-in mt-4 rounded-2xl border border-line bg-surface" style="--stagger: 3">
       <h2 class="px-5 pt-4 pb-2 text-[12.5px] font-semibold tracking-wide text-text-faint uppercase">

@@ -37,6 +37,12 @@ export class BudgetStore {
     return this.connection.db;
   }
 
+  /** A consistent copy of the open database at `filePath`, even while the bot writes to it. */
+  async backupTo(filePath: string): Promise<void> {
+    if (!this.connection) throw new AppException("noDatabase", "The database is not open.");
+    await this.connection.sqlite.backup(filePath);
+  }
+
   /** True when another process (the bot) committed since the last check. */
   changedElsewhere(): boolean {
     if (!this.connection) return false;

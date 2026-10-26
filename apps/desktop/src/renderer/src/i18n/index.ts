@@ -34,6 +34,8 @@ export const i18n = createI18n({
 export function applyLanguage(language: Language): void {
   i18n.global.locale.value = language;
   document.documentElement.lang = language;
+  // The window and taskbar title: "Бублик" in Ukrainian and Russian, "Bublik" in English.
+  document.title = i18n.global.t("app.name");
 }
 
 /** Translates an error code, falling back to the technical message. */

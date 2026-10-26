@@ -13,6 +13,7 @@ import {
   encryptSecret,
   initSecretKey,
   isEncryptedSecret,
+  reencryptSecret,
 } from "@bublik/core/security/secrets.js";
 import { LoginAttemptLimiter, passwordsMatch } from "../src/security/auth.js";
 import { languageFromTelegram } from "@bublik/core/i18n/translations.js";
@@ -39,6 +40,17 @@ describe("Secrets encryption (AES-256-GCM)", () => {
     const encrypted = encryptSecret("secret");
     configureSecretKey("another-key");
     expect(decryptSecret(encrypted)).toBeNull();
+  });
+
+  it("re-encrypts a value written with another installation's key", () => {
+    configureSecretKey("bot-key");
+    const fromBot = encryptSecret("token");
+    configureSecretKey("app-key");
+    const moved = reencryptSecret(fromBot, "bot-key\n");
+    expect(moved).not.toBeNull();
+    expect(decryptSecret(moved!)).toBe("token");
+    expect(reencryptSecret(fromBot, "wrong-key")).toBeNull();
+    expect(decryptSecret(reencryptSecret("plain", "bot-key")!)).toBe("plain");
   });
 
   describe("key file bootstrap", () => {
