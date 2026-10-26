@@ -184,7 +184,7 @@ export function registerIpc(deps: IpcDependencies): void {
     const window = deps.getWindow();
     const options = {
       defaultPath: join(app.getPath("documents"), copyName(new Date())),
-      filters: [{ name: "Bublik", extensions: ["db"] }],
+      filters: [{ name: deps.language() === "en" ? "Bublik" : "Бублик", extensions: ["db"] }],
     };
     const result = window ? await dialog.showSaveDialog(window, options) : await dialog.showSaveDialog(options);
     if (result.canceled || !result.filePath) return { saved: false, name: null };
