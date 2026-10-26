@@ -11,6 +11,8 @@ import { z } from "zod";
 import {
   AddOperationInputSchema,
   AddOperationResultSchema,
+  ANALYTICS_PERIODS,
+  AnalyticsSchema,
   AppInfoSchema,
   BankStateSchema,
   BudgetSummarySchema,
@@ -59,6 +61,11 @@ export const invokeContract = {
   "bank:connectMonobank": { input: MonobankTokenSchema, output: z.object({ linked: z.number().int() }) },
   "bank:removeAccount": { input: z.number().int().positive(), output: ok },
   /** One statement request per token now; null wait when it ran, else seconds until Monobank allows it. */
+  "bank:syncNow": {
+    input: none,
+    output: z.object({ imported: z.number().int(), waitSeconds: z.number().int().nullable() }),
+  },
+
   /** The operations feed, newest first, with paging, a filter and a search by name. */
   "operations:list": { input: OperationListInputSchema, output: OperationPageSchema },
   /** A purchase paid in cash or outside the linked cards. */
@@ -71,10 +78,8 @@ export const invokeContract = {
   /** Only typed operations; the bank's come back on the next sync. */
   "operations:delete": { input: z.number().int().positive(), output: ok },
 
-  "bank:syncNow": {
-    input: none,
-    output: z.object({ imported: z.number().int(), waitSeconds: z.number().int().nullable() }),
-  },
+  /** null until a budget is set up. */
+  "analytics:report": { input: z.enum(ANALYTICS_PERIODS), output: AnalyticsSchema.nullable() },
 } as const;
 
 export const eventContract = {

@@ -91,3 +91,37 @@ export function currencySymbol(currency: string, language: Language): string {
   }).formatToParts(0);
   return parts.find((part) => part.type === "currency")?.value ?? currency;
 }
+
+/** A calendar day sent as "2026-10-26", read as that local day (not UTC midnight). */
+export function parseDay(day: string): Date {
+  const [y, m, d] = day.split("-").map(Number);
+  return new Date(y!, (m ?? 1) - 1, d ?? 1);
+}
+
+/** "26 жовт." for chart axes and tooltips. */
+export function formatShortDay(day: string, language: Language): string {
+  return new Intl.DateTimeFormat(FORMAT_LOCALES[language], { day: "numeric", month: "short" }).format(parseDay(day));
+}
+
+/** "1–26 жовтня" for a pay period. */
+export function formatDateRange(fromIso: string, toIso: string, language: Language): string {
+  return new Intl.DateTimeFormat(FORMAT_LOCALES[language], { day: "numeric", month: "long" }).formatRange(
+    new Date(fromIso),
+    new Date(toIso)
+  );
+}
+
+/** Axis ticks: "0", "800", "1,2 тис." (no currency sign; the chart says what it counts). */
+export function formatCompact(cents: number, language: Language): string {
+  return new Intl.NumberFormat(FORMAT_LOCALES[language], { notation: "compact", maximumFractionDigits: 1 }).format(
+    cents / 100
+  );
+}
+
+/** A round step for about `count` axis ticks: 1, 2, 2.5 or 5 times a power of ten, in whole currency units. */
+export function niceStep(maxCents: number, count = 4): number {
+  const units = Math.max(1, maxCents / 100 / count);
+  const power = 10 ** Math.floor(Math.log10(units));
+  const step = [1, 2, 2.5, 5, 10].find((m) => m * power >= units)!;
+  return Math.round(step * power * 100);
+}

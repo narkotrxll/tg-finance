@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatMoney, formatOperationTime, dayKey, formatDayHeading } from "./format";
+import { formatMoney, formatOperationTime, dayKey, formatDayHeading, niceStep, parseDay } from "./format";
 
 const nbsp = (text: string) => text.replace(/[  ]/g, " ");
 
@@ -52,5 +52,21 @@ describe("formatDayHeading", () => {
 
   it("groups by the local day", () => {
     expect(dayKey(new Date(2026, 0, 5, 23, 59).toISOString())).toBe("2026-01-05");
+  });
+});
+
+describe("chart helpers", () => {
+  it("picks a round axis step", () => {
+    expect(niceStep(0)).toBe(1_00);
+    expect(niceStep(2_000_00)).toBe(500_00);
+    expect(niceStep(2_300_00)).toBe(1_000_00);
+    expect(niceStep(1_808_43)).toBe(500_00);
+    expect(niceStep(8_000_00)).toBe(2_000_00);
+    expect(niceStep(9_000_00)).toBe(2_500_00);
+  });
+
+  it("reads a calendar day as that local day", () => {
+    const day = parseDay("2026-03-01");
+    expect([day.getFullYear(), day.getMonth(), day.getDate(), day.getHours()]).toEqual([2026, 2, 1, 0]);
   });
 });

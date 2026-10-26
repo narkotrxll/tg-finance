@@ -5,10 +5,8 @@ import { SETTABLE_KINDS } from "@bublik/core/engine/categories.js";
 import type { FinanceService } from "@bublik/core/engine/service.js";
 import type { Transaction } from "@bublik/core/db/schema.js";
 import { FinanceEngine } from "@bublik/core/engine/finance.js";
-import { periodKey, dateInMonth } from "@bublik/core/engine/cashflow.js";
-import { discretionaryAmount, isCounted, spendingAmount } from "@bublik/core/engine/ledger.js";
-import { startOfLocalDay } from "@bublik/core/engine/time.js";
-import { normalizeMerchant } from "@bublik/core/services/bank_classifier.js";
+import { spendingAmount } from "@bublik/core/engine/ledger.js";
+import { plansReport, spendingReport } from "@bublik/core/engine/reports.js";
 import { PICKABLE_CATEGORIES } from "../bot/bank_notifications.js";
 import { SupportedLanguage, languageFromTelegram, t } from "@bublik/core/i18n/translations.js";
 import { isAllowedUser, type AccessPolicy } from "../security/access.js";
@@ -311,125 +309,20 @@ export function createApiHandler(options: ApiOptions) {
   }
 
   async function stats(ctx: RequestContext) {
-    const profile = await fs.getProfile(ctx.householdId);
-    if (!profile) throw new ApiError(409, "not_configured");
-    const now = new Date();
-    const currentStart = (await fs.getBudgetPeriodStart(ctx.householdId, now))!;
-    const previousStart = (await fs.getBudgetPeriodStart(ctx.householdId, new Date(currentStart.getTime() - 1)))!;
-    const which = ctx.url.searchParams.get("period") === "previous" ? "previous" : "current";
-    const from = which === "current" ? currentStart : previousStart;
-    const to = which === "current" ? now : new Date(currentStart.getTime() - 1);
-
-    // The period before the shown one, for "vs last time" comparisons
-    const beforeStart =
-      which === "current"
-        ? previousStart
-        : (await fs.getBudgetPeriodStart(ctx.householdId, new Date(previousStart.getTime() - 1)))!;
-    const current = await fs.getCategoryStatistics(ctx.householdId, from, to);
-    const before = await fs.getCategoryStatistics(ctx.householdId, beforeStart, new Date(from.getTime() - 1));
-    const prevByCategory = new Map(before.stats.map((s) => [s.category, s.amountCents]));
-
-    // Everyday spending per local day (bills paid by card excluded: the daily limit does not cover them)
-    const rows = await fs.getTransactionsBetween(ctx.householdId, from, to);
-    const tz = profile.timezone || "Europe/Kyiv";
-    const daily = new Map<string, number>();
-    for (
-      let d = startOfLocalDay(from, tz);
-      d.getTime() <= to.getTime();
-      d = startOfLocalDay(new Date(d.getTime() + 36 * 3600 * 1000), tz)
-    ) {
-      daily.set(fs.getTodayDateString(d, tz), 0);
-    }
-    for (const tx of rows) {
-      const amount = discretionaryAmount(tx);
-      if (amount === 0) continue;
-      const key = fs.getTodayDateString(tx.createdAt, tz);
-      daily.set(key, (daily.get(key) || 0) + amount);
-    }
-
-    const merchants = new Map<string, { title: string; amount: number; count: number }>();
-    for (const tx of rows) {
-      if (!isCounted(tx) || tx.kind !== "expense" || tx.obligationId) continue;
-      const key = normalizeMerchant(tx.itemName);
-      const entry = merchants.get(key) || { title: tx.itemName, amount: 0, count: 0 };
-      entry.amount += tx.amount;
-      entry.count += 1;
-      merchants.set(key, entry);
-    }
-
-    const telemetry = which === "current" ? await fs.getFinancialTelemetry(ctx.householdId) : null;
+    const period = ctx.url.searchParams.get("period") === "previous" ? "previous" : "current";
+    const report = await spendingReport(fs, ctx.householdId, period);
+    if (!report) throw new ApiError(409, "not_configured");
     return {
-      period: which,
-      from: from.toISOString(),
-      to: to.toISOString(),
-      total: current.totalSpent,
-      previousTotal: before.totalSpent,
-      byMember: current.byMember,
-      categories: current.stats.map((s) => ({
-        ...categoryMeta(s.category, ctx.lang),
-        amount: s.amountCents,
-        share: s.percentage,
-        count: s.count,
-        previous: prevByCategory.get(s.category) || 0,
-      })),
-      daily: [...daily.entries()].map(([date, amount]) => ({ date, amount })),
-      dailyLimit: telemetry?.dailySafeToSpend ?? null,
-      topMerchants: [...merchants.values()].sort((a, b) => b.amount - a.amount).slice(0, 6),
-      savedByDeclining: current.savedCapitalCents,
+      ...report,
+      from: report.from.toISOString(),
+      to: report.to.toISOString(),
+      categories: report.categories.map(({ category, ...rest }) => ({ ...categoryMeta(category, ctx.lang), ...rest })),
     };
   }
 
   async function plans(ctx: RequestContext) {
-    const now = new Date();
-    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    const key = periodKey(now);
-    const obligations = await fs.bank.getObligationsWithPayments(ctx.householdId);
-    const accounts = await fs.getMonobankAccounts(ctx.householdId);
-    const jars = accounts.filter((a) => a.isJar);
-    const goals = await fs.getGoals(ctx.householdId);
-
-    const bills = obligations
-      .map((o) => {
-        const thisMonth = dateInMonth(today.getFullYear(), today.getMonth(), o.dueDayOfMonth || 1);
-        const paid =
-          o.paidPeriods.has(key) ||
-          (o.isVariable ? (o.paidAmounts.get(key) || 0) >= o.expectedAmount : (o.paidAmounts.get(key) || 0) > 0);
-        const next = paid ? dateInMonth(today.getFullYear(), today.getMonth() + 1, o.dueDayOfMonth || 1) : thisMonth;
-        return {
-          id: o.id,
-          name: o.name,
-          amount: o.expectedAmount,
-          typedAmount: o.amount,
-          variable: o.isVariable,
-          paidAmount: o.paidAmounts.get(key) || 0,
-          learnedMerchants: o.patterns.length,
-          category: o.category,
-          dueDay: o.dueDayOfMonth,
-          source: o.source,
-          paidThisMonth: o.source === "credit_limit" ? null : paid,
-          overdue:
-            o.source !== "credit_limit" &&
-            !paid &&
-            !(o.paidAmounts.get(key) || 0) &&
-            thisMonth.getTime() < today.getTime(),
-          nextDate: next.toISOString(),
-          totalBalance: o.totalBalance,
-        };
-      })
-      .sort((a, b) => a.nextDate.localeCompare(b.nextDate));
-
-    return {
-      bills,
-      goals: goals.map((g) => ({
-        id: g.id,
-        name: g.name,
-        target: g.targetAmount,
-        current: g.currentAmount,
-        jar: g.jarAccountRef ? (jars.find((j) => j.id === g.jarAccountRef)?.accountName ?? null) : null,
-        jarId: g.jarAccountRef,
-      })),
-      jars: jars.map((j) => ({ id: j.id, name: j.accountName, balance: j.balance ?? 0, currencyCode: j.currencyCode })),
-    };
+    const report = await plansReport(fs, ctx.householdId);
+    return { ...report, bills: report.bills.map((b) => ({ ...b, nextDate: b.nextDate.toISOString() })) };
   }
 
   async function settings(ctx: RequestContext) {
