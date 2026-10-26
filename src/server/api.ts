@@ -1,8 +1,9 @@
 // JSON API of the Mini App. Every request carries Telegram's signed launch data
 // ("Authorization: tma <initData>"); the user is resolved to their household like in the bot.
 import type http from "node:http";
+import { SETTABLE_KINDS } from "@bublik/core/engine/categories.js";
 import type { FinanceService } from "@bublik/core/engine/service.js";
-import type { Transaction, TransactionKind } from "@bublik/core/db/schema.js";
+import type { Transaction } from "@bublik/core/db/schema.js";
 import { FinanceEngine } from "@bublik/core/engine/finance.js";
 import { periodKey, dateInMonth } from "@bublik/core/engine/cashflow.js";
 import { discretionaryAmount, isCounted, spendingAmount } from "@bublik/core/engine/ledger.js";
@@ -43,7 +44,6 @@ class ApiError extends Error {
 const MAX_BODY_BYTES = 64 * 1024;
 /** Member identity colors live in the app theme (validated categorical slots); the API sends the slot. */
 const MEMBER_COLORS = 4;
-const SETTABLE_KINDS: TransactionKind[] = ["transfer", "savings", "expense", "income"];
 const MAX_AMOUNT_CENTS = 100_000_000_00;
 
 function readJson(req: http.IncomingMessage): Promise<any> {

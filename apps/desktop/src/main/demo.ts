@@ -21,6 +21,7 @@ const TITLES: Record<Language, Record<string, string>> = {
     cinema: "Кіно",
     market: "АТБ",
     headphones: "Навушники",
+    partner: "Олена К.",
   },
   ru: {
     coffee: "Кофе с собой",
@@ -31,6 +32,7 @@ const TITLES: Record<Language, Record<string, string>> = {
     cinema: "Кино",
     market: "АТБ",
     headphones: "Наушники",
+    partner: "Елена К.",
   },
   en: {
     coffee: "Coffee to go",
@@ -41,6 +43,7 @@ const TITLES: Record<Language, Record<string, string>> = {
     cinema: "Cinema",
     market: "ATB",
     headphones: "Headphones",
+    partner: "Olena K.",
   },
 };
 
@@ -69,14 +72,26 @@ export async function seedDemo(
   });
 
   const titles = TITLES[language];
-  const spending: { daysAgo: number; hour: number; amount: number; title: string; category: string }[] = [
+  // Card payments look like the Monobank sync stores them; the rest were typed by hand.
+  const card = language === "en" ? "Black ••4242" : language === "ru" ? "Чёрная ••4242" : "Чорна ••4242";
+  type Item = { daysAgo: number; hour: number; amount: number; title: string; category: string; card?: boolean };
+  const spending: (Item & { kind?: "transfer" })[] = [
     { daysAgo: 0, hour: 8, amount: 75_00, title: titles["coffee"]!, category: "fun_food" },
-    { daysAgo: 0, hour: 13, amount: 245_00, title: titles["lunch"]!, category: "fun_food" },
-    { daysAgo: 1, hour: 19, amount: 1_124_50, title: titles["groceries"]!, category: "groceries" },
-    { daysAgo: 1, hour: 9, amount: 168_00, title: titles["taxi"]!, category: "transport" },
+    { daysAgo: 0, hour: 13, amount: 245_00, title: titles["lunch"]!, category: "fun_food", card: true },
+    { daysAgo: 1, hour: 19, amount: 1_124_50, title: titles["groceries"]!, category: "groceries", card: true },
+    { daysAgo: 1, hour: 9, amount: 168_00, title: titles["taxi"]!, category: "transport", card: true },
+    {
+      daysAgo: 2,
+      hour: 20,
+      amount: 1_500_00,
+      title: titles["partner"]!,
+      category: "transfers",
+      card: true,
+      kind: "transfer",
+    },
     { daysAgo: 2, hour: 18, amount: 386_40, title: titles["pharmacy"]!, category: "health" },
-    { daysAgo: 3, hour: 21, amount: 520_00, title: titles["cinema"]!, category: "entertainment" },
-    { daysAgo: 4, hour: 17, amount: 863_20, title: titles["market"]!, category: "groceries" },
+    { daysAgo: 3, hour: 21, amount: 520_00, title: titles["cinema"]!, category: "entertainment", card: true },
+    { daysAgo: 4, hour: 17, amount: 863_20, title: titles["market"]!, category: "groceries", card: true },
   ];
   for (const item of spending) {
     const createdAt = new Date(now.getTime() - item.daysAgo * DAY);
@@ -89,8 +104,9 @@ export async function seedDemo(
       itemName: item.title,
       category: item.category,
       status: "approved_spent",
-      kind: "expense",
+      kind: item.kind ?? "expense",
       direction: "out",
+      ...(item.card ? { source: "monobank", cardLabel: card, counterName: item.title } : {}),
       createdAt,
     });
   }

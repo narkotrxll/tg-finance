@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { ChartPie, Flag, ReceiptText, Sparkles } from "@lucide/vue";
+import { ChartPie, Flag, Sparkles } from "@lucide/vue";
 import { computed } from "vue";
 import PageHeader from "../components/PageHeader.vue";
 
-const props = defineProps<{ page: "operations" | "analytics" | "plans" }>();
-const icon = computed(() => ({ operations: ReceiptText, analytics: ChartPie, plans: Flag })[props.page]);
+const props = defineProps<{ page: "analytics" | "plans" }>();
+const icon = computed(() => ({ analytics: ChartPie, plans: Flag })[props.page]);
 </script>
 
 <template>

@@ -1,5 +1,15 @@
 <script setup lang="ts">
-import { CalendarClock, CalendarRange, ChevronRight, CircleAlert, CreditCard, Flame, Gem, Wallet } from "@lucide/vue";
+import {
+  CalendarClock,
+  CalendarRange,
+  ChevronRight,
+  CircleAlert,
+  CreditCard,
+  Flame,
+  Gem,
+  Plus,
+  Wallet,
+} from "@lucide/vue";
 import { computed, onMounted } from "vue";
 import LimitRing from "../components/LimitRing.vue";
 import PageHeader from "../components/PageHeader.vue";
@@ -12,6 +22,7 @@ import { formatAgo, formatDayMonth, formatLongDate, formatMoney, formatOperation
 import { useAppStore } from "../stores/app";
 import { useBankStore } from "../stores/bank";
 import { useBudgetStore } from "../stores/budget";
+import { useOperationsStore } from "../stores/operations";
 import { useSettingsStore } from "../stores/settings";
 
 /** Bank data older than this gets a hint, as in the bot. */
@@ -21,6 +32,7 @@ const budget = useBudgetStore();
 const settings = useSettingsStore();
 const bank = useBankStore();
 const app = useAppStore();
+const operations = useOperationsStore();
 onMounted(() => void budget.refresh());
 
 const s = computed(() => budget.summary);
@@ -42,7 +54,17 @@ const staleSince = computed(() => {
 
 <template>
   <div>
-    <PageHeader :title="$t('today.title')" :subtitle="formatLongDate(new Date(), lang)" />
+    <PageHeader :title="$t('today.title')" :subtitle="formatLongDate(new Date(), lang)">
+      <button
+        v-if="s"
+        type="button"
+        class="inline-flex h-9 items-center gap-1.5 rounded-lg bg-accent px-4 text-[13px] font-semibold text-on-accent transition-colors hover:bg-accent-hover"
+        @click="operations.addOpen = true"
+      >
+        <Plus class="size-4" aria-hidden="true" />
+        {{ $t("operations.add") }}
+      </button>
+    </PageHeader>
 
     <!-- First load: the layout's shape, so nothing jumps when the numbers arrive -->
     <div v-if="!budget.loaded" class="grid grid-cols-[minmax(0,5fr)_minmax(0,6fr)] gap-4" aria-busy="true">
@@ -173,9 +195,16 @@ const staleSince = computed(() => {
 
       <!-- Latest operations -->
       <section class="rise-in mt-4 rounded-2xl border border-line bg-surface" style="--stagger: 5">
-        <h2 class="px-5 pt-4 pb-2 text-[12.5px] font-semibold tracking-wide text-text-faint uppercase">
-          {{ $t("today.recent") }}
-        </h2>
+        <div class="flex items-center justify-between px-5 pt-4 pb-2">
+          <h2 class="text-[12.5px] font-semibold tracking-wide text-text-faint uppercase">{{ $t("today.recent") }}</h2>
+          <RouterLink
+            to="/operations"
+            class="inline-flex items-center gap-0.5 text-[12.5px] font-medium text-text-muted transition-colors hover:text-text"
+          >
+            {{ $t("today.allOperations") }}
+            <ChevronRight class="size-3.5" aria-hidden="true" />
+          </RouterLink>
+        </div>
         <p v-if="s.recent.length === 0" class="border-t border-line px-5 py-6 text-[13px] text-text-muted">
           {{ $t("today.noRecent") }}
         </p>

@@ -1,6 +1,7 @@
 // Buttons under card operation messages: teach the bot a category, "not spending",
 // "this is a salary" or "this paid the rent". Every answer is remembered for the merchant.
 import type { CallbackQueryContext, Context } from "grammy";
+import { SETTABLE_KINDS } from "@bublik/core/engine/categories.js";
 import type { FinanceService } from "@bublik/core/engine/service.js";
 import type { Transaction, TransactionKind } from "@bublik/core/db/schema.js";
 import { FinanceEngine } from "@bublik/core/engine/finance.js";
@@ -15,8 +16,6 @@ import {
 } from "../bank_notifications.js";
 import { SupportedLanguage, t } from "@bublik/core/i18n/translations.js";
 import { showIncomeOverview } from "./views/status.js";
-
-const SETTABLE_KINDS: TransactionKind[] = ["transfer", "savings", "expense", "income"];
 
 /** Re-renders the operation message with its current data and the normal buttons. */
 async function refreshMessage(ctx: Context, financeService: FinanceService, tx: Transaction, lang: SupportedLanguage) {

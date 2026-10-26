@@ -9,13 +9,19 @@
  */
 import { z } from "zod";
 import {
+  AddOperationInputSchema,
+  AddOperationResultSchema,
   AppInfoSchema,
   BankStateSchema,
   BudgetSummarySchema,
   CreateBudgetInputSchema,
   MonobankTokenSchema,
+  OperationListInputSchema,
+  OperationPageSchema,
+  OperationSchema,
   SettingsPatchSchema,
   SettingsSchema,
+  UpdateOperationInputSchema,
 } from "./domain";
 
 const none = z.undefined();
@@ -53,6 +59,18 @@ export const invokeContract = {
   "bank:connectMonobank": { input: MonobankTokenSchema, output: z.object({ linked: z.number().int() }) },
   "bank:removeAccount": { input: z.number().int().positive(), output: ok },
   /** One statement request per token now; null wait when it ran, else seconds until Monobank allows it. */
+  /** The operations feed, newest first, with paging, a filter and a search by name. */
+  "operations:list": { input: OperationListInputSchema, output: OperationPageSchema },
+  /** A purchase paid in cash or outside the linked cards. */
+  "operations:add": { input: AddOperationInputSchema, output: AddOperationResultSchema },
+  /** A new category or kind; for bank operations the choice is remembered for the merchant. */
+  "operations:update": {
+    input: UpdateOperationInputSchema,
+    output: z.object({ operation: OperationSchema, affected: z.number().int() }),
+  },
+  /** Only typed operations; the bank's come back on the next sync. */
+  "operations:delete": { input: z.number().int().positive(), output: ok },
+
   "bank:syncNow": {
     input: none,
     output: z.object({ imported: z.number().int(), waitSeconds: z.number().int().nullable() }),

@@ -5,6 +5,7 @@ import { useI18n } from "vue-i18n";
 import { CURRENCIES, type CreateBudgetInput, type Currency } from "@shared/domain";
 import { call, errorCode } from "../api";
 import { errorText } from "../i18n";
+import { parseAmountCents } from "../lib/money-input";
 import { useBankStore } from "../stores/bank";
 import { useBudgetStore } from "../stores/budget";
 import LogoMark from "./LogoMark.vue";
@@ -32,13 +33,7 @@ const paydayTypes = computed(() => [
   { value: "last_day" as const, label: t("setup.paydayLastDay") },
 ]);
 
-/** Accepts "48 000", "48000,50" and "48000.5"; the budget is kept in minor units. */
-const incomeCents = computed(() => {
-  const normalized = income.value.replace(/[\s ]/g, "").replace(",", ".");
-  if (!/^\d+(\.\d{1,2})?$/.test(normalized)) return null;
-  const cents = Math.round(Number(normalized) * 100);
-  return cents > 0 ? cents : null;
-});
+const incomeCents = computed(() => parseAmountCents(income.value));
 const dayValid = computed(() => Number.isInteger(paydayDay.value) && paydayDay.value >= 1 && paydayDay.value <= 31);
 const canFinish = computed(
   () => incomeCents.value !== null && (paydayType.value === "last_day" || dayValid.value) && !busy.value
