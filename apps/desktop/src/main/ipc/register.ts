@@ -37,6 +37,7 @@ import { addOperation, deleteOperation, listOperations, updateOperation } from "
 import { addBill, addGoal, deleteBill, deleteGoal, getPlans, markBillPaid, updateBill, updateGoal } from "../plans";
 import type { SettingsStore } from "../settings";
 import { assertBotDatabase, createBudget } from "../setup";
+import { getBudgetSettings, saveBudgetSettings } from "../budget-settings";
 import type { Updater } from "../updater";
 import { isTrustedSender } from "./security";
 
@@ -115,6 +116,12 @@ export function registerIpc(deps: IpcDependencies): void {
     return updated;
   });
 
+  handle("budget:settings", () => getBudgetSettings(store.finance));
+  handle("budget:saveSettings", async (input) => {
+    await saveBudgetSettings(store.finance, input);
+    deps.broadcast("budget:changed", undefined);
+    return { ok: true as const };
+  });
   handle("budget:summary", () => buildBudgetSummary(store.finance, deps.language()));
 
   handle("setup:createBudget", async (input) => {

@@ -38,6 +38,7 @@ export function toOperation(tx: Transaction, language: Language): Operation {
     card: tx.cardLabel,
     isHold: tx.isHold,
     billId: tx.obligationId,
+    isSalary: tx.isSalary,
   };
 }
 
@@ -136,6 +137,14 @@ export async function updateOperation(
       if (!linked) throw new AppException("notFound", "No such bill.");
       link = { becameVariable: linked.becameVariable, alsoLinked: linked.alsoLinked };
     }
+    tx = await ownTransaction(finance, input.id);
+  }
+  if (input.isSalary !== undefined && input.isSalary !== tx.isSalary) {
+    if (tx.source !== "monobank" || tx.direction !== "in") {
+      throw new AppException("invalidInput", "Only money coming in to a card is a salary.");
+    }
+    if (input.isSalary) affected = await finance.bank.markSalary(tx, tx.counterName || tx.itemName);
+    else await finance.bank.unmarkSalary(tx);
     tx = await ownTransaction(finance, input.id);
   }
   return { operation: toOperation(tx, language), affected, link };

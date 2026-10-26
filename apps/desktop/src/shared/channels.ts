@@ -10,6 +10,8 @@ export const INVOKE_CHANNEL_NAMES = [
   "update:install",
   "settings:get",
   "settings:update",
+  "budget:settings",
+  "budget:saveSettings",
   "budget:summary",
   "setup:createBudget",
   "setup:connectBotDatabase",

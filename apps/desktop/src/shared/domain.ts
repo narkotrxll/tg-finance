@@ -55,6 +55,57 @@ export const CreateBudgetInputSchema = z
   .strict();
 export type CreateBudgetInput = z.infer<typeof CreateBudgetInputSchema>;
 
+const cents = z.number().int();
+
+export const PAYDAY_SCHEDULES = ["monthly", "last_day", "twice_monthly", "biweekly"] as const;
+export const SAVINGS_MODES = ["normal", "moderate", "hardcore", "custom"] as const;
+const monthDay = z.number().int().min(1).max(31);
+
+/** When the salary comes, as the bot's schedules describe it. */
+export const PaydaySchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("monthly"), day: monthDay }),
+  z.object({ type: z.literal("last_day") }),
+  /** An advance and a salary; `second` 0 is the last day of the month. */
+  z.object({ type: z.literal("twice_monthly"), first: monthDay, second: z.number().int().min(0).max(31) }),
+  /** Every 14 days from a payday (yyyy-mm-dd). */
+  z.object({ type: z.literal("biweekly"), anchor: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }),
+]);
+export type Payday = z.infer<typeof PaydaySchema>;
+
+/** What the budget is built from; the same choices as the bot's settings. */
+export const BudgetSettingsInputSchema = z
+  .object({
+    monthlyIncomeCents: z.number().int().min(0).max(100_000_000_00),
+    /** Put aside every month before the daily limit is worked out. */
+    monthlySavingsCents: z.number().int().min(0).max(100_000_000_00),
+    payday: PaydaySchema,
+    /** "moderate" and "hardcore" keep 15% and 35% of the free money aside; "custom" is a fixed daily limit. */
+    savingsMode: z.enum(SAVINGS_MODES),
+    customDailyLimitCents: z.number().int().positive().max(100_000_000_00).nullable(),
+    timezone: z.string().min(1).max(64),
+  })
+  .strict()
+  .refine((input) => input.savingsMode !== "custom" || input.customDailyLimitCents !== null, {
+    message: "A custom daily limit needs an amount.",
+  });
+export type BudgetSettingsInput = z.infer<typeof BudgetSettingsInputSchema>;
+
+export const BudgetSettingsSchema = z.object({
+  monthlyIncomeCents: cents,
+  monthlySavingsCents: cents,
+  payday: PaydaySchema,
+  savingsMode: z.enum(SAVINGS_MODES),
+  customDailyLimitCents: cents.nullable(),
+  timezone: z.string(),
+  currency: z.string(),
+  /** "balance": the limit follows the card balance; the typed income is then only a fallback. */
+  mode: z.enum(["income", "balance"]),
+  nextPayday: z.string(),
+  /** Salaries recognised on the cards, which set the payday when cards are linked. */
+  salaries: z.array(z.object({ label: z.string(), typicalDay: z.number().int(), expected: cents, next: z.string() })),
+});
+export type BudgetSettings = z.infer<typeof BudgetSettingsSchema>;
+
 export const AppInfoSchema = z.object({
   name: z.string(),
   version: z.string(),
@@ -75,8 +126,6 @@ export const UpdateStateSchema = z.object({
   checkedAt: z.string().nullable(),
 });
 export type UpdateState = z.infer<typeof UpdateStateSchema>;
-
-const cents = z.number().int();
 
 export const RecentOperationSchema = z.object({
   id: z.number().int(),
@@ -171,6 +220,8 @@ export const OperationSchema = z.object({
   isHold: z.boolean(),
   /** The monthly bill this payment covers; it then does not count against the daily limit. */
   billId: z.number().int().nullable(),
+  /** Money from an employer: the budget learns from it when the next salary comes. */
+  isSalary: z.boolean(),
 });
 export type Operation = z.infer<typeof OperationSchema>;
 
@@ -218,6 +269,8 @@ export const UpdateOperationInputSchema = z
     kind: z.enum(SETTABLE_OPERATION_KINDS).optional(),
     /** Link a card payment to a bill, or null for "not a bill". */
     billId: z.number().int().positive().nullable().optional(),
+    /** Money coming in from the card: a salary (every payment from this payer) or not. */
+    isSalary: z.boolean().optional(),
   })
   .strict();
 export type UpdateOperationInput = z.input<typeof UpdateOperationInputSchema>;
