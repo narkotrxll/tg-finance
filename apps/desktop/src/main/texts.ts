@@ -1,0 +1,71 @@
+/** The few words the main process shows itself: the tray menu and desktop notifications. */
+import type { Language } from "@shared/domain";
+
+export interface MainTexts {
+  appName: string;
+  open: string;
+  addExpense: string;
+  quit: string;
+  /** Tray tooltip with today's limit. */
+  canSpend: (amount: string) => string;
+  over: (amount: string) => string;
+  income: string;
+  categoryLimit: (category: string, spent: string, limit: string) => string;
+  many: (n: number) => string;
+  manyBody: string;
+  inTray: string;
+  inTrayBody: string;
+}
+
+const plural = (n: number, forms: [string, string, string]) => {
+  const tens = n % 100;
+  const ones = n % 10;
+  if (tens >= 11 && tens <= 14) return forms[2];
+  if (ones === 1) return forms[0];
+  return ones >= 2 && ones <= 4 ? forms[1] : forms[2];
+};
+
+export const MAIN_TEXTS: Record<Language, MainTexts> = {
+  uk: {
+    appName: "Бублик",
+    open: "Відкрити Бублик",
+    addExpense: "Додати витрату",
+    quit: "Вийти",
+    canSpend: (amount) => `Можна витратити сьогодні ще ${amount}`,
+    over: (amount) => `Понад денний ліміт на ${amount}`,
+    income: "Надходження",
+    categoryLimit: (category, spent, limit) => `«${category}»: ${spent} з ${limit}`,
+    many: (n) => `${n} ${plural(n, ["нова операція", "нові операції", "нових операцій"])} з карток`,
+    manyBody: "Подивіться їх в «Операціях».",
+    inTray: "Бублик працює в треї",
+    inTrayBody: "Картки й далі оновлюються. Вийти можна з меню значка в треї.",
+  },
+  ru: {
+    appName: "Бублик",
+    open: "Открыть Бублик",
+    addExpense: "Добавить трату",
+    quit: "Выйти",
+    canSpend: (amount) => `Можно потратить сегодня ещё ${amount}`,
+    over: (amount) => `Сверх дневного лимита на ${amount}`,
+    income: "Поступление",
+    categoryLimit: (category, spent, limit) => `«${category}»: ${spent} из ${limit}`,
+    many: (n) => `${n} ${plural(n, ["новая операция", "новые операции", "новых операций"])} с карт`,
+    manyBody: "Посмотрите их в «Операциях».",
+    inTray: "Бублик работает в трее",
+    inTrayBody: "Карты продолжают обновляться. Выйти можно из меню значка в трее.",
+  },
+  en: {
+    appName: "Bublik",
+    open: "Open Bublik",
+    addExpense: "Add an expense",
+    quit: "Quit",
+    canSpend: (amount) => `${amount} left to spend today`,
+    over: (amount) => `${amount} over today's limit`,
+    income: "Money in",
+    categoryLimit: (category, spent, limit) => `${category}: ${spent} of ${limit}`,
+    many: (n) => `${n} new card ${n === 1 ? "operation" : "operations"}`,
+    manyBody: "See them in Operations.",
+    inTray: "Bublik is still running in the tray",
+    inTrayBody: "Cards keep updating. Quit from the tray icon's menu.",
+  },
+};

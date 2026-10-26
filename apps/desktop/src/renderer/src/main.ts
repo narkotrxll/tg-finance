@@ -52,6 +52,11 @@ async function bootstrap(): Promise<void> {
   });
   void bank.refresh().catch(() => {});
   subscribe("settings:changed", (updated) => (settings.settings = updated));
+  // From the tray menu or a clicked notification.
+  subscribe("ui:command", (command) => {
+    if (command === "operations") void router.push("/operations");
+    else if (budget.summary) operations.addOpen = true;
+  });
 
   app.mount("#app");
 }

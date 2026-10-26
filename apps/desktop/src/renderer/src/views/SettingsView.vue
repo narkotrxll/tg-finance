@@ -7,6 +7,7 @@ import { call, errorCode } from "../api";
 import LogoMark from "../components/LogoMark.vue";
 import PageHeader from "../components/PageHeader.vue";
 import RestoreDialog from "../components/RestoreDialog.vue";
+import SettingToggle from "../components/SettingToggle.vue";
 import UiSegmented from "../components/UiSegmented.vue";
 import { errorText } from "../i18n";
 import { formatOperationTime } from "../lib/format";
@@ -36,6 +37,19 @@ const language = computed({
   get: () => settings.settings.language ?? "system",
   set: (value: string) => void settings.update({ language: value === "system" ? null : (value as Language) }),
 });
+
+/** An on/off setting, saved as soon as it is switched. */
+const toggle = (key: "notifySpending" | "notifyIncome" | "launchAtLogin" | "keepInTray") =>
+  computed({
+    get: () => settings.settings[key],
+    set: (value: boolean) => void settings.update({ [key]: value }),
+  });
+const notifySpending = toggle("notifySpending");
+const notifyIncome = toggle("notifyIncome");
+const launchAtLogin = toggle("launchAtLogin");
+const keepInTray = toggle("keepInTray");
+// The system starts the app at login on Windows and macOS.
+const canLaunchAtLogin = computed(() => app.info?.platform === "win32" || app.info?.platform === "darwin");
 
 // Where the budget lives: the app's own file, or the bot's finance.db shared with it.
 const botDatabase = computed(() => settings.settings.databasePath);
@@ -113,6 +127,35 @@ async function changeDatabase(action: () => Promise<unknown>): Promise<void> {
     </section>
 
     <section class="rise-in mt-4 rounded-2xl border border-line bg-surface" style="--stagger: 1">
+      <h2 class="px-5 pt-4 pb-2 text-[12.5px] font-semibold tracking-wide text-text-faint uppercase">
+        {{ $t("settings.notifications") }}
+      </h2>
+      <SettingToggle
+        v-model="notifySpending"
+        :label="$t('settings.notifySpending')"
+        :hint="$t('settings.notifySpendingHint')"
+      />
+      <SettingToggle
+        v-model="notifyIncome"
+        :label="$t('settings.notifyIncome')"
+        :hint="$t('settings.notifyIncomeHint')"
+      />
+    </section>
+
+    <section class="rise-in mt-4 rounded-2xl border border-line bg-surface" style="--stagger: 2">
+      <h2 class="px-5 pt-4 pb-2 text-[12.5px] font-semibold tracking-wide text-text-faint uppercase">
+        {{ $t("settings.background") }}
+      </h2>
+      <SettingToggle
+        v-if="canLaunchAtLogin"
+        v-model="launchAtLogin"
+        :label="app.info?.platform === 'darwin' ? $t('settings.launchAtLoginMac') : $t('settings.launchAtLogin')"
+        :hint="$t('settings.launchAtLoginHint')"
+      />
+      <SettingToggle v-model="keepInTray" :label="$t('settings.keepInTray')" :hint="$t('settings.keepInTrayHint')" />
+    </section>
+
+    <section class="rise-in mt-4 rounded-2xl border border-line bg-surface" style="--stagger: 3">
       <h2 class="px-5 pt-4 pb-2 text-[12.5px] font-semibold tracking-wide text-text-faint uppercase">
         {{ $t("settings.data") }}
       </h2>
@@ -221,7 +264,7 @@ async function changeDatabase(action: () => Promise<unknown>): Promise<void> {
     </section>
     <RestoreDialog v-model="picked" @restored="restored" />
 
-    <section class="rise-in mt-4 rounded-2xl border border-line bg-surface" style="--stagger: 2">
+    <section class="rise-in mt-4 rounded-2xl border border-line bg-surface" style="--stagger: 4">
       <h2 class="px-5 pt-4 pb-2 text-[12.5px] font-semibold tracking-wide text-text-faint uppercase">
         {{ $t("settings.about") }}
       </h2>

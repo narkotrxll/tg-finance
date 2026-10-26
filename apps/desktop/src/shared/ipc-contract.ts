@@ -129,6 +129,8 @@ export const eventContract = {
   "settings:changed": SettingsSchema,
   /** The data behind the budget changed; the renderer asks for a fresh summary. */
   "budget:changed": z.undefined(),
+  /** Something picked outside the page (the tray menu, a notification) for the page to do. */
+  "ui:command": z.enum(["addExpense", "operations"]),
 } as const;
 
 export type InvokeChannel = keyof typeof invokeContract;

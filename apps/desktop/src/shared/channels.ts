@@ -39,4 +39,4 @@ export const INVOKE_CHANNEL_NAMES = [
   "backup:restore",
 ] as const;
 
-export const EVENT_CHANNEL_NAMES = ["settings:changed", "budget:changed"] as const;
+export const EVENT_CHANNEL_NAMES = ["settings:changed", "budget:changed", "ui:command"] as const;
