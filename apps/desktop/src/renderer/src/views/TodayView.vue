@@ -95,22 +95,21 @@ const staleSince = computed(() => {
       <div class="grid grid-cols-[minmax(0,5fr)_minmax(0,6fr)] gap-4">
         <!-- The day's limit -->
         <section class="rise-in flex flex-col items-center rounded-2xl border border-line bg-surface px-6 py-7">
-          <LimitRing :spent="s.today.spent" :limit="s.today.limit">
-            <div class="px-6">
-              <div class="text-[12.5px] font-medium text-text-muted">
-                {{ overspent ? $t("today.overspent") : $t("today.canSpend") }}
-              </div>
-              <div
-                class="selectable tabular mt-1 text-[34px] leading-tight font-semibold tracking-[-0.03em]"
-                :class="overspent ? 'text-danger' : 'text-text'"
-              >
-                {{ money(animatedRemaining, true) }}
-              </div>
-              <div class="mt-1 text-[12.5px] text-text-faint">
-                {{ $t("today.ofLimit", { amount: money(s.today.limit, true) }) }}
-              </div>
+          <LimitRing :spent="s.today.spent" :limit="s.today.limit" />
+          <div class="mt-4 text-center">
+            <div class="text-[12.5px] font-medium text-text-muted">
+              {{ overspent ? $t("today.overspent") : $t("today.canSpend") }}
             </div>
-          </LimitRing>
+            <div
+              class="selectable tabular mt-1 text-[34px] leading-tight font-semibold tracking-[-0.03em]"
+              :class="overspent ? 'text-danger' : 'text-text'"
+            >
+              {{ money(animatedRemaining, true) }}
+            </div>
+            <div class="mt-1 text-[12.5px] text-text-faint">
+              {{ $t("today.ofLimit", { amount: money(s.today.limit, true) }) }}
+            </div>
+          </div>
           <div class="mt-5 flex flex-wrap items-center justify-center gap-2 text-[12.5px]">
             <span class="rounded-full bg-surface-2 px-2.5 py-1 text-text-muted">
               {{ $t("today.spent", { amount: money(s.today.spent) }) }}
