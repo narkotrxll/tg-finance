@@ -15,14 +15,29 @@ export const SettingsSchema = z.object({
    * Set only by the main process after the person picks the file in a system dialog.
    */
   databasePath: z.string().nullable(),
+  /** A desktop notification for each new card payment, and for money coming in. */
+  notifySpending: z.boolean(),
+  notifyIncome: z.boolean(),
+  /** Starts with the system, straight into the tray. */
+  launchAtLogin: z.boolean(),
+  /** Closing the window leaves the app in the tray, so cards keep updating and notifications come. */
+  keepInTray: z.boolean(),
 });
 export type Settings = z.infer<typeof SettingsSchema>;
 
 /** What the page may change; the database is chosen through the setup channels. */
-export const SettingsPatchSchema = SettingsSchema.pick({ theme: true, language: true }).partial().strict();
+export const SettingsPatchSchema = SettingsSchema.omit({ databasePath: true }).partial().strict();
 export type SettingsPatch = z.infer<typeof SettingsPatchSchema>;
 
-export const DEFAULT_SETTINGS: Settings = { theme: "system", language: null, databasePath: null };
+export const DEFAULT_SETTINGS: Settings = {
+  theme: "system",
+  language: null,
+  databasePath: null,
+  notifySpending: true,
+  notifyIncome: true,
+  launchAtLogin: false,
+  keepInTray: true,
+};
 
 export const CURRENCIES = ["UAH", "USD", "EUR", "PLN"] as const;
 export type Currency = (typeof CURRENCIES)[number];

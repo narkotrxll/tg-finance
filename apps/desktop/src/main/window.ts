@@ -13,7 +13,8 @@ export function titleBarColors(dark: boolean): { color: string; symbolColor: str
     : { color: LIGHT_BACKGROUND, symbolColor: "#57524b" };
 }
 
-export function createMainWindow(options: { dark: boolean }): BrowserWindow {
+/** `hidden`: started with the system, the window waits in the tray until it is asked for. */
+export function createMainWindow(options: { dark: boolean; hidden?: boolean }): BrowserWindow {
   const window = new BrowserWindow({
     width: 1200,
     height: 800,
@@ -39,7 +40,7 @@ export function createMainWindow(options: { dark: boolean }): BrowserWindow {
     },
   });
 
-  window.once("ready-to-show", () => window.show());
+  if (!options.hidden) window.once("ready-to-show", () => window.show());
 
   const devUrl = rendererDevUrl();
   if (devUrl !== null) {

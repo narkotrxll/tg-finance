@@ -4,15 +4,21 @@
  */
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { app, nativeTheme, type BrowserWindow } from "electron";
+import { app, nativeTheme, Notification, type BrowserWindow } from "electron";
 import { MonobankSync } from "@bublik/core/services/monobank_sync.js";
 import { resolveLanguage } from "@shared/language";
+import { formatMoney } from "@shared/money";
 import { writeDailyCopy } from "./backup";
+import { buildBudgetSummary } from "./budget";
 import { BudgetStore } from "./budget-store";
 import { seedDemo } from "./demo";
-import { createBroadcaster, registerIpc } from "./ipc/register";
+import { createBroadcaster, registerIpc, type Broadcast } from "./ipc/register";
 import { hardenApp } from "./ipc/security";
+import { lastOperationId, newOperationNotices, type Notice } from "./notifier";
+import { iconPath } from "./paths";
 import { SettingsStore } from "./settings";
+import { MAIN_TEXTS } from "./texts";
+import { createTray, type AppTray } from "./tray";
 import { createMainWindow, showWindow, titleBarColors } from "./window";
 
 /** Made-up data in memory, for development and screenshots. Never in the packaged app. */
@@ -24,14 +30,22 @@ const EXTERNAL_CHANGE_CHECK_MS = 4000;
 const BANK_SYNC_TICK_MS = 15_000;
 /** How often the app checks that today's copy of the data exists (it makes one a day). */
 const DAILY_COPY_CHECK_MS = 60 * 60 * 1000;
+/** Changes come in bursts (a sync stores several operations): look at them once they settle. */
+const CHANGE_SETTLE_MS = 800;
+/** Started with the system: straight into the tray. */
+const startedHidden =
+  process.argv.includes("--hidden") || (process.platform === "darwin" && app.getLoginItemSettings().wasOpenedAtLogin);
 
 let mainWindow: BrowserWindow | null = null;
+let tray: AppTray | null = null;
+/** Set by "Quit": closing the window then really closes it instead of hiding it in the tray. */
+let quitting = false;
 
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   app.setAppUserModelId("io.github.narkotrxll.bublik");
-  app.on("second-instance", () => showWindow(mainWindow));
+  app.on("second-instance", () => openWindow());
   void app.whenReady().then(main);
 }
 
@@ -43,8 +57,18 @@ async function main(): Promise<void> {
   await settings.load();
   const language = () => resolveLanguage(settings.get().language, app.getPreferredSystemLanguages());
 
-  const broadcast = createBroadcaster(() => mainWindow);
+  const send = createBroadcaster(() => mainWindow);
+  // Any change to the data may be a new card operation, and changes today's limit in the tray.
+  let settleTimer: NodeJS.Timeout | null = null;
+  const broadcast: Broadcast = (event, payload) => {
+    send(event, payload);
+    if (event !== "budget:changed") return;
+    if (settleTimer) clearTimeout(settleTimer);
+    settleTimer = setTimeout(() => void lookAtChanges(), CHANGE_SETTLE_MS);
+  };
   const store = new BudgetStore();
+  /** The newest operation already seen; -1 until the open database has been looked at. */
+  let seenOperationId = -1;
   let bankSync: MonobankSync | null = null;
   const ownDatabase = join(userData, "bublik.db");
   const backupFolder = join(userData, "backups");
@@ -57,6 +81,8 @@ async function main(): Promise<void> {
     closeDatabase();
     const botDatabase = settings.get().databasePath;
     store.open(demo ? ":memory:" : (botDatabase ?? ownDatabase), userData);
+    seenOperationId = -1;
+    void lastOperationId(store.db).then((id) => (seenOperationId = id));
     if (!demo) {
       // With the bot's database the bot syncs whenever it runs; the app only while it is stopped.
       bankSync = new MonobankSync(store.finance, {
@@ -74,6 +100,68 @@ async function main(): Promise<void> {
   }
   reopenDatabase();
   if (demo) await seedDemo(store.db, store.finance, language());
+
+  // Notifications are kept until clicked or gone: on Windows a dropped one cannot be clicked.
+  const shown = new Set<Notification>();
+  const notify = (notice: Notice, onClick?: () => void) => {
+    if (!Notification.isSupported()) return;
+    const notification = new Notification({ title: notice.title, body: notice.body, icon: iconPath("icon.png") });
+    shown.add(notification);
+    const forget = () => shown.delete(notification);
+    notification.on("click", () => {
+      forget();
+      onClick?.();
+    });
+    notification.on("close", forget);
+    notification.show();
+  };
+
+  async function lookAtChanges(): Promise<void> {
+    try {
+      const lang = language();
+      if (!demo && seenOperationId >= 0) {
+        const { lastId, notices } = await newOperationNotices(
+          store.finance,
+          store.db,
+          seenOperationId,
+          settings.get(),
+          lang
+        );
+        seenOperationId = lastId;
+        for (const notice of notices) {
+          notify(notice, () => {
+            openWindow();
+            send("ui:command", "operations");
+          });
+        }
+      }
+      updateTray();
+    } catch (error) {
+      console.warn(`Looking at new operations failed: ${String(error)}`);
+    }
+  }
+
+  /** The tray's menu in the current language, and today's limit in its tooltip. */
+  function updateTray(): void {
+    if (!tray) return;
+    const lang = language();
+    const texts = MAIN_TEXTS[lang];
+    void buildBudgetSummary(store.finance, lang)
+      .then((summary) => {
+        if (!summary) return null;
+        const left = summary.today.remaining;
+        const amount = formatMoney(Math.abs(left), summary.currency, lang, true);
+        return left >= 0 ? texts.canSpend(amount) : texts.over(amount);
+      })
+      .catch(() => null)
+      .then((status) => tray?.update(texts, status));
+  }
+
+  // Starting with the system only for the installed app: in development it would register Electron itself.
+  const applyLoginItem = () => {
+    if (!app.isPackaged || demo || (process.platform !== "win32" && process.platform !== "darwin")) return;
+    app.setLoginItemSettings({ openAtLogin: settings.get().launchAtLogin, args: ["--hidden"] });
+  };
 
   const applyTheme = () => {
     nativeTheme.themeSource = settings.get().theme;
@@ -93,8 +181,13 @@ async function main(): Promise<void> {
     language,
     demo,
     broadcast,
-    onSettingsChanged: applyTheme,
+    onSettingsChanged: () => {
+      applyTheme();
+      applyLoginItem();
+      updateTray();
+    },
   });
+  applyLoginItem();
   nativeTheme.on("updated", applyTheme);
 
   // The bot keeps writing to a shared database (bank sync, messages): show it as it happens.
@@ -113,17 +206,54 @@ async function main(): Promise<void> {
   }
 
   nativeTheme.themeSource = settings.get().theme;
-  mainWindow = createMainWindow({ dark: nativeTheme.shouldUseDarkColors });
-  mainWindow.on("closed", () => (mainWindow = null));
-
-  app.on("activate", () => {
-    if (mainWindow === null) mainWindow = createMainWindow({ dark: nativeTheme.shouldUseDarkColors });
+  tray = createTray({
+    open: () => openWindow(),
+    addExpense: () => {
+      openWindow();
+      send("ui:command", "addExpense");
+    },
+    quit: () => {
+      quitting = true;
+      app.quit();
+    },
   });
+  updateTray();
+
+  // Closing the window keeps the app in the tray (unless the person turned that off); said once.
+  let toldAboutTray = false;
+  createWindow = (hidden) => {
+    const window = createMainWindow({ dark: nativeTheme.shouldUseDarkColors, hidden });
+    window.on("close", (event) => {
+      if (quitting || !tray || !settings.get().keepInTray) return;
+      event.preventDefault();
+      window.hide();
+      if (!toldAboutTray) {
+        toldAboutTray = true;
+        const texts = MAIN_TEXTS[language()];
+        notify({ title: texts.inTray, body: texts.inTrayBody }, () => openWindow());
+      }
+    });
+    window.on("closed", () => (mainWindow = null));
+    return window;
+  };
+  mainWindow = createWindow(startedHidden);
+
+  app.on("activate", () => openWindow());
+  app.on("before-quit", () => (quitting = true));
   app.on("window-all-closed", () => {
     if (process.platform !== "darwin") app.quit();
   });
   app.on("will-quit", () => {
     bankSync?.stop();
+    tray?.destroy();
     store.close();
   });
+}
+
+let createWindow: ((hidden: boolean) => BrowserWindow) | null = null;
+
+/** Shows the window, making it again if it was closed. */
+function openWindow(): void {
+  if (mainWindow === null && createWindow) mainWindow = createWindow(false);
+  showWindow(mainWindow);
 }
