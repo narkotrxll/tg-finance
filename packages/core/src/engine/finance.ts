@@ -403,6 +403,8 @@ export class FinanceEngine {
       home: { icon: "🏠", key: "category_home" },
       housing_utilities: { icon: "💡", key: "category_housing_utilities" },
       subscriptions: { icon: "📺", key: "category_subscriptions" },
+      pets: { icon: "🐾", key: "category_pets" },
+      shopping: { icon: "🛍", key: "category_shopping" },
       general: { icon: "📦", key: "category_general" },
       saved: { icon: "💎", key: "category_saved" },
       transfers: { icon: "👥", key: "category_transfers" },

@@ -1,4 +1,5 @@
 import type Database from "better-sqlite3";
+import { reclassifyBankHistory } from "./reclassify.js";
 
 export function initDatabaseTables(sqlite: Database.Database): void {
   sqlite.exec(`
@@ -247,4 +248,6 @@ export function initDatabaseTables(sqlite: Database.Database): void {
       WHERE source = 'manual' AND category = 'debt'
         AND (name LIKE 'Кредитний ліміт%' OR name LIKE 'Кредитный лимит%' OR lower(name) LIKE 'credit limit%');
   `);
+
+  reclassifyBankHistory(sqlite);
 }
