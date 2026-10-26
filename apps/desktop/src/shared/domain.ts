@@ -136,6 +136,8 @@ export const OperationSchema = z.object({
   fromBank: z.boolean(),
   card: z.string().nullable(),
   isHold: z.boolean(),
+  /** The monthly bill this payment covers; it then does not count against the daily limit. */
+  billId: z.number().int().nullable(),
 });
 export type Operation = z.infer<typeof OperationSchema>;
 
@@ -154,6 +156,8 @@ export const OperationPageSchema = z.object({
   hasMore: z.boolean(),
   /** Categories a person can pick, with titles in the UI language, in the bot's order. */
   categories: z.array(z.object({ key: z.string(), title: z.string() })),
+  /** Bills a card payment can be linked to (credit limits have no payments of their own). */
+  bills: z.array(z.object({ id: z.number().int(), name: z.string() })),
 });
 export type OperationPage = z.infer<typeof OperationPageSchema>;
 
@@ -179,9 +183,20 @@ export const UpdateOperationInputSchema = z
     id: z.number().int().positive(),
     category: z.string().max(40).optional(),
     kind: z.enum(SETTABLE_OPERATION_KINDS).optional(),
+    /** Link a card payment to a bill, or null for "not a bill". */
+    billId: z.number().int().positive().nullable().optional(),
   })
   .strict();
 export type UpdateOperationInput = z.input<typeof UpdateOperationInputSchema>;
+
+export const UpdateOperationResultSchema = z.object({
+  operation: OperationSchema,
+  /** Operations changed along with this one (the merchant's others, for a new category). */
+  affected: z.number().int(),
+  /** After linking to a bill: whether it became a variable one, and how many earlier payments joined. */
+  link: z.object({ becameVariable: z.boolean(), alsoLinked: z.number().int() }).nullable(),
+});
+export type UpdateOperationResult = z.infer<typeof UpdateOperationResultSchema>;
 
 export const ANALYTICS_PERIODS = ["current", "previous"] as const;
 
@@ -213,3 +228,84 @@ export const AnalyticsSchema = z.object({
   savedByDeclining: cents,
 });
 export type Analytics = z.infer<typeof AnalyticsSchema>;
+
+export const BILL_CATEGORIES = ["housing", "utilities", "sub", "debt"] as const;
+
+export const BillSchema = z.object({
+  id: z.number().int(),
+  name: z.string(),
+  category: z.enum(BILL_CATEGORIES),
+  /** This month's expected amount; for a variable bill, the average of recent months. */
+  amount: cents,
+  /** The amount typed when the bill was added. */
+  typedAmount: cents,
+  variable: z.boolean(),
+  paidAmount: cents,
+  /** Merchants the budget has learned to link to this bill. */
+  learnedMerchants: z.number().int(),
+  dueDay: z.number().int().nullable(),
+  /** "credit_limit" is a used card limit: it shows in the card balance and has no monthly payment. */
+  source: z.enum(["manual", "credit_limit", "installment", "external_bank"]),
+  /** null for a credit limit. */
+  paidThisMonth: z.boolean().nullable(),
+  overdue: z.boolean(),
+  nextDate: z.string(),
+  totalBalance: cents.nullable(),
+});
+export type Bill = z.infer<typeof BillSchema>;
+
+export const GoalSchema = z.object({
+  id: z.number().int(),
+  name: z.string(),
+  target: cents,
+  current: cents,
+  /** A Monobank jar the goal follows: its balance is the goal's progress. */
+  jar: z.string().nullable(),
+  jarId: z.number().int().nullable(),
+});
+export type Goal = z.infer<typeof GoalSchema>;
+
+export const PlansSchema = z.object({
+  /** Soonest first. */
+  bills: z.array(BillSchema),
+  goals: z.array(GoalSchema),
+  jars: z.array(z.object({ id: z.number().int(), name: z.string(), balance: cents, currency: z.string() })),
+});
+export type Plans = z.infer<typeof PlansSchema>;
+
+const amountCents = z.number().int().positive().max(100_000_000_00);
+const name = z.string().trim().min(1).max(60);
+
+export const AddBillInputSchema = z
+  .object({
+    name,
+    amountCents,
+    category: z.enum(BILL_CATEGORIES),
+    dueDay: z.number().int().min(1).max(31),
+  })
+  .strict();
+export type AddBillInput = z.input<typeof AddBillInputSchema>;
+
+export const UpdateBillInputSchema = z
+  .object({
+    id: z.number().int().positive(),
+    variable: z.boolean().optional(),
+    dueDay: z.number().int().min(1).max(31).optional(),
+  })
+  .strict();
+export type UpdateBillInput = z.input<typeof UpdateBillInputSchema>;
+
+export const AddGoalInputSchema = z
+  .object({ name, targetCents: amountCents, jarId: z.number().int().positive().nullable().default(null) })
+  .strict();
+export type AddGoalInput = z.input<typeof AddGoalInputSchema>;
+
+export const UpdateGoalInputSchema = z
+  .object({
+    id: z.number().int().positive(),
+    /** null unlinks the jar. */
+    jarId: z.number().int().positive().nullable().optional(),
+    depositCents: amountCents.optional(),
+  })
+  .strict();
+export type UpdateGoalInput = z.input<typeof UpdateGoalInputSchema>;

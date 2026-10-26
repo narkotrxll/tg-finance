@@ -15,6 +15,7 @@ import type {
   OperationListInput,
   OperationPage,
   UpdateOperationInput,
+  UpdateOperationResult,
 } from "@shared/domain";
 import { AddOperationInputSchema, OperationListInputSchema, UpdateOperationInputSchema } from "@shared/domain";
 import { AppException } from "@shared/errors";
@@ -36,6 +37,7 @@ export function toOperation(tx: Transaction, language: Language): Operation {
     fromBank: tx.source === "monobank",
     card: tx.cardLabel,
     isHold: tx.isHold,
+    billId: tx.obligationId,
   };
 }
 
@@ -60,7 +62,7 @@ export async function listOperations(
   const lang = language as SupportedLanguage;
   const categories = PICKABLE_CATEGORIES.map((key) => ({ key, title: FinanceEngine.getCategoryMeta(key, lang).title }));
   const [profile] = await finance.getAllProfiles();
-  if (!profile) return { items: [], hasMore: false, categories };
+  if (!profile) return { items: [], hasMore: false, categories, bills: [] };
   // One extra row tells whether another page exists.
   const rows = await finance.listTransactions(profile.userId, {
     offset: input.offset,
@@ -73,6 +75,9 @@ export async function listOperations(
     items: rows.slice(0, input.limit).map((tx) => toOperation(tx, language)),
     hasMore: rows.length > input.limit,
     categories,
+    bills: (await finance.getFixedObligations(profile.userId))
+      .filter((o) => o.source !== "credit_limit")
+      .map((o) => ({ id: o.id, name: o.name })),
   };
 }
 
@@ -100,13 +105,14 @@ export async function addOperation(
 
 /**
  * For a bank operation the new category is remembered for the merchant and applied to its other
- * operations too (`affected` says how many); a typed purchase changes alone.
+ * operations too (`affected` says how many); a typed purchase changes alone. Linking a card
+ * payment to a bill teaches the budget the merchant, as in the Mini App.
  */
 export async function updateOperation(
   finance: FinanceService,
   raw: UpdateOperationInput,
   language: Language
-): Promise<{ operation: Operation; affected: number }> {
+): Promise<UpdateOperationResult> {
   const input = UpdateOperationInputSchema.parse(raw);
   let tx = await ownTransaction(finance, input.id);
   let affected = 1;
@@ -120,7 +126,19 @@ export async function updateOperation(
     else await finance.updateTransactionCategory(tx.id, tx.userId, input.category);
     tx = await ownTransaction(finance, input.id);
   }
-  return { operation: toOperation(tx, language), affected };
+  let link: UpdateOperationResult["link"] = null;
+  if (input.billId !== undefined) {
+    if (tx.source !== "monobank") throw new AppException("invalidInput", "Only card payments are linked to bills.");
+    if (input.billId === null) {
+      await finance.bank.unlinkObligation(tx);
+    } else {
+      const linked = await finance.bank.linkObligation(tx, input.billId, true);
+      if (!linked) throw new AppException("notFound", "No such bill.");
+      link = { becameVariable: linked.becameVariable, alsoLinked: linked.alsoLinked };
+    }
+    tx = await ownTransaction(finance, input.id);
+  }
+  return { operation: toOperation(tx, language), affected, link };
 }
 
 export async function deleteOperation(finance: FinanceService, id: number): Promise<void> {

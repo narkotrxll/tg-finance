@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Check, CreditCard, PenLine } from "@lucide/vue";
+import { Check, CreditCard, PenLine, Pin } from "@lucide/vue";
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { SETTABLE_OPERATION_KINDS, type Operation } from "@shared/domain";
@@ -56,8 +56,13 @@ const kind = computed<Kind | null>(() => {
   return value === "expense" || value === "income" || value === "transfer" || value === "savings" ? value : null;
 });
 const showsCategory = computed(() => op.value?.kind === "expense" || op.value?.kind === "refund");
+/** A card payment can cover a monthly bill: then the daily limit does not count it. */
+const linkedBill = computed(() => operations.bills.find((b) => b.id === op.value?.billId) ?? null);
+const offersBills = computed(
+  () => op.value?.fromBank === true && op.value.kind === "expense" && operations.bills.length > 0
+);
 
-async function change(patch: { category?: string; kind?: Kind }): Promise<void> {
+async function change(patch: { category?: string; kind?: Kind; billId?: number | null }): Promise<void> {
   const current = op.value;
   if (!current || busy.value) return;
   busy.value = true;
@@ -66,7 +71,21 @@ async function change(patch: { category?: string; kind?: Kind }): Promise<void> 
   try {
     const result = await operations.update({ id: current.id, ...patch });
     selected.value = result.operation;
-    if (current.fromBank) {
+    if (patch.billId !== undefined) {
+      const bill = operations.bills.find((b) => b.id === patch.billId);
+      note.value = result.link
+        ? [
+            t(result.link.becameVariable ? "operations.linkedVariable" : "operations.linked", {
+              name: bill?.name ?? "",
+            }),
+            result.link.alsoLinked > 0
+              ? t("operations.linkedHistory", { n: result.link.alsoLinked }, result.link.alsoLinked)
+              : "",
+          ]
+            .filter(Boolean)
+            .join(" ")
+        : t("operations.unlinked");
+    } else if (current.fromBank) {
       note.value =
         result.affected > 1
           ? t("operations.alsoChanged", { n: result.affected - 1 }, result.affected - 1)
@@ -154,6 +173,42 @@ async function remove(): Promise<void> {
           :categories="operations.categories"
           :label="$t('operations.category')"
         />
+      </template>
+
+      <template v-if="offersBills">
+        <div
+          v-if="linkedBill"
+          class="mt-5 flex items-center justify-between gap-3 rounded-xl border border-line px-4 py-3"
+        >
+          <div class="flex min-w-0 items-center gap-2 text-[13px]">
+            <Pin class="size-4 shrink-0 text-warning" aria-hidden="true" />
+            <span class="truncate">{{ $t("operations.paysBill", { name: linkedBill.name }) }}</span>
+          </div>
+          <button
+            type="button"
+            :disabled="busy"
+            class="shrink-0 text-[12.5px] font-medium text-text-muted transition-colors hover:text-text disabled:opacity-45"
+            @click="change({ billId: null })"
+          >
+            {{ $t("operations.notThisBill") }}
+          </button>
+        </div>
+        <template v-else>
+          <div class="mt-5 text-[13px] font-medium">{{ $t("operations.isBill") }}</div>
+          <div class="mt-2 flex flex-wrap gap-2">
+            <button
+              v-for="bill in operations.bills"
+              :key="bill.id"
+              type="button"
+              :disabled="busy"
+              class="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line px-3 text-[12.5px] font-medium text-text-muted transition-colors hover:bg-surface-2 hover:text-text disabled:opacity-45"
+              @click="change({ billId: bill.id })"
+            >
+              <Pin class="size-3.5" aria-hidden="true" />
+              {{ bill.name }}
+            </button>
+          </div>
+        </template>
       </template>
 
       <p v-if="note" class="mt-4 flex items-center gap-1.5 text-[12.5px] text-success" role="status">

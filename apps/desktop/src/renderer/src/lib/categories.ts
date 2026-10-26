@@ -63,3 +63,15 @@ export const TONE_CLASSES: Record<CategoryTone, string> = {
   warning: "bg-warning-soft text-warning",
   neutral: "bg-surface-3 text-text-muted",
 };
+
+/** Monthly bills by kind (`BILL_CATEGORIES`). */
+const BILLS: Record<string, { icon: LucideIcon; tone: CategoryTone }> = {
+  housing: { icon: House, tone: "warning" },
+  utilities: { icon: Lightbulb, tone: "info" },
+  sub: { icon: Tv, tone: "accent" },
+  debt: { icon: Landmark, tone: "danger" },
+};
+
+export function billVisual(category: string): { icon: LucideIcon; tone: CategoryTone } {
+  return BILLS[category] ?? { icon: Pin, tone: "neutral" };
+}

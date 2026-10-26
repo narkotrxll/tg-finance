@@ -16,6 +16,9 @@ import { DESKTOP_HOUSEHOLD } from "./setup";
 
 const CURRENCY_LETTERS: Record<number, string> = { 980: "UAH", 840: "USD", 978: "EUR", 985: "PLN", 826: "GBP" };
 
+/** ISO 4217 letters for Monobank's numeric code, or the code itself when it is not a known one. */
+export const currencyLetters = (code: number): string => CURRENCY_LETTERS[code] ?? String(code);
+
 export interface BankContext {
   finance: FinanceService;
   /** The app's scheduler; null when the bot's database is open (or in demo mode). */
@@ -35,7 +38,7 @@ export function toBankAccount(account: MonobankAccount): BankAccount {
     id: account.id,
     name: account.accountName,
     last4: account.maskedPan ? account.maskedPan.slice(-4) : null,
-    currency: CURRENCY_LETTERS[account.currencyCode] ?? String(account.currencyCode),
+    currency: currencyLetters(account.currencyCode),
     balance,
     creditLimit: account.creditLimit,
     isJar: account.isJar,

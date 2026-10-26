@@ -13,6 +13,61 @@ const DAY = 24 * 60 * 60 * 1000;
 /** How far back the made-up history goes: enough for the previous period to have one before it. */
 const HISTORY_DAYS = 90;
 
+type Named = Record<Language, string>;
+
+const BILLS: {
+  name: Named;
+  amount: number;
+  category: "housing" | "utilities" | "sub" | "debt";
+  dueDay: number;
+  paid?: boolean;
+  variable?: boolean;
+  totalBalance?: number;
+}[] = [
+  { name: { uk: "Оренда", ru: "Аренда", en: "Rent" }, amount: 14_000_00, category: "housing", dueDay: 1, paid: true },
+  {
+    name: { uk: "Інтернет", ru: "Интернет", en: "Internet" },
+    amount: 250_00,
+    category: "utilities",
+    dueDay: 5,
+    paid: true,
+  },
+  {
+    name: { uk: "Комуналка", ru: "Коммуналка", en: "Utilities" },
+    amount: 1_850_00,
+    category: "utilities",
+    dueDay: 20,
+    variable: true,
+  },
+  {
+    name: { uk: "Розстрочка за телефон", ru: "Рассрочка за телефон", en: "Phone instalments" },
+    amount: 1_250_00,
+    category: "debt",
+    dueDay: 28,
+    totalBalance: 7_500_00,
+  },
+  {
+    name: { uk: "Кіно й музика", ru: "Кино и музыка", en: "Films and music" },
+    amount: 349_00,
+    category: "sub",
+    dueDay: 30,
+  },
+];
+
+const GOALS: { name: Named; target: number; current: number }[] = [
+  {
+    name: { uk: "Відпустка в Карпатах", ru: "Отпуск в Карпатах", en: "Carpathians trip" },
+    target: 40_000_00,
+    current: 12_500_00,
+  },
+  {
+    name: { uk: "Запас на чорний день", ru: "Запас на чёрный день", en: "Rainy-day fund" },
+    target: 60_000_00,
+    current: 21_000_00,
+  },
+  { name: { uk: "Ноутбук", ru: "Ноутбук", en: "Laptop" }, target: 35_000_00, current: 35_000_00 },
+];
+
 /** Everyday habits behind the history: every `every` days, shifted by `offset`. */
 const HABITS: {
   every: number;
@@ -84,13 +139,27 @@ export async function seedDemo(
     timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "Europe/Kyiv",
     language,
   });
-  await finance.addFixedObligation({
-    userId: DEMO_HOUSEHOLD,
-    name: language === "en" ? "Rent" : "Оренда",
-    amountCents: 14_000_00,
-    category: "housing",
-    dueDayOfMonth: 1,
-  });
+  // Monthly bills: rent and the internet are paid this month, the rest are still ahead
+  for (const bill of BILLS) {
+    const created = await finance.addFixedObligation({
+      userId: DEMO_HOUSEHOLD,
+      name: bill.name[language],
+      amountCents: bill.amount,
+      category: bill.category,
+      dueDayOfMonth: bill.dueDay,
+      totalBalanceCents: bill.totalBalance ?? null,
+    });
+    if (bill.variable) await finance.bank.setObligationAmountMode(DEMO_HOUSEHOLD, created.id, "variable");
+    if (bill.paid) await finance.bank.markObligationPaid(DEMO_HOUSEHOLD, created.id, now);
+  }
+  for (const goal of GOALS) {
+    await finance.createGoal({
+      userId: DEMO_HOUSEHOLD,
+      name: goal.name[language],
+      targetAmountCents: goal.target,
+      initialAmountCents: goal.current,
+    });
+  }
 
   const titles = TITLES[language];
   // Card payments look like the Monobank sync stores them; the rest were typed by hand.

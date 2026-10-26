@@ -9,6 +9,7 @@ const PAGE = 40;
 export const useOperationsStore = defineStore("operations", () => {
   const items = ref<Operation[]>([]);
   const categories = ref<OperationPage["categories"]>([]);
+  const bills = ref<OperationPage["bills"]>([]);
   const hasMore = ref(false);
   const loaded = ref(false);
   const loading = ref(false);
@@ -33,6 +34,7 @@ export const useOperationsStore = defineStore("operations", () => {
       if (id !== request) return;
       items.value = page.items;
       categories.value = page.categories;
+      bills.value = page.bills;
       hasMore.value = page.hasMore;
       loaded.value = true;
     } finally {
@@ -79,6 +81,7 @@ export const useOperationsStore = defineStore("operations", () => {
   return {
     items,
     categories,
+    bills,
     hasMore,
     loaded,
     loading,

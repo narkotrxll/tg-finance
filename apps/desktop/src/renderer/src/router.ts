@@ -8,12 +8,7 @@ export const router = createRouter({
     { path: "/", name: "today", component: TodayView },
     { path: "/operations", name: "operations", component: () => import("./views/OperationsView.vue") },
     { path: "/analytics", name: "analytics", component: () => import("./views/AnalyticsView.vue") },
-    {
-      path: "/plans",
-      name: "plans",
-      component: () => import("./views/ComingSoonView.vue"),
-      props: { page: "plans" },
-    },
+    { path: "/plans", name: "plans", component: () => import("./views/PlansView.vue") },
     { path: "/settings", name: "settings", component: () => import("./views/SettingsView.vue") },
   ],
 });
