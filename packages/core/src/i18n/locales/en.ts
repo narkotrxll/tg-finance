@@ -341,6 +341,8 @@ export const en: TranslationDictionary = {
   category_home: "Home & Living",
   category_housing_utilities: "Utilities & Telecom",
   category_subscriptions: "Subscriptions",
+  category_pets: "Pets",
+  category_shopping: "Online shopping & delivery",
   category_general: "General & Other",
   category_saved: "Saved Capital",
   chart_other: "📦 Other",

@@ -338,6 +338,8 @@ export const uk: TranslationDictionary = {
   category_home: "Дім та побут",
   category_housing_utilities: "Комуналка та зв'язок",
   category_subscriptions: "Підписки",
+  category_pets: "Тварини",
+  category_shopping: "Покупки онлайн і доставка",
   category_general: "Інші витрати",
   category_saved: "Збережено",
   chart_other: "📦 Інше",

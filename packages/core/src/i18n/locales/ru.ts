@@ -340,6 +340,8 @@ export const ru: TranslationDictionary = {
   category_home: "Дом и быт",
   category_housing_utilities: "Коммуналка и связь",
   category_subscriptions: "Подписки",
+  category_pets: "Питомцы",
+  category_shopping: "Покупки онлайн и доставка",
   category_general: "Прочие расходы",
   category_saved: "Сэкономлено",
   chart_other: "📦 Прочее",

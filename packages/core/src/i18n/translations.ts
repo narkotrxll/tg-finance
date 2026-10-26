@@ -324,6 +324,8 @@ export interface TranslationDictionary {
   category_home: string;
   category_housing_utilities: string;
   category_subscriptions: string;
+  category_pets: string;
+  category_shopping: string;
   category_general: string;
   category_saved: string;
   chart_other: string;

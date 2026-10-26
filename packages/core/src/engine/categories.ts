@@ -14,6 +14,8 @@ export const PICKABLE_CATEGORIES = [
   "electronics",
   "entertainment",
   "subscriptions",
+  "shopping",
+  "pets",
   "transfers",
   "loans",
   "general",

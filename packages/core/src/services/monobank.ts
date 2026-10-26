@@ -1,4 +1,5 @@
 import { SupportedLanguage, t } from "../i18n/translations.js";
+import { merchantCategory } from "./merchant_categories.js";
 
 export interface MonobankAccountInfo {
   id: string;
@@ -185,108 +186,9 @@ export class MonobankService {
     return Array.isArray(data) ? data : [];
   }
 
-  /**
-   * Maps ISO 18245 MCC codes and merchant descriptions into our 10 standard categories:
-   * groceries, fun_food, transport, housing_utilities, health, clothes, electronics, subscriptions, entertainment, beauty, home, general.
-   */
+  /** The category of a purchase from its merchant name and MCC; see merchant_categories.ts. */
   public static mapMccToCategory(mcc: number, description: string = ""): string {
-    const desc = description.toLowerCase();
-
-    // 1. Explicit description overrides for clear branded indicators
-    if (
-      /glovo|bolt food|ракет[ае]|mcdonald|kfc|burger|суши|sushi|доминос|domino|пицц|кофейн|кафе|пекарн|шоколад|starbucks|львівські пляцки|арома кава/i.test(
-        desc
-      )
-    ) {
-      return "fun_food";
-    }
-    if (
-      /сільпо|сильпо|атб|atb|варус|varus|ашан|auchan|фора|fora|metro|novus|ноус|eko-market|эко-маркет|таврія|таврия|продукты|продукти|гастроном|маркет|базар|рынок/i.test(
-        desc
-      )
-    ) {
-      return "groceries";
-    }
-    if (
-      /uklon|уклон|uber|убер|bolt|wog|вог|okko|окко|socar|сокар|брсм|авиас|avias|бензин|заправк|парковк|метрополітен|паркинг/i.test(
-        desc
-      )
-    ) {
-      return "transport";
-    }
-    if (/аптек|фарма|med|doctor|лікар|клиник|стоматолог|вітамін|лаборатор|сінево|диле/i.test(desc)) {
-      return "health";
-    }
-    if (/rozetka|розетка|comfy|комфи|foxtrot|фокстрот|алло|allo|citrus|цитрус|moyo|електроник|компьютер/i.test(desc)) {
-      return "electronics";
-    }
-    if (/netflix|spotify|megogo|apple\.com\/bill|google \*|sweet\.tv|youtube|patreon/i.test(desc)) {
-      return "subscriptions";
-    }
-    if (/барбер|barber|стрижк|салон крас|eva|єва|prostor|brocard|брокард|косметик/i.test(desc)) {
-      return "beauty";
-    }
-    if (/епіцентр|эпицентр|jysk|юск|ikea|икеа|леруа|leroy/i.test(desc)) {
-      return "home";
-    }
-
-    // 2. MCC Code categorization
-    // Groceries
-    if ([5411, 5422, 5441, 5451, 5499].includes(mcc)) {
-      return "groceries";
-    }
-
-    // Fun Food & Dining
-    if ([5812, 5813, 5814, 5462].includes(mcc)) {
-      return "fun_food";
-    }
-
-    // Transport & Gas
-    if ([4121, 4111, 4112, 4131, 5541, 5542, 7523, 7542, 5533].includes(mcc)) {
-      return "transport";
-    }
-
-    // Housing & Utilities & Telecom
-    if ([4900, 4814, 4816].includes(mcc)) {
-      return "housing_utilities";
-    }
-
-    // Health & Pharmacies & Clinics
-    if ([5912, 8011, 8021, 8042, 8043, 8062, 8071, 8099].includes(mcc)) {
-      return "health";
-    }
-
-    // Clothes & Shoes
-    if ([5611, 5621, 5631, 5641, 5651, 5661, 5691, 5699].includes(mcc)) {
-      return "clothes";
-    }
-
-    // Electronics & Tech
-    if ([5732, 5734, 5045, 5722].includes(mcc)) {
-      return "electronics";
-    }
-
-    // Subscriptions
-    if ([4899, 5815, 5968].includes(mcc)) {
-      return "subscriptions";
-    }
-
-    // Entertainment, Games & Cinema
-    if ([7832, 7991, 7996, 7997, 7999, 5816].includes(mcc)) {
-      return "entertainment";
-    }
-
-    // Beauty, Salons & Cosmetics
-    if ([7230, 7298, 5977].includes(mcc)) {
-      return "beauty";
-    }
-
-    // Home & Hardware
-    if ([5200, 5211, 5712, 5719].includes(mcc)) {
-      return "home";
-    }
-
-    return "general";
+    return merchantCategory(mcc, description);
   }
 
   /**
