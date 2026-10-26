@@ -5,6 +5,9 @@
 export const INVOKE_CHANNEL_NAMES = [
   "app:getInfo",
   "app:openExternal",
+  "update:state",
+  "update:check",
+  "update:install",
   "settings:get",
   "settings:update",
   "budget:summary",
@@ -39,4 +42,4 @@ export const INVOKE_CHANNEL_NAMES = [
   "backup:restore",
 ] as const;
 
-export const EVENT_CHANNEL_NAMES = ["settings:changed", "budget:changed", "ui:command"] as const;
+export const EVENT_CHANNEL_NAMES = ["settings:changed", "budget:changed", "ui:command", "update:changed"] as const;

@@ -37,6 +37,7 @@ import { addOperation, deleteOperation, listOperations, updateOperation } from "
 import { addBill, addGoal, deleteBill, deleteGoal, getPlans, markBillPaid, updateBill, updateGoal } from "../plans";
 import type { SettingsStore } from "../settings";
 import { assertBotDatabase, createBudget } from "../setup";
+import type { Updater } from "../updater";
 import { isTrustedSender } from "./security";
 
 export interface IpcDependencies {
@@ -54,6 +55,7 @@ export interface IpcDependencies {
   /** The language the UI shows now (the setting, or the system language). */
   language: () => Language;
   demo: boolean;
+  updater: Updater;
   broadcast: Broadcast;
   onSettingsChanged: () => void;
 }
@@ -94,6 +96,12 @@ export function registerIpc(deps: IpcDependencies): void {
     systemLanguages: app.getPreferredSystemLanguages(),
     demo: deps.demo,
   }));
+  handle("update:state", () => deps.updater.current);
+  handle("update:check", () => deps.updater.check());
+  handle("update:install", () => {
+    deps.updater.install();
+    return { ok: true as const };
+  });
   handle("app:openExternal", async (link) => {
     await shell.openExternal(EXTERNAL_LINKS[link]);
     return { ok: true as const };

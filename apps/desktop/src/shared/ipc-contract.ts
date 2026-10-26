@@ -33,6 +33,7 @@ import {
   SetCategoryLimitInputSchema,
   SettingsSchema,
   UpdateBillInputSchema,
+  UpdateStateSchema,
   UpdateGoalInputSchema,
   UpdateOperationInputSchema,
   UpdateOperationResultSchema,
@@ -53,6 +54,11 @@ const externalLinks = Object.keys(EXTERNAL_LINKS) as [ExternalLink, ...ExternalL
 export const invokeContract = {
   "app:getInfo": { input: none, output: AppInfoSchema },
   "app:openExternal": { input: z.enum(externalLinks), output: ok },
+  "update:state": { input: none, output: UpdateStateSchema },
+  /** Looks for a new version now; one found downloads by itself. */
+  "update:check": { input: none, output: UpdateStateSchema },
+  /** Restarts into the downloaded version. */
+  "update:install": { input: none, output: ok },
 
   "settings:get": { input: none, output: SettingsSchema },
   "settings:update": { input: SettingsPatchSchema, output: SettingsSchema },
@@ -131,6 +137,7 @@ export const eventContract = {
   "budget:changed": z.undefined(),
   /** Something picked outside the page (the tray menu, a notification) for the page to do. */
   "ui:command": z.enum(["addExpense", "operations"]),
+  "update:changed": UpdateStateSchema,
 } as const;
 
 export type InvokeChannel = keyof typeof invokeContract;

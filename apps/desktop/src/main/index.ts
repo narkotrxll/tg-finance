@@ -19,6 +19,7 @@ import { iconPath } from "./paths";
 import { SettingsStore } from "./settings";
 import { MAIN_TEXTS } from "./texts";
 import { createTray, type AppTray } from "./tray";
+import { Updater } from "./updater";
 import { createMainWindow, showWindow, titleBarColors } from "./window";
 
 /** Made-up data in memory, for development and screenshots. Never in the packaged app. */
@@ -170,6 +171,19 @@ async function main(): Promise<void> {
     }
   };
 
+  // Only the installed app updates itself: on Windows, and on Linux as an AppImage.
+  const canUpdate =
+    app.isPackaged &&
+    !demo &&
+    (process.platform === "win32" || (process.platform === "linux" && !!process.env["APPIMAGE"]));
+  const updater = new Updater(canUpdate, {
+    changed: (state) => send("update:changed", state),
+    ready: (version) => {
+      const texts = MAIN_TEXTS[language()];
+      notify({ title: texts.updateReady(version), body: texts.updateReadyBody }, () => openWindow());
+    },
+  });
+
   registerIpc({
     store,
     bank: () => ({ finance: store.finance, sync: bankSync, sharedWithBot: settings.get().databasePath !== null }),
@@ -180,6 +194,7 @@ async function main(): Promise<void> {
     backups: { folder: backupFolder, ownDatabase },
     language,
     demo,
+    updater,
     broadcast,
     onSettingsChanged: () => {
       applyTheme();
@@ -237,6 +252,7 @@ async function main(): Promise<void> {
     return window;
   };
   mainWindow = createWindow(startedHidden);
+  updater.start();
 
   app.on("activate", () => openWindow());
   app.on("before-quit", () => (quitting = true));
