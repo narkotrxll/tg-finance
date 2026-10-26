@@ -66,6 +66,16 @@ export const AppInfoSchema = z.object({
 });
 export type AppInfo = z.infer<typeof AppInfoSchema>;
 
+export const UpdateStateSchema = z.object({
+  /** "unavailable": a build that cannot update itself (development, demo, macOS without signing). */
+  status: z.enum(["unavailable", "idle", "checking", "upToDate", "downloading", "ready", "failed"]),
+  /** The new version, while it downloads and once it is ready. */
+  version: z.string().nullable(),
+  percent: z.number().nullable(),
+  checkedAt: z.string().nullable(),
+});
+export type UpdateState = z.infer<typeof UpdateStateSchema>;
+
 const cents = z.number().int();
 
 export const RecentOperationSchema = z.object({

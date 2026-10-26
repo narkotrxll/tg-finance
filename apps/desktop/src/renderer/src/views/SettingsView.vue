@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArchiveRestore, Bot, Bug, Code, Database, DatabaseBackup, FolderOpen } from "@lucide/vue";
+import { ArchiveRestore, Bot, Bug, Code, Database, DatabaseBackup, FolderOpen, RefreshCw } from "@lucide/vue";
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import type { BackupFile, BackupState, Language, Settings } from "@shared/domain";
@@ -50,6 +50,27 @@ const launchAtLogin = toggle("launchAtLogin");
 const keepInTray = toggle("keepInTray");
 // The system starts the app at login on Windows and macOS.
 const canLaunchAtLogin = computed(() => app.info?.platform === "win32" || app.info?.platform === "darwin");
+
+// The app's own updates: what the updater is doing, in a word.
+const update = computed(() => app.update);
+const updateText = computed(() => {
+  const state = update.value;
+  if (!state) return null;
+  switch (state.status) {
+    case "checking":
+      return t("settings.updateChecking");
+    case "upToDate":
+      return t("settings.updateUpToDate");
+    case "downloading":
+      return t("settings.updateDownloading", { version: state.version, percent: state.percent ?? 0 });
+    case "ready":
+      return t("settings.updateReady", { version: state.version });
+    case "failed":
+      return t("settings.updateFailed");
+    default:
+      return null;
+  }
+});
 
 // Where the budget lives: the app's own file, or the bot's finance.db shared with it.
 const botDatabase = computed(() => settings.settings.databasePath);
@@ -275,7 +296,33 @@ async function changeDatabase(action: () => Promise<unknown>): Promise<void> {
           <div v-if="app.info" class="text-[12.5px] text-text-muted">
             {{ $t("settings.version", { version: app.info.version }) }} · Electron {{ app.info.electron }}
           </div>
+          <div
+            v-if="updateText"
+            class="mt-0.5 text-[12px]"
+            :class="update?.status === 'ready' ? 'font-medium text-accent-text' : 'text-text-faint'"
+            role="status"
+          >
+            {{ updateText }}
+          </div>
         </div>
+        <button
+          v-if="update?.status === 'ready'"
+          type="button"
+          class="inline-flex h-8 items-center gap-1.5 rounded-lg bg-accent px-3 text-[12.5px] font-semibold text-on-accent transition-colors hover:bg-accent-hover"
+          @click="call('update:install')"
+        >
+          {{ $t("settings.updateInstall") }}
+        </button>
+        <button
+          v-else-if="update && update.status !== 'unavailable'"
+          type="button"
+          :disabled="update.status === 'checking' || update.status === 'downloading'"
+          class="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line px-3 text-[12.5px] font-medium text-text-muted transition-colors hover:bg-surface-2 hover:text-text disabled:opacity-45"
+          @click="app.checkForUpdate().catch(() => {})"
+        >
+          <RefreshCw class="size-3.5" :class="update.status === 'checking' ? 'animate-spin' : ''" aria-hidden="true" />
+          {{ $t("settings.updateCheck") }}
+        </button>
         <button
           type="button"
           class="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line px-3 text-[12.5px] font-medium text-text-muted transition-colors hover:bg-surface-2 hover:text-text"

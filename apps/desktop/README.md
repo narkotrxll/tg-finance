@@ -38,6 +38,17 @@ Every CI run builds a Windows installer: open the run under **Actions**, then do
 **Bublik-Setup-windows** at the bottom. It is not code-signed yet, so Windows SmartScreen may
 say *"Windows protected your PC"*: click **More info → Run anyway**.
 
+## Release a version
+
+1. Raise `version` in `apps/desktop/package.json` (and its lockfile: `npm version 0.2.0 --no-git-tag-version`).
+2. Merge it, then tag that commit `v0.2.0` and push the tag.
+
+The **Release** workflow builds the installer and publishes it as a GitHub Release with
+`latest.yml`. Installed apps look there a little after they start and every six hours: the new
+version downloads by itself and installs when the app quits, or at once from Settings. The
+repository has to be public for that; while it is private, the check fails quietly and Settings
+says so.
+
 ## How it is put together
 
 ```

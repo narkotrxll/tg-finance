@@ -15,6 +15,8 @@ export interface MainTexts {
   manyBody: string;
   inTray: string;
   inTrayBody: string;
+  updateReady: (version: string) => string;
+  updateReadyBody: string;
 }
 
 const plural = (n: number, forms: [string, string, string]) => {
@@ -39,6 +41,8 @@ export const MAIN_TEXTS: Record<Language, MainTexts> = {
     manyBody: "Подивіться їх в «Операціях».",
     inTray: "Бублик працює в треї",
     inTrayBody: "Картки й далі оновлюються. Вийти можна з меню значка в треї.",
+    updateReady: (version) => `Бублик ${version} завантажено`,
+    updateReadyBody: "Нова версія встановиться, коли ви закриєте програму. Або перезапустіть її в налаштуваннях.",
   },
   ru: {
     appName: "Бублик",
@@ -53,6 +57,8 @@ export const MAIN_TEXTS: Record<Language, MainTexts> = {
     manyBody: "Посмотрите их в «Операциях».",
     inTray: "Бублик работает в трее",
     inTrayBody: "Карты продолжают обновляться. Выйти можно из меню значка в трее.",
+    updateReady: (version) => `Бублик ${version} скачан`,
+    updateReadyBody: "Новая версия установится, когда вы закроете программу. Или перезапустите её в настройках.",
   },
   en: {
     appName: "Bublik",
@@ -67,5 +73,7 @@ export const MAIN_TEXTS: Record<Language, MainTexts> = {
     manyBody: "See them in Operations.",
     inTray: "Bublik is still running in the tray",
     inTrayBody: "Cards keep updating. Quit from the tray icon's menu.",
+    updateReady: (version) => `Bublik ${version} is downloaded`,
+    updateReadyBody: "The new version installs when you quit the app, or restart it from Settings.",
   },
 };
