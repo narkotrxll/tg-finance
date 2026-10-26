@@ -25,7 +25,7 @@ const labelEvery = computed(() => Math.max(1, Math.ceil(props.days.length / 5)))
 const showsLabel = (index: number) =>
   index === props.days.length - 1 ||
   (index % labelEvery.value === 0 && props.days.length - 1 - index >= labelEvery.value / 2);
-const isWeekend = (day: string) => [0, 6].includes(parseDay(day).getDay());
+const isWeekend = (day: string) => day.length === 10 && [0, 6].includes(parseDay(day).getDay());
 
 const active = ref<number | null>(null);
 const activeDay = computed(() => (active.value === null ? null : (props.days[active.value] ?? null)));

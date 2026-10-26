@@ -414,6 +414,8 @@ export const en: TranslationDictionary = {
   bank_notify_savings_in: "🫙 *From savings* · +{amount}\n{merchant}",
   bank_notify_obligation: "📌 Planned bill: *{name}* — does not reduce the daily limit",
   bank_notify_remaining: "Left for today: *{remaining}* of {limit}",
+  bank_notify_category_limit: "🎯 {category}: {spent} of {limit} this period",
+  bank_notify_category_over: "⚠️ The {category} limit is passed by *{over}*: {spent} of {limit}",
   bank_notify_over_limit: "⚠️ Today's limit is exceeded by *{over}* — the next days get a bit tighter.",
   mono_catchup_summary: "🔄 While the bot was off, *{count}* card operations were loaded. The limit is recalculated.",
   btn_back: "⬅️ Back",

@@ -1,12 +1,24 @@
 <script setup lang="ts">
-import { ArrowDown, ArrowUp, CalendarDays, ChartPie, Gem, Receipt, Store, Users } from "@lucide/vue";
-import { computed, onMounted } from "vue";
+import {
+  ArrowDown,
+  ArrowUp,
+  CalendarDays,
+  ChartPie,
+  ChevronRight,
+  Gauge,
+  Gem,
+  Receipt,
+  Store,
+  Users,
+} from "@lucide/vue";
+import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
-import { ANALYTICS_PERIODS, type Analytics } from "@shared/domain";
+import type { Analytics, AnalyticsRange } from "@shared/domain";
+import CategoryLimitsDialog from "../components/CategoryLimitsDialog.vue";
 import DailyChart from "../components/DailyChart.vue";
 import PageHeader from "../components/PageHeader.vue";
+import PeriodPicker from "../components/PeriodPicker.vue";
 import StatCard from "../components/StatCard.vue";
-import UiSegmented from "../components/UiSegmented.vue";
 import { categoryVisual, TONE_CLASSES } from "../lib/categories";
 import { formatDateRange, formatMoney } from "../lib/format";
 import { useAnalyticsStore } from "../stores/analytics";
@@ -24,11 +36,11 @@ const lang = computed(() => settings.language);
 const currency = computed(() => budget.summary?.currency ?? "UAH");
 const money = (cents: number, whole = false) => formatMoney(cents, currency.value, lang.value, whole);
 
-const periods = computed(() => ANALYTICS_PERIODS.map((value) => ({ value, label: t(`analytics.periods.${value}`) })));
-const period = computed({
-  get: () => analytics.period,
-  set: (value: Analytics["period"]) => void analytics.show(value).catch(() => {}),
+const range = computed({
+  get: () => analytics.range,
+  set: (value: AnalyticsRange) => void analytics.show(value).catch(() => {}),
 });
+const limitsOpen = ref(false);
 
 /** Whole percent change from the period before; null when there is nothing to compare with. */
 function change(now: number, before: number): number | null {
@@ -41,6 +53,9 @@ const perDay = computed(() => {
   return days > 0 ? Math.round(r.value!.daily.reduce((sum, d) => sum + d.amount, 0) / days) : 0;
 });
 const maxCategory = computed(() => Math.max(1, ...(r.value?.categories.map((c) => c.amount) ?? [])));
+/** A category with a limit fills its bar against the limit; the others against the biggest one. */
+const barShare = (c: Analytics["categories"][number]) =>
+  Math.min(1, c.limit ? c.amount / c.limit : c.amount / maxCategory.value);
 const showsMembers = computed(() => (r.value?.members.length ?? 0) > 1);
 const memberName = (m: Analytics["members"][number], index: number) =>
   m.name ?? (m.owner ? t("analytics.owner") : t("analytics.member", { n: index + 1 }));
@@ -52,7 +67,15 @@ const memberName = (m: Analytics["members"][number], index: number) =>
       :title="$t('nav.analytics')"
       :subtitle="r && analytics.loaded ? formatDateRange(r.from, r.to, lang) : undefined"
     >
-      <UiSegmented v-model="period" :options="periods" :label="$t('analytics.periodLabel')" />
+      <button
+        type="button"
+        class="inline-flex h-9 items-center gap-1.5 rounded-lg border border-line bg-surface px-3 text-[13px] font-medium text-text transition-colors hover:bg-surface-2"
+        @click="limitsOpen = true"
+      >
+        <Gauge class="size-4 text-text-faint" aria-hidden="true" />
+        {{ $t("analytics.limits") }}
+      </button>
+      <PeriodPicker v-model="range" :language="lang" />
     </PageHeader>
 
     <!-- Loading: the layout's shape -->
@@ -133,14 +156,21 @@ const memberName = (m: Analytics["members"][number], index: number) =>
         v-if="r.total === 0"
         class="rise-in mt-4 rounded-2xl border border-line bg-surface px-8 py-12 text-center text-[13.5px] text-text-muted"
       >
-        {{ r.period === "current" ? $t("analytics.emptyCurrent") : $t("analytics.emptyPrevious") }}
+        {{ r.period === "current" ? $t("analytics.emptyCurrent") : $t("analytics.emptyRange") }}
       </div>
 
       <template v-else>
         <section class="rise-in mt-4 rounded-2xl border border-line bg-surface px-5 pt-4 pb-3" style="--stagger: 3">
-          <h2 class="text-[13.5px] font-semibold">{{ $t("analytics.byDay") }}</h2>
+          <h2 class="text-[13.5px] font-semibold">
+            {{ r.step === "month" ? $t("analytics.byMonth") : $t("analytics.byDay") }}
+          </h2>
           <p class="mt-0.5 mb-5 text-[12px] text-text-faint">{{ $t("analytics.byDayHint") }}</p>
-          <DailyChart :days="r.daily" :limit="r.dailyLimit" :currency="currency" :language="lang" />
+          <DailyChart
+            :days="r.daily"
+            :limit="r.step === 'day' ? r.dailyLimit : null"
+            :currency="currency"
+            :language="lang"
+          />
         </section>
 
         <div class="mt-4 grid grid-cols-[minmax(0,7fr)_minmax(0,5fr)] items-start gap-4">
@@ -148,8 +178,11 @@ const memberName = (m: Analytics["members"][number], index: number) =>
           <section class="rise-in rounded-2xl border border-line bg-surface" style="--stagger: 4">
             <h2 class="px-5 pt-4 pb-2 text-[13.5px] font-semibold">{{ $t("analytics.byCategory") }}</h2>
             <ul class="pb-2">
-              <li v-for="c in r.categories" :key="c.category" class="px-5 py-2.5">
-                <div class="flex items-center gap-3">
+              <li v-for="c in r.categories" :key="c.category">
+                <RouterLink
+                  :to="`/analytics/${c.category}`"
+                  class="group flex items-center gap-3 px-5 py-2.5 transition-colors duration-150 hover:bg-surface-2/60"
+                >
                   <div
                     class="grid size-8 shrink-0 place-items-center rounded-lg"
                     :class="TONE_CLASSES[categoryVisual(c.category).tone]"
@@ -162,12 +195,16 @@ const memberName = (m: Analytics["members"][number], index: number) =>
                       <span class="tabular shrink-0 text-[12px] text-text-faint">{{ c.share }}%</span>
                       <span class="flex-1" />
                       <span class="tabular shrink-0 text-[13px] font-semibold">{{ money(c.amount, true) }}</span>
+                      <span v-if="c.limit" class="tabular shrink-0 text-[12px] text-text-faint">
+                        {{ $t("analytics.ofLimit", { amount: money(c.limit, true) }) }}
+                      </span>
                     </div>
                     <div class="mt-1.5 flex items-center gap-3">
                       <div class="h-1.5 flex-1 overflow-hidden rounded-full bg-surface-3">
                         <div
-                          class="category-bar h-full rounded-full bg-accent"
-                          :style="{ width: `${(c.amount / maxCategory) * 100}%` }"
+                          class="category-bar h-full rounded-full"
+                          :class="c.limit && c.amount > c.limit ? 'bg-danger' : 'bg-accent'"
+                          :style="{ width: `${barShare(c) * 100}%` }"
                         />
                       </div>
                       <span
@@ -187,11 +224,15 @@ const memberName = (m: Analytics["members"][number], index: number) =>
                         {{ Math.abs(change(c.amount, c.previous)!) }}%
                       </span>
                       <span v-else class="w-14 shrink-0 text-right text-[11.5px] text-text-faint">
-                        {{ $t("analytics.new") }}
+                        {{ c.amount > 0 ? $t("analytics.new") : "" }}
                       </span>
                     </div>
                   </div>
-                </div>
+                  <ChevronRight
+                    class="size-4 shrink-0 text-text-faint opacity-0 transition-opacity group-hover:opacity-100"
+                    aria-hidden="true"
+                  />
+                </RouterLink>
               </li>
             </ul>
           </section>
@@ -246,6 +287,7 @@ const memberName = (m: Analytics["members"][number], index: number) =>
         </div>
       </template>
     </template>
+    <CategoryLimitsDialog v-model:open="limitsOpen" />
   </div>
 </template>
 

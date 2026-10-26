@@ -20,7 +20,7 @@ import {
   type InvokeOutput,
   type IpcResult,
 } from "@shared/ipc-contract";
-import { buildAnalytics } from "../analytics";
+import { buildAnalytics, buildCategoryReport, getCategoryLimits, setCategoryLimit } from "../analytics";
 import {
   backupState,
   copyName,
@@ -158,7 +158,16 @@ export function registerIpc(deps: IpcDependencies): void {
     return { ok: true as const };
   });
 
-  handle("analytics:report", (period) => buildAnalytics(store.finance, period, deps.language()));
+  handle("analytics:report", (range) => buildAnalytics(store.finance, range, deps.language()));
+  handle("analytics:category", ({ category, range }) =>
+    buildCategoryReport(store.finance, category, range, deps.language())
+  );
+  handle("analytics:limits", () => getCategoryLimits(store.finance, deps.language()));
+  handle("analytics:setLimit", async ({ category, amountCents }) => {
+    await setCategoryLimit(store.finance, category, amountCents);
+    deps.broadcast("budget:changed", undefined);
+    return { ok: true as const };
+  });
 
   handle("plans:get", () => getPlans(store.finance));
   /** Bills and goals change what the budget reserves, so every change refreshes the summary too. */

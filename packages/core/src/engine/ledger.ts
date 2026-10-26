@@ -46,24 +46,31 @@ export function sumSpending(txs: LedgerTx[], discretionaryOnly = true): number {
  */
 export function spendingByCategory(txs: LedgerTx[]): Map<string, number> {
   const totals = new Map<string, number>();
-  const add = (category: string, amount: number) => {
-    if (amount !== 0) totals.set(category, (totals.get(category) || 0) + amount);
-  };
   for (const tx of txs) {
-    if (!isCounted(tx)) continue;
-    // A card payment of a fixed bill (rent paid by transfer...) is shown as a bill, not as its merchant
-    const category = tx.obligationId ? "bills" : tx.category || "general";
-    if (tx.kind === "expense") {
-      add(category, tx.amount);
-      if (tx.cashCovered) add("cash", -tx.cashCovered);
-    } else if (tx.kind === "cash_withdrawal") {
-      add("cash", tx.amount);
-    } else if (tx.kind === "refund") {
-      add(category, -tx.amount);
+    for (const [category, amount] of categoryShares(tx)) {
+      if (amount !== 0) totals.set(category, (totals.get(category) || 0) + amount);
     }
   }
   for (const [category, amount] of totals) {
     if (amount <= 0) totals.delete(category);
   }
   return totals;
+}
+
+/** What one transaction adds to each category (negative for a refund, or cash it used up). */
+export function categoryShares(tx: LedgerTx): [string, number][] {
+  if (!isCounted(tx)) return [];
+  // A card payment of a fixed bill (rent paid by transfer...) is shown as a bill, not as its merchant
+  const category = tx.obligationId ? "bills" : tx.category || "general";
+  if (tx.kind === "expense") {
+    return tx.cashCovered
+      ? [
+          [category, tx.amount],
+          ["cash", -tx.cashCovered],
+        ]
+      : [[category, tx.amount]];
+  }
+  if (tx.kind === "cash_withdrawal") return [["cash", tx.amount]];
+  if (tx.kind === "refund") return [[category, -tx.amount]];
+  return [];
 }
