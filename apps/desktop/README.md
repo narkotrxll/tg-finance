@@ -83,5 +83,11 @@ src/
   and savings goals that can follow a Monobank jar. A card payment can be linked to a bill from its
   operation, as in the Mini App: the merchant is learned and next months' payments count by
   themselves.
+- **Tray and notifications.** Closing the window leaves the app in the tray (Settings can turn
+  that off), so cards keep updating. A desktop notification comes for each fresh card payment or
+  money coming in, whoever synced it (`src/main/notifier.ts` watches new rows, not the sync), with
+  today's limit and a category close to its limit; history a new card brings stays quiet. With
+  "Start with Windows" the installed app registers itself at login with `--hidden` and starts in
+  the tray.
 - **Motion.** Transitions are short and ease out; everything respects the system's reduced
   motion setting.
