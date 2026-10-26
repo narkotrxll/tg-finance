@@ -63,13 +63,27 @@ export function encryptSecret(plain: string): string {
  * Returns null when the value was encrypted with a different key.
  */
 export function decryptSecret(value: string): string | null {
+  return decryptWith(value, getKey());
+}
+
+/**
+ * Re-encrypts a value written with another installation's key (the contents of its key file)
+ * under the active key, e.g. when one database is imported into another. Returns null when
+ * that key cannot open the value; plain values are simply encrypted.
+ */
+export function reencryptSecret(value: string, fromSecret: string): string | null {
+  const plain = decryptWith(value, createHash("sha256").update(fromSecret.trim(), "utf8").digest());
+  return plain === null ? null : encryptSecret(plain);
+}
+
+function decryptWith(value: string, key: Buffer): string | null {
   if (!isEncryptedSecret(value)) return value;
   try {
     const raw = Buffer.from(value.slice(PREFIX.length), "base64");
     const iv = raw.subarray(0, IV_LENGTH);
     const tag = raw.subarray(IV_LENGTH, IV_LENGTH + TAG_LENGTH);
     const data = raw.subarray(IV_LENGTH + TAG_LENGTH);
-    const decipher = createDecipheriv("aes-256-gcm", getKey(), iv);
+    const decipher = createDecipheriv("aes-256-gcm", key, iv);
     decipher.setAuthTag(tag);
     return Buffer.concat([decipher.update(data), decipher.final()]).toString("utf8");
   } catch {

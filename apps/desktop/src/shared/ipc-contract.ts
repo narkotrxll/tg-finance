@@ -16,6 +16,8 @@ import {
   ANALYTICS_PERIODS,
   AnalyticsSchema,
   AppInfoSchema,
+  BackupFileSchema,
+  BackupStateSchema,
   BankStateSchema,
   BudgetSummarySchema,
   CreateBudgetInputSchema,
@@ -95,6 +97,19 @@ export const invokeContract = {
   /** Link or unlink a jar, or put money aside towards the goal. */
   "plans:updateGoal": { input: UpdateGoalInputSchema, output: ok },
   "plans:deleteGoal": { input: z.number().int().positive(), output: ok },
+
+  "backup:state": { input: none, output: BackupStateSchema },
+  /** A copy of the open database wherever the person saves it; false when the dialog is cancelled. */
+  "backup:save": { input: none, output: z.object({ saved: z.boolean(), name: z.string().nullable() }) },
+  /** Shows the daily copies, or the copy saved last, in the system file manager. */
+  "backup:reveal": { input: z.enum(["daily", "saved"]), output: ok },
+  /**
+   * Picks a file to restore in a file dialog and describes it (null when cancelled). The main
+   * process remembers the file; `backup:restore` then replaces the data with it.
+   */
+  "backup:pick": { input: none, output: BackupFileSchema.nullable() },
+  /** Replaces the app's own database with the picked file, after a safety copy of the current one. */
+  "backup:restore": { input: none, output: ok },
 } as const;
 
 export const eventContract = {

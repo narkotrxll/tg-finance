@@ -5,6 +5,8 @@
  * with the channel's Zod schema, (3) the handler runs, (4) the result is wrapped as
  * `{ ok, data }` / `{ ok: false, error: { code, message } }` so error codes survive IPC.
  */
+import { mkdirSync } from "node:fs";
+import { basename, join } from "node:path";
 import { app, dialog, ipcMain, shell, type BrowserWindow } from "electron";
 import type { z } from "zod";
 import type { Language } from "@shared/domain";
@@ -19,6 +21,15 @@ import {
   type IpcResult,
 } from "@shared/ipc-contract";
 import { buildAnalytics } from "../analytics";
+import {
+  backupState,
+  copyName,
+  inspectBackup,
+  prepareRestore,
+  replaceDatabase,
+  saveCopy,
+  writeSafetyCopy,
+} from "../backup";
 import { bankState, connectMonobank, removeBankAccount, syncNow, type BankContext } from "../bank";
 import { buildBudgetSummary } from "../budget";
 import type { BudgetStore } from "../budget-store";
@@ -36,6 +47,10 @@ export interface IpcDependencies {
   getWindow: () => BrowserWindow | null;
   /** Opens the database the settings point at (the bot's file or the app's own). */
   reopenDatabase: () => void;
+  /** Stops the bank sync and closes the database, before a restore puts another file in its place. */
+  closeDatabase: () => void;
+  /** The folder of daily copies, and the app's own database file that a restore replaces. */
+  backups: { folder: string; ownDatabase: string };
   /** The language the UI shows now (the setting, or the system language). */
   language: () => Language;
   demo: boolean;
@@ -48,6 +63,9 @@ type Handler<C extends InvokeChannel> = (input: ParsedInput<C>) => Promise<Invok
 
 export function registerIpc(deps: IpcDependencies): void {
   const { store, settings } = deps;
+  /** The file picked by `backup:pick`, waiting for the person to confirm. */
+  let pickedBackup: string | null = null;
+  let savedCopy: string | null = null;
 
   function handle<C extends InvokeChannel>(channel: C, handler: Handler<C>): void {
     ipcMain.handle(channel, async (event, raw: unknown): Promise<IpcResult<InvokeOutput<C>>> => {
@@ -98,14 +116,8 @@ export function registerIpc(deps: IpcDependencies): void {
   });
   handle("setup:connectBotDatabase", async () => {
     if (deps.demo) throw new AppException("demoMode", "Demo data cannot be replaced.");
-    const window = deps.getWindow();
-    const options = {
-      properties: ["openFile" as const],
-      filters: [{ name: "SQLite", extensions: ["db", "sqlite", "sqlite3"] }],
-    };
-    const result = window ? await dialog.showOpenDialog(window, options) : await dialog.showOpenDialog(options);
-    const filePath = result.filePaths[0];
-    if (result.canceled || filePath === undefined) return { connected: false };
+    const filePath = await pickDatabaseFile();
+    if (filePath === null) return { connected: false };
     assertBotDatabase(filePath);
     const previous = settings.get().databasePath;
     await settings.update({ databasePath: filePath });
@@ -163,6 +175,60 @@ export function registerIpc(deps: IpcDependencies): void {
   handle("plans:updateGoal", (input) => changed(updateGoal(store.finance, input)));
   handle("plans:deleteGoal", (id) => changed(deleteGoal(store.finance, id)));
 
+  const restoreAllowed = () => !deps.demo && settings.get().databasePath === null;
+  handle("backup:state", () =>
+    backupState(deps.backups.folder, { automatic: !deps.demo, canRestore: restoreAllowed() })
+  );
+  // Saving works in demo mode too: a file of made-up data is handy for trying a restore.
+  handle("backup:save", async () => {
+    const window = deps.getWindow();
+    const options = {
+      defaultPath: join(app.getPath("documents"), copyName(new Date())),
+      filters: [{ name: "Bublik", extensions: ["db"] }],
+    };
+    const result = window ? await dialog.showSaveDialog(window, options) : await dialog.showSaveDialog(options);
+    if (result.canceled || !result.filePath) return { saved: false, name: null };
+    await saveCopy(store, result.filePath);
+    savedCopy = result.filePath;
+    return { saved: true, name: basename(result.filePath) };
+  });
+  handle("backup:reveal", async (which) => {
+    if (which === "saved" && savedCopy !== null) {
+      shell.showItemInFolder(savedCopy);
+    } else {
+      mkdirSync(deps.backups.folder, { recursive: true });
+      const failure = await shell.openPath(deps.backups.folder);
+      if (failure) throw new AppException("internalError", failure);
+    }
+    return { ok: true as const };
+  });
+  handle("backup:pick", async () => {
+    if (!restoreAllowed()) throw restoreRefused();
+    const filePath = await pickDatabaseFile(deps.backups.folder);
+    if (filePath === null) return null;
+    const info = inspectBackup(filePath);
+    pickedBackup = filePath;
+    return info;
+  });
+  handle("backup:restore", async () => {
+    if (!restoreAllowed()) throw restoreRefused();
+    if (pickedBackup === null) throw new AppException("notFound", "No file was picked.");
+    const source = pickedBackup;
+    const work = `${deps.backups.ownDatabase}.restore`;
+    await prepareRestore(source, work);
+    await writeSafetyCopy(store, deps.backups.folder);
+    deps.closeDatabase();
+    try {
+      replaceDatabase(work, deps.backups.ownDatabase);
+    } finally {
+      // Whether or not the file was swapped, the app keeps working on its own database.
+      deps.reopenDatabase();
+    }
+    pickedBackup = null;
+    deps.broadcast("budget:changed", undefined);
+    return { ok: true as const };
+  });
+
   handle("bank:state", () => bankState(deps.bank()));
   handle("bank:connectMonobank", async (token) => {
     if (deps.demo) throw new AppException("demoMode", "Demo data has no real cards.");
@@ -180,6 +246,25 @@ export function registerIpc(deps: IpcDependencies): void {
     if (result.imported > 0) deps.broadcast("budget:changed", undefined);
     return result;
   });
+
+  /** A database file picked in the system dialog, or null when it was cancelled. */
+  async function pickDatabaseFile(defaultPath?: string): Promise<string | null> {
+    const window = deps.getWindow();
+    const options = {
+      defaultPath,
+      properties: ["openFile" as const],
+      filters: [{ name: "SQLite", extensions: ["db", "sqlite", "sqlite3"] }],
+    };
+    const result = window ? await dialog.showOpenDialog(window, options) : await dialog.showOpenDialog(options);
+    const filePath = result.filePaths[0];
+    return result.canceled || filePath === undefined ? null : filePath;
+  }
+
+  function restoreRefused(): AppException {
+    return deps.demo
+      ? new AppException("demoMode", "Demo data cannot be replaced.")
+      : new AppException("restoreBotDatabase", "Disconnect the bot's database before restoring.");
+  }
 }
 
 export type Broadcast = <E extends EventChannel>(event: E, payload: EventPayload<E>) => void;

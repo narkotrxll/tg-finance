@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { app, nativeTheme, type BrowserWindow } from "electron";
 import { MonobankSync } from "@bublik/core/services/monobank_sync.js";
 import { resolveLanguage } from "@shared/language";
+import { writeDailyCopy } from "./backup";
 import { BudgetStore } from "./budget-store";
 import { seedDemo } from "./demo";
 import { createBroadcaster, registerIpc } from "./ipc/register";
@@ -21,6 +22,8 @@ const demo = !app.isPackaged && process.env["BUBLIK_DEMO"] === "1";
 const EXTERNAL_CHANGE_CHECK_MS = 4000;
 /** How often the bank sync looks for a card that is due (each token still gets one request a minute). */
 const BANK_SYNC_TICK_MS = 15_000;
+/** How often the app checks that today's copy of the data exists (it makes one a day). */
+const DAILY_COPY_CHECK_MS = 60 * 60 * 1000;
 
 let mainWindow: BrowserWindow | null = null;
 
@@ -43,11 +46,17 @@ async function main(): Promise<void> {
   const broadcast = createBroadcaster(() => mainWindow);
   const store = new BudgetStore();
   let bankSync: MonobankSync | null = null;
-  const reopenDatabase = () => {
+  const ownDatabase = join(userData, "bublik.db");
+  const backupFolder = join(userData, "backups");
+  const closeDatabase = () => {
     bankSync?.stop();
     bankSync = null;
+    store.close();
+  };
+  const reopenDatabase = () => {
+    closeDatabase();
     const botDatabase = settings.get().databasePath;
-    store.open(demo ? ":memory:" : (botDatabase ?? join(userData, "bublik.db")), userData);
+    store.open(demo ? ":memory:" : (botDatabase ?? ownDatabase), userData);
     // With the bot's database the bot syncs the cards; two syncs would share Monobank's limit.
     if (!demo && botDatabase === null) {
       bankSync = new MonobankSync(store.finance, { onDataChanged: () => broadcast("budget:changed", undefined) });
@@ -76,6 +85,8 @@ async function main(): Promise<void> {
     settings,
     getWindow: () => mainWindow,
     reopenDatabase,
+    closeDatabase,
+    backups: { folder: backupFolder, ownDatabase },
     language,
     demo,
     broadcast,
@@ -87,6 +98,16 @@ async function main(): Promise<void> {
   setInterval(() => {
     if (store.changedElsewhere()) broadcast("budget:changed", undefined);
   }, EXTERNAL_CHANGE_CHECK_MS).unref();
+
+  // A copy of the data once a day (of whichever database is open), the last week of them kept.
+  if (!demo) {
+    const dailyCopy = () =>
+      void writeDailyCopy(store, backupFolder).catch((error: unknown) =>
+        console.warn(`The daily copy failed: ${String(error)}`)
+      );
+    dailyCopy();
+    setInterval(dailyCopy, DAILY_COPY_CHECK_MS).unref();
+  }
 
   nativeTheme.themeSource = settings.get().theme;
   mainWindow = createMainWindow({ dark: nativeTheme.shouldUseDarkColors });

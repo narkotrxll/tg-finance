@@ -309,3 +309,28 @@ export const UpdateGoalInputSchema = z
   })
   .strict();
 export type UpdateGoalInput = z.input<typeof UpdateGoalInputSchema>;
+
+/** Copies of the data: the daily ones in the app's folder, and whether restoring is possible now. */
+export const BackupStateSchema = z.object({
+  /** Whether the app makes the daily copies (not with demo data). */
+  automatic: z.boolean(),
+  /** Only the app's own database is restored; the bot's file is the bot's. */
+  canRestore: z.boolean(),
+  kept: z.number().int(),
+  count: z.number().int(),
+  latest: z.object({ savedAt: z.string(), bytes: z.number().int() }).nullable(),
+});
+export type BackupState = z.infer<typeof BackupStateSchema>;
+
+/** A file picked for restoring, described so the person can tell it is the right one. */
+export const BackupFileSchema = z.object({
+  name: z.string(),
+  changedAt: z.string(),
+  budgets: z.number().int(),
+  operations: z.number().int(),
+  lastOperation: z.string().nullable(),
+  cards: z.number().int(),
+  /** Cards whose bank token this computer cannot read: they need the token again. */
+  cardsToReconnect: z.number().int(),
+});
+export type BackupFile = z.infer<typeof BackupFileSchema>;
