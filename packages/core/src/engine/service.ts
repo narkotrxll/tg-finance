@@ -1,4 +1,4 @@
-import { eq, and, gte, lte, desc, sum, ne, inArray } from "drizzle-orm";
+import { eq, and, gte, lte, desc, sum, ne, inArray, notInArray } from "drizzle-orm";
 import type { DatabaseInstance } from "../db/types.js";
 import {
   financialProfile,
@@ -821,9 +821,14 @@ export class FinanceService {
       filter?: "all" | "spending" | "income" | "other";
       query?: string | null;
       category?: string | null;
+      /** Leave out deleted purchases and declined impulses (the desktop feed shows only real operations). */
+      hideCancelled?: boolean;
     } = {}
   ): Promise<Transaction[]> {
     const conditions = [eq(transactions.userId, userId), ne(transactions.status, "pending_approval")];
+    if (options.hideCancelled) {
+      conditions.push(notInArray(transactions.status, ["cancelled_saved", "cancelled_mistake"]));
+    }
     if (options.memberId) conditions.push(eq(transactions.memberId, options.memberId));
     if (options.category) conditions.push(eq(transactions.category, options.category));
     if (options.filter === "spending") {

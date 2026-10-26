@@ -3,12 +3,17 @@ import { TooltipProvider } from "reka-ui";
 import { onBeforeUnmount, onMounted, watchEffect } from "vue";
 import { useRouter } from "vue-router";
 import AppSidebar from "./components/AppSidebar.vue";
+import AddOperationDialog from "./components/AddOperationDialog.vue";
 import AppTitleBar from "./components/AppTitleBar.vue";
 import MonobankConnectDialog from "./components/MonobankConnectDialog.vue";
+import { useBudgetStore } from "./stores/budget";
+import { useOperationsStore } from "./stores/operations";
 import { useSettingsStore } from "./stores/settings";
 
 const router = useRouter();
 const settings = useSettingsStore();
+const budget = useBudgetStore();
+const operations = useOperationsStore();
 
 // Theme: explicit choice, or follow the system.
 const media = window.matchMedia("(prefers-color-scheme: dark)");
@@ -23,6 +28,12 @@ media.addEventListener("change", applyTheme);
 const pages = ["/", "/operations", "/analytics", "/plans"];
 function onKeydown(event: KeyboardEvent): void {
   if (!event.ctrlKey || event.altKey || event.shiftKey) return;
+  // Ctrl+N: a new expense from anywhere, once there is a budget to add it to.
+  if (event.key.toLowerCase() === "n") {
+    event.preventDefault();
+    if (budget.summary) operations.addOpen = true;
+    return;
+  }
   if (event.key === ",") {
     event.preventDefault();
     void router.push("/settings");
@@ -60,5 +71,6 @@ onBeforeUnmount(() => {
       </div>
     </div>
     <MonobankConnectDialog />
+    <AddOperationDialog />
   </TooltipProvider>
 </template>

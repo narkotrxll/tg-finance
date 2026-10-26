@@ -6,12 +6,7 @@ export const router = createRouter({
   history: createWebHashHistory(),
   routes: [
     { path: "/", name: "today", component: TodayView },
-    {
-      path: "/operations",
-      name: "operations",
-      component: () => import("./views/ComingSoonView.vue"),
-      props: { page: "operations" },
-    },
+    { path: "/operations", name: "operations", component: () => import("./views/OperationsView.vue") },
     {
       path: "/analytics",
       name: "analytics",

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatMoney, formatOperationTime } from "./format";
+import { formatMoney, formatOperationTime, dayKey, formatDayHeading } from "./format";
 
 const nbsp = (text: string) => text.replace(/[  ]/g, " ");
 
@@ -32,5 +32,25 @@ describe("formatOperationTime", () => {
 
   it("shows the date before that", () => {
     expect(formatOperationTime(new Date(2026, 9, 12, 10, 0).toISOString(), "en", now)).toBe("12 Oct");
+  });
+});
+
+describe("formatDayHeading", () => {
+  const now = new Date(2026, 9, 26, 12, 0);
+  const at = (year: number, month: number, day: number, hour = 12) => new Date(year, month, day, hour).toISOString();
+
+  it("names today and yesterday", () => {
+    expect(formatDayHeading(at(2026, 9, 26, 8), "uk", now)).toBe("Сьогодні");
+    expect(formatDayHeading(at(2026, 9, 25, 23), "uk", now)).toBe("Учора");
+    expect(formatDayHeading(at(2026, 9, 25), "en", now)).toBe("Yesterday");
+  });
+
+  it("shows the weekday and date before that, with the year only for other years", () => {
+    expect(formatDayHeading(at(2026, 9, 24), "en", now)).toBe("Saturday 24 October");
+    expect(formatDayHeading(at(2025, 11, 31), "en", now)).toBe("Wednesday, 31 December 2025");
+  });
+
+  it("groups by the local day", () => {
+    expect(dayKey(new Date(2026, 0, 5, 23, 59).toISOString())).toBe("2026-01-05");
   });
 });

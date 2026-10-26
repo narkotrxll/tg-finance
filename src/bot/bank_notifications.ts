@@ -7,23 +7,8 @@ import { FinanceEngine } from "@bublik/core/engine/finance.js";
 import { SupportedLanguage, escapeMarkdown, t } from "@bublik/core/i18n/translations.js";
 import { miniAppUrl } from "./webapp-link.js";
 
-/** Categories offered when a purchase is re-categorized (order = button order). */
-export const PICKABLE_CATEGORIES = [
-  "groceries",
-  "fun_food",
-  "transport",
-  "home",
-  "housing_utilities",
-  "health",
-  "beauty",
-  "clothes",
-  "electronics",
-  "entertainment",
-  "subscriptions",
-  "transfers",
-  "loans",
-  "general",
-] as const;
+import { PICKABLE_CATEGORIES } from "@bublik/core/engine/categories.js";
+export { PICKABLE_CATEGORIES };
 
 export interface BankNotificationInput {
   tx: Transaction;

@@ -117,3 +117,68 @@ export const BankStateSchema = z.object({
   managedByBot: z.boolean(),
 });
 export type BankState = z.infer<typeof BankStateSchema>;
+
+export const OPERATION_FILTERS = ["all", "spending", "income", "other"] as const;
+export const SETTABLE_OPERATION_KINDS = ["expense", "income", "transfer", "savings"] as const;
+
+export const OperationSchema = z.object({
+  id: z.number().int(),
+  date: z.string(),
+  title: z.string(),
+  category: z.string(),
+  categoryTitle: z.string(),
+  kind: z.enum(["expense", "refund", "income", "transfer", "savings", "cash_withdrawal"]),
+  direction: z.enum(["in", "out"]),
+  amount: cents,
+  /** What it counts as spending (0 for transfers, income and savings; negative for a refund). */
+  spending: cents,
+  /** Monobank operations come from the bank; typed ones can be deleted. */
+  fromBank: z.boolean(),
+  card: z.string().nullable(),
+  isHold: z.boolean(),
+});
+export type Operation = z.infer<typeof OperationSchema>;
+
+export const OperationListInputSchema = z
+  .object({
+    offset: z.number().int().min(0).default(0),
+    limit: z.number().int().min(1).max(100).default(40),
+    filter: z.enum(OPERATION_FILTERS).default("all"),
+    query: z.string().trim().max(100).default(""),
+  })
+  .strict();
+export type OperationListInput = z.input<typeof OperationListInputSchema>;
+
+export const OperationPageSchema = z.object({
+  items: z.array(OperationSchema),
+  hasMore: z.boolean(),
+  /** Categories a person can pick, with titles in the UI language, in the bot's order. */
+  categories: z.array(z.object({ key: z.string(), title: z.string() })),
+});
+export type OperationPage = z.infer<typeof OperationPageSchema>;
+
+export const AddOperationInputSchema = z
+  .object({
+    amountCents: z.number().int().positive().max(100_000_000_00),
+    title: z.string().trim().min(1).max(100),
+    category: z.string().max(40),
+    /** Record it even though a card payment with the same amount was just made. */
+    force: z.boolean().default(false),
+  })
+  .strict();
+export type AddOperationInput = z.input<typeof AddOperationInputSchema>;
+
+export const AddOperationResultSchema = z.discriminatedUnion("status", [
+  z.object({ status: z.literal("added"), operation: OperationSchema }),
+  /** A card payment with this amount in the last two hours: probably the same purchase. */
+  z.object({ status: z.literal("duplicate"), duplicate: OperationSchema }),
+]);
+
+export const UpdateOperationInputSchema = z
+  .object({
+    id: z.number().int().positive(),
+    category: z.string().max(40).optional(),
+    kind: z.enum(SETTABLE_OPERATION_KINDS).optional(),
+  })
+  .strict();
+export type UpdateOperationInput = z.input<typeof UpdateOperationInputSchema>;

@@ -50,3 +50,44 @@ export function formatAgo(iso: string, language: Language, now: Date = new Date(
   if (Math.abs(hours) < 24) return format.format(hours, "hour");
   return format.format(Math.round(hours / 24), "day");
 }
+
+export function formatTime(iso: string, language: Language): string {
+  return new Intl.DateTimeFormat(FORMAT_LOCALES[language], { hour: "2-digit", minute: "2-digit" }).format(
+    new Date(iso)
+  );
+}
+
+/** Local calendar day of a moment, for grouping operations ("2026-10-26"). */
+export function dayKey(iso: string): string {
+  const date = new Date(iso);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+/** "Сьогодні", "Вчора", then "субота, 24 жовтня" (with the year when it is not this one). */
+export function formatDayHeading(iso: string, language: Language, now: Date = new Date()): string {
+  const locale = FORMAT_LOCALES[language];
+  const date = new Date(iso);
+  const startOf = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const days = Math.round((startOf(now) - startOf(date)) / (24 * 60 * 60 * 1000));
+  if (days === 0 || days === 1) {
+    const text = new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(-days, "day");
+    return text.charAt(0).toLocaleUpperCase(locale) + text.slice(1);
+  }
+  return new Intl.DateTimeFormat(locale, {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    ...(date.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }),
+  }).format(date);
+}
+
+/** "₴", "$", "zł": the sign shown next to an amount field. */
+export function currencySymbol(currency: string, language: Language): string {
+  const parts = new Intl.NumberFormat(FORMAT_LOCALES[language], {
+    style: "currency",
+    currency,
+    currencyDisplay: "narrowSymbol",
+  }).formatToParts(0);
+  return parts.find((part) => part.type === "currency")?.value ?? currency;
+}

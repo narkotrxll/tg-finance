@@ -11,8 +11,6 @@ import type { SupportedLanguage } from "@bublik/core/i18n/translations.js";
 import type { BudgetSummary, Language } from "@shared/domain";
 
 const RECENT_LIMIT = 6;
-/** Declined impulse purchases and typos are not operations; the "kept" card counts the former. */
-const isCancelled = (status: string) => status === "cancelled_saved" || status === "cancelled_mistake";
 
 export async function buildBudgetSummary(
   finance: FinanceService,
@@ -25,9 +23,8 @@ export async function buildBudgetSummary(
   if (!telemetry) return null;
 
   const lang: SupportedLanguage = language;
-  const recent = (await finance.listTransactions(profile.userId, { limit: RECENT_LIMIT * 3 }))
-    .filter((tx) => !isCancelled(tx.status))
-    .slice(0, RECENT_LIMIT);
+  // Declined impulse purchases and typos are not operations; the "kept" card counts the former.
+  const recent = await finance.listTransactions(profile.userId, { limit: RECENT_LIMIT, hideCancelled: true });
   const bank = telemetry.bank;
 
   return {

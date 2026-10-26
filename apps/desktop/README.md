@@ -65,5 +65,9 @@ src/
   the bot (`@bublik/core/services/monobank_sync`), one request per token a minute. The token never
   stays in the page. With the bot's database the bot links and syncs the cards, and the app only
   shows them.
+- **Operations.** The feed, cash expenses (Ctrl+N), new categories and "not spending" use the
+  same rules as the bot and the Mini App: a bank operation's new category is remembered for the
+  merchant, a typed amount that matches a fresh card payment asks first, and only typed operations
+  can be deleted.
 - **Motion.** Transitions are short and ease out; everything respects the system's reduced
   motion setting.

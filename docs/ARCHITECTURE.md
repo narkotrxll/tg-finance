@@ -33,6 +33,7 @@ packages/core/src/            @bublik/core: imported as "@bublik/core/<path>.js"
 │   ├── service.ts            FinanceService: database operations and "telemetry" for a budget
 │   ├── bank_ledger.ts        linked accounts, imported operations, rules, transfer pairs, bills, salary
 │   ├── household.ts          family access: members, invite links
+│   ├── categories.ts         categories and kinds a person can set by hand (every app)
 │   └── types.ts
 ├── services/
 │   ├── monobank.ts           Monobank personal API, MCC → category, loan detection

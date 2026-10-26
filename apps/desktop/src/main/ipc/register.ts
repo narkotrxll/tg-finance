@@ -21,6 +21,7 @@ import {
 import { bankState, connectMonobank, removeBankAccount, syncNow, type BankContext } from "../bank";
 import { buildBudgetSummary } from "../budget";
 import type { BudgetStore } from "../budget-store";
+import { addOperation, deleteOperation, listOperations, updateOperation } from "../operations";
 import type { SettingsStore } from "../settings";
 import { assertBotDatabase, createBudget } from "../setup";
 import { isTrustedSender } from "./security";
@@ -122,6 +123,23 @@ export function registerIpc(deps: IpcDependencies): void {
     await settings.update({ databasePath: null });
     deps.reopenDatabase();
     deps.broadcast("settings:changed", settings.get());
+    deps.broadcast("budget:changed", undefined);
+    return { ok: true as const };
+  });
+
+  handle("operations:list", (input) => listOperations(store.finance, input, deps.language()));
+  handle("operations:add", async (input) => {
+    const result = await addOperation(store.finance, input, deps.language());
+    if (result.status === "added") deps.broadcast("budget:changed", undefined);
+    return result;
+  });
+  handle("operations:update", async (input) => {
+    const result = await updateOperation(store.finance, input, deps.language());
+    deps.broadcast("budget:changed", undefined);
+    return result;
+  });
+  handle("operations:delete", async (id) => {
+    await deleteOperation(store.finance, id);
     deps.broadcast("budget:changed", undefined);
     return { ok: true as const };
   });
