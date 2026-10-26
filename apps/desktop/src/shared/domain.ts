@@ -198,13 +198,26 @@ export const UpdateOperationResultSchema = z.object({
 });
 export type UpdateOperationResult = z.infer<typeof UpdateOperationResultSchema>;
 
-export const ANALYTICS_PERIODS = ["current", "previous"] as const;
+/** Presets in the order the period menu shows them (the core's REPORT_PRESETS). */
+export const ANALYTICS_PERIODS = ["current", "previous", "thisMonth", "lastMonth", "last3Months", "thisYear"] as const;
+const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+/** A preset, or two local days (yyyy-mm-dd), both included. */
+export const AnalyticsRangeSchema = z.union([
+  z.enum(ANALYTICS_PERIODS),
+  z
+    .object({ from: day, to: day })
+    .strict()
+    .refine((r) => r.from <= r.to, "from after to"),
+]);
+export type AnalyticsRange = z.infer<typeof AnalyticsRangeSchema>;
 
 /** Where the money went in a pay period, and how that compares with the period before. */
 export const AnalyticsSchema = z.object({
-  period: z.enum(ANALYTICS_PERIODS),
+  period: z.union([z.enum(ANALYTICS_PERIODS), z.literal("custom")]),
   from: z.string(),
   to: z.string(),
+  /** "month" for long stretches: `daily` then has one entry per month (yyyy-mm). */
+  step: z.enum(["day", "month"]),
   total: cents,
   previousTotal: cents,
   categories: z.array(
@@ -216,6 +229,8 @@ export const AnalyticsSchema = z.object({
       share: z.number().int(),
       count: z.number().int(),
       previous: cents,
+      /** Its limit for the period between paydays; only the current period shows it. */
+      limit: cents.nullable(),
     })
   ),
   /** Everyday spending per local day (yyyy-mm-dd); bills are left out, as in the daily limit. */
@@ -228,6 +243,41 @@ export const AnalyticsSchema = z.object({
   savedByDeclining: cents,
 });
 export type Analytics = z.infer<typeof AnalyticsSchema>;
+
+export const CategoryReportInputSchema = z
+  .object({ category: z.string().max(40), range: AnalyticsRangeSchema })
+  .strict();
+export type CategoryReportInput = z.infer<typeof CategoryReportInputSchema>;
+
+export const CategoryReportSchema = z.object({
+  category: z.string(),
+  title: z.string(),
+  from: z.string(),
+  to: z.string(),
+  amount: cents,
+  previous: cents,
+  share: z.number().int(),
+  limit: cents.nullable(),
+  /** Where the current period ends up at this pace; null for other stretches. */
+  projected: cents.nullable(),
+  /** The last periods between paydays, oldest first. */
+  history: z.array(z.object({ from: z.string(), to: z.string(), amount: cents })),
+  merchants: z.array(z.object({ title: z.string(), amount: cents, count: z.number().int() })),
+  operations: z.array(OperationSchema),
+  /** Whether a limit can be set here (not for bills or cash). */
+  limitable: z.boolean(),
+});
+export type CategoryReport = z.infer<typeof CategoryReportSchema>;
+
+/** Every category a limit can be set on, with this period's spending. */
+export const CategoryLimitsSchema = z.array(
+  z.object({ category: z.string(), title: z.string(), spent: cents, limit: cents.nullable() })
+);
+export type CategoryLimits = z.infer<typeof CategoryLimitsSchema>;
+
+export const SetCategoryLimitInputSchema = z
+  .object({ category: z.string().max(40), amountCents: z.number().int().min(0).max(100_000_000_00).nullable() })
+  .strict();
 
 export const BILL_CATEGORIES = ["housing", "utilities", "sub", "debt"] as const;
 

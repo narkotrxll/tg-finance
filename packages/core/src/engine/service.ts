@@ -12,6 +12,7 @@ import {
   extraIncomes,
   monobankAccounts,
   obligationPayments,
+  categoryLimits,
   FinancialProfile,
   FixedObligation,
   DailyBudget,
@@ -854,6 +855,30 @@ export class FinanceService {
       .select()
       .from(transactions)
       .where(and(eq(transactions.userId, userId), gte(transactions.createdAt, from), lte(transactions.createdAt, to)));
+  }
+
+  // ==========================================
+  // CATEGORY LIMITS
+  // ==========================================
+
+  /** Limits per category for one period between paydays, in cents. */
+  public async getCategoryLimits(userId: string): Promise<Map<string, number>> {
+    const rows = await this.db.select().from(categoryLimits).where(eq(categoryLimits.userId, userId));
+    return new Map(rows.map((r) => [r.category, r.amount]));
+  }
+
+  /** Sets a category's limit; null or 0 removes it. */
+  public async setCategoryLimit(userId: string, category: string, amountCents: number | null): Promise<void> {
+    if (!amountCents || amountCents <= 0) {
+      await this.db
+        .delete(categoryLimits)
+        .where(and(eq(categoryLimits.userId, userId), eq(categoryLimits.category, category)));
+      return;
+    }
+    await this.db
+      .insert(categoryLimits)
+      .values({ userId, category, amount: amountCents, createdAt: new Date() })
+      .onConflictDoUpdate({ target: [categoryLimits.userId, categoryLimits.category], set: { amount: amountCents } });
   }
 
   // ==========================================

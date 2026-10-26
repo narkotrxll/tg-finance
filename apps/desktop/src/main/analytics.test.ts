@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { transactions } from "@bublik/core/db/schema.js";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { buildAnalytics } from "./analytics";
+import { buildAnalytics, buildCategoryReport, getCategoryLimits, setCategoryLimit } from "./analytics";
 import { BudgetStore } from "./budget-store";
 import { addOperation } from "./operations";
 import { createBudget, DESKTOP_HOUSEHOLD } from "./setup";
@@ -82,5 +82,31 @@ describe("analytics", () => {
     expect(previous!.previousTotal).toBe(0);
     expect(previous!.dailyLimit).toBeNull();
     expect(new Date(previous!.to).getTime()).toBeLessThan(new Date(current!.from).getTime());
+  });
+
+  it("shows any two days and one category up close, with its limit", async () => {
+    await createBudget(
+      store,
+      { monthlyIncomeCents: 40_000_00, payday: { type: "monthly", day: 1 }, currency: "UAH" },
+      "en"
+    );
+    const now = new Date(2026, 9, 15, 12);
+    await spend("Market", 400_00, "groceries", new Date(2026, 9, 5, 12));
+    await spend("Market", 300_00, "groceries", new Date(2026, 6, 10, 12));
+
+    const july = await buildAnalytics(store.finance, { from: "2026-07-01", to: "2026-07-31" }, "en", now);
+    expect(july).toMatchObject({ period: "custom", total: 300_00, step: "day" });
+    await expect(buildAnalytics(store.finance, { from: "2027-01-01", to: "2027-01-02" }, "en", now)).rejects.toThrow();
+
+    await setCategoryLimit(store.finance, "groceries", 1_000_00);
+    await expect(setCategoryLimit(store.finance, "bills", 1_000_00)).rejects.toMatchObject({ code: "invalidInput" });
+    const limits = await getCategoryLimits(store.finance, "en", now);
+    expect(limits.find((l) => l.category === "groceries")).toMatchObject({ spent: 400_00, limit: 1_000_00 });
+    expect(limits.find((l) => l.category === "pets")).toMatchObject({ spent: 0, limit: null });
+
+    const groceries = await buildCategoryReport(store.finance, "groceries", "current", "en", now);
+    expect(groceries).toMatchObject({ amount: 400_00, limit: 1_000_00, limitable: true });
+    expect(groceries!.title).not.toBe("groceries");
+    expect(groceries!.operations).toHaveLength(1);
   });
 });

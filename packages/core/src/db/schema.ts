@@ -264,6 +264,19 @@ export const merchantRules = sqliteTable("merchant_rules", {
     .$defaultFn(() => new Date()),
 });
 
+/** How much a category may take between two paydays; it warns, the daily limit stays as it is. */
+export const categoryLimits = sqliteTable("category_limits", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  userId: text("user_id")
+    .notNull()
+    .references(() => financialProfile.userId, { onDelete: "cascade" }),
+  category: text("category").notNull(),
+  amount: integer("amount").notNull(), // in cents
+  createdAt: integer("created_at", { mode: "timestamp" })
+    .notNull()
+    .$defaultFn(() => new Date()),
+});
+
 /** A fixed obligation that was paid for a given month ("YYYY-MM"). */
 export const obligationPayments = sqliteTable("obligation_payments", {
   id: integer("id").primaryKey({ autoIncrement: true }),
@@ -313,3 +326,4 @@ export type HouseholdInvite = typeof householdInvites.$inferSelect;
 export type MerchantRule = typeof merchantRules.$inferSelect;
 export type NewMerchantRule = typeof merchantRules.$inferInsert;
 export type ObligationPayment = typeof obligationPayments.$inferSelect;
+export type CategoryLimit = typeof categoryLimits.$inferSelect;

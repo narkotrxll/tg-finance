@@ -152,6 +152,10 @@ export async function seedDemo(
     if (bill.variable) await finance.bank.setObligationAmountMode(DEMO_HOUSEHOLD, created.id, "variable");
     if (bill.paid) await finance.bank.markObligationPaid(DEMO_HOUSEHOLD, created.id, now);
   }
+  // Limits on a few categories, so the Today card and Analytics show them
+  await finance.setCategoryLimit(DEMO_HOUSEHOLD, "groceries", 14_000_00);
+  await finance.setCategoryLimit(DEMO_HOUSEHOLD, "fun_food", 5_000_00);
+  await finance.setCategoryLimit(DEMO_HOUSEHOLD, "subscriptions", 600_00);
   for (const goal of GOALS) {
     await finance.createGoal({
       userId: DEMO_HOUSEHOLD,

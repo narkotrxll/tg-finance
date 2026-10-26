@@ -6,11 +6,13 @@ import {
   CircleAlert,
   CreditCard,
   Flame,
+  Gauge,
   Gem,
   Plus,
   Wallet,
 } from "@lucide/vue";
-import { computed, onMounted } from "vue";
+import { computed, onMounted, ref } from "vue";
+import CategoryLimitsDialog from "../components/CategoryLimitsDialog.vue";
 import LimitRing from "../components/LimitRing.vue";
 import PageHeader from "../components/PageHeader.vue";
 import ProgressBar from "../components/ProgressBar.vue";
@@ -19,6 +21,7 @@ import StatCard from "../components/StatCard.vue";
 import { useAnimatedNumber } from "../composables/useAnimatedNumber";
 import { categoryVisual, TONE_CLASSES } from "../lib/categories";
 import { formatAgo, formatDayMonth, formatLongDate, formatMoney, formatOperationTime } from "../lib/format";
+import { useAnalyticsStore } from "../stores/analytics";
 import { useAppStore } from "../stores/app";
 import { useBankStore } from "../stores/bank";
 import { useBudgetStore } from "../stores/budget";
@@ -33,7 +36,16 @@ const settings = useSettingsStore();
 const bank = useBankStore();
 const app = useAppStore();
 const operations = useOperationsStore();
-onMounted(() => void budget.refresh());
+const analytics = useAnalyticsStore();
+onMounted(() => {
+  void budget.refresh();
+  void analytics.refreshLimits().catch(() => {});
+});
+/** Categories with a limit, the closest to it first. */
+const limited = computed(() =>
+  analytics.limits.filter((l) => l.limit).sort((a, b) => b.spent / b.limit! - a.spent / a.limit!)
+);
+const limitsOpen = ref(false);
 
 const s = computed(() => budget.summary);
 const lang = computed(() => settings.language);
@@ -142,9 +154,12 @@ const staleSince = computed(() => {
 
           <StatCard v-if="s.bank" :label="$t('today.onCards')" :icon="CreditCard" :stagger="3">
             <div class="tabular text-[22px] font-semibold tracking-[-0.02em]">{{ money(s.bank.onCards, true) }}</div>
-            <div class="mt-1 text-[12.5px] text-text-faint">
+            <RouterLink
+              to="/plans"
+              class="mt-1 inline-block text-[12.5px] text-text-faint underline-offset-2 transition-colors hover:text-text hover:underline"
+            >
               {{ $t("today.reserved", { amount: money(s.bank.reservedBills, true) }) }}
-            </div>
+            </RouterLink>
           </StatCard>
           <StatCard v-else :label="$t('today.period')" :icon="Wallet" :stagger="3">
             <div
@@ -186,6 +201,58 @@ const staleSince = computed(() => {
           class="size-4.5 shrink-0 text-accent-text transition-transform duration-150 group-hover:translate-x-0.5"
           aria-hidden="true"
         />
+      </button>
+
+      <!-- Limits by category, for the period between paydays -->
+      <section
+        v-if="limited.length > 0"
+        class="rise-in mt-4 rounded-2xl border border-line bg-surface pb-2"
+        style="--stagger: 5"
+      >
+        <div class="flex items-center justify-between px-5 pt-4 pb-2">
+          <h2 class="flex items-center gap-2 text-[12.5px] font-semibold tracking-wide text-text-faint uppercase">
+            <Gauge class="size-4" aria-hidden="true" />
+            {{ $t("limits.title") }}
+          </h2>
+          <button
+            type="button"
+            class="text-[12.5px] font-medium text-text-muted transition-colors hover:text-text"
+            @click="limitsOpen = true"
+          >
+            {{ $t("limits.edit") }}
+          </button>
+        </div>
+        <ul class="grid grid-cols-2 gap-x-6 px-5">
+          <li v-for="l in limited" :key="l.category">
+            <RouterLink :to="`/analytics/${l.category}`" class="group block py-2">
+              <div class="flex items-baseline gap-2 text-[13px]">
+                <component
+                  :is="categoryVisual(l.category).icon"
+                  class="size-3.5 shrink-0 self-center text-text-faint"
+                  aria-hidden="true"
+                />
+                <span class="min-w-0 flex-1 truncate font-medium group-hover:underline">{{ l.title }}</span>
+                <span
+                  class="tabular shrink-0"
+                  :class="l.spent > l.limit! ? 'font-semibold text-danger' : 'text-text-muted'"
+                >
+                  {{ money(l.spent, true) }} / {{ money(l.limit!, true) }}
+                </span>
+              </div>
+              <ProgressBar class="mt-1.5" :value="l.spent" :max="l.limit!" />
+            </RouterLink>
+          </li>
+        </ul>
+      </section>
+      <button
+        v-else-if="analytics.limitsLoaded"
+        type="button"
+        class="rise-in mt-4 flex w-full items-center gap-3 rounded-2xl border border-dashed border-line px-5 py-3.5 text-left text-[13px] text-text-muted transition-colors hover:border-line-strong hover:text-text"
+        style="--stagger: 5"
+        @click="limitsOpen = true"
+      >
+        <Gauge class="size-4 shrink-0" aria-hidden="true" />
+        {{ $t("limits.offer") }}
       </button>
 
       <p v-if="staleSince" class="mt-3 text-[12.5px] text-warning">
@@ -236,5 +303,6 @@ const staleSince = computed(() => {
         </ul>
       </section>
     </template>
+    <CategoryLimitsDialog v-model:open="limitsOpen" />
   </div>
 </template>

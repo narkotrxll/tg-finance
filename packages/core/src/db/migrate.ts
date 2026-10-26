@@ -137,6 +137,14 @@ export function initDatabaseTables(sqlite: Database.Database): void {
       created_at INTEGER NOT NULL
     );
 
+    CREATE TABLE IF NOT EXISTS category_limits (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id TEXT NOT NULL REFERENCES financial_profile(user_id) ON DELETE CASCADE,
+      category TEXT NOT NULL,
+      amount INTEGER NOT NULL,
+      created_at INTEGER NOT NULL
+    );
+
     CREATE TABLE IF NOT EXISTS obligation_payments (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       obligation_id INTEGER NOT NULL REFERENCES fixed_obligations(id) ON DELETE CASCADE,
@@ -163,6 +171,7 @@ export function initDatabaseTables(sqlite: Database.Database): void {
     CREATE INDEX IF NOT EXISTS idx_monobank_accounts_user ON monobank_accounts(user_id);
     CREATE INDEX IF NOT EXISTS idx_household_members_household ON household_members(household_id);
     CREATE INDEX IF NOT EXISTS idx_merchant_rules_household ON merchant_rules(household_id);
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_category_limits_category ON category_limits(user_id, category);
     CREATE UNIQUE INDEX IF NOT EXISTS idx_obligation_payments_period ON obligation_payments(obligation_id, period_key);
   `);
 

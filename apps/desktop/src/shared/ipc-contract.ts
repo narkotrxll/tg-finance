@@ -13,19 +13,23 @@ import {
   AddGoalInputSchema,
   AddOperationInputSchema,
   AddOperationResultSchema,
-  ANALYTICS_PERIODS,
+  AnalyticsRangeSchema,
   AnalyticsSchema,
   AppInfoSchema,
   BackupFileSchema,
   BackupStateSchema,
   BankStateSchema,
   BudgetSummarySchema,
+  CategoryLimitsSchema,
+  CategoryReportInputSchema,
+  CategoryReportSchema,
   CreateBudgetInputSchema,
   MonobankTokenSchema,
   OperationListInputSchema,
   OperationPageSchema,
   PlansSchema,
   SettingsPatchSchema,
+  SetCategoryLimitInputSchema,
   SettingsSchema,
   UpdateBillInputSchema,
   UpdateGoalInputSchema,
@@ -83,7 +87,13 @@ export const invokeContract = {
   "operations:delete": { input: z.number().int().positive(), output: ok },
 
   /** null until a budget is set up. */
-  "analytics:report": { input: z.enum(ANALYTICS_PERIODS), output: AnalyticsSchema.nullable() },
+  "analytics:report": { input: AnalyticsRangeSchema, output: AnalyticsSchema.nullable() },
+  /** One category up close: operations, merchants, the last periods; null until a budget is set up. */
+  "analytics:category": { input: CategoryReportInputSchema, output: CategoryReportSchema.nullable() },
+  /** Limits per category for the period between paydays; they warn and leave the daily limit as is. */
+  "analytics:limits": { input: none, output: CategoryLimitsSchema },
+  /** null or 0 removes the limit. */
+  "analytics:setLimit": { input: SetCategoryLimitInputSchema, output: ok },
 
   /** Monthly bills and savings goals; null until a budget is set up. */
   "plans:get": { input: none, output: PlansSchema.nullable() },

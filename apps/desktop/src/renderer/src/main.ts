@@ -36,6 +36,8 @@ async function bootstrap(): Promise<void> {
       void budget.refresh();
       if (operations.loaded) void operations.refresh().catch(() => {});
       if (analytics.loaded) void analytics.refresh().catch(() => {});
+      if (analytics.category) void analytics.refreshCategory().catch(() => {});
+      if (analytics.limitsLoaded) void analytics.refreshLimits().catch(() => {});
     }
   );
   // Cards and balances change together with the budget (a sync, a new token, another database).
@@ -44,6 +46,8 @@ async function bootstrap(): Promise<void> {
     void bank.refresh().catch(() => {});
     if (operations.loaded) void operations.refresh().catch(() => {});
     if (analytics.loaded) void analytics.refresh().catch(() => {});
+    if (analytics.category) void analytics.refreshCategory().catch(() => {});
+    if (analytics.limitsLoaded) void analytics.refreshLimits().catch(() => {});
     if (plans.loaded) void plans.refresh().catch(() => {});
   });
   void bank.refresh().catch(() => {});

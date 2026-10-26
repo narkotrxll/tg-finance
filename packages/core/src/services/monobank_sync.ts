@@ -6,6 +6,7 @@
  * the desktop app only redraws. `Extra` is whatever the host attaches to a message (the bot's keyboard).
  */
 import type { MonobankAccount, Transaction } from "../db/schema.js";
+import { categoryLimitState } from "../engine/reports.js";
 import type { RecordOperationResult } from "../engine/bank_ledger.js";
 import type { FinanceService } from "../engine/service.js";
 import type { FinancialTelemetry } from "../engine/types.js";
@@ -25,6 +26,8 @@ export interface OperationNotice {
   telemetry: FinancialTelemetry | null;
   obligationName: string | null;
   hasObligations: boolean;
+  /** The operation's category against its limit for the period, when it has one. */
+  categoryLimit: { spent: number; limit: number } | null;
 }
 
 export type OperationMessageBuilder<Extra> = (notice: OperationNotice) => { message: string; extra?: Extra };
@@ -438,6 +441,8 @@ export class MonobankSync<Extra = never> {
     const obligationName = tx.obligationId ? obligations.find((o) => o.id === tx.obligationId)?.name : null;
     const spending = tx.kind === "expense" || tx.kind === "cash_withdrawal" || tx.kind === "refund";
     const telemetry = spending ? await this.financeService.getFinancialTelemetry(householdId) : null;
+    const categoryLimit =
+      spending && !tx.obligationId ? await categoryLimitState(this.financeService, householdId, tx.category) : null;
 
     const { message, extra } = this.operationMessage({
       tx,
@@ -447,6 +452,7 @@ export class MonobankSync<Extra = never> {
       telemetry,
       obligationName: obligationName ?? null,
       hasObligations: obligations.length > 0,
+      categoryLimit,
     });
     await this.sendToMembers(householdId, tx, message, extra);
   }
