@@ -8,9 +8,11 @@ import {
   Flame,
   Gauge,
   Gem,
+  PiggyBank,
   Plus,
   Wallet,
 } from "@lucide/vue";
+import { HoverCardContent, HoverCardPortal, HoverCardRoot, HoverCardTrigger } from "reka-ui";
 import { computed, onMounted, ref } from "vue";
 import CategoryLimitsDialog from "../components/CategoryLimitsDialog.vue";
 import LimitRing from "../components/LimitRing.vue";
@@ -55,9 +57,7 @@ const remaining = computed(() => s.value?.today.remaining ?? 0);
 const animatedRemaining = useAnimatedNumber(computed(() => Math.abs(remaining.value)));
 const overspent = computed(() => remaining.value < 0);
 /** Without linked cards the limit comes from the stated income; Monobank makes it follow the real balance. */
-const offerMonobank = computed(
-  () => !s.value?.bank && bank.state.accounts.length === 0 && !bank.state.managedByBot && !app.info?.demo
-);
+const offerMonobank = computed(() => !s.value?.bank && bank.state.accounts.length === 0 && !app.info?.demo);
 const staleSince = computed(() => {
   const updatedAt = s.value?.bank?.updatedAt;
   return updatedAt && Date.now() - new Date(updatedAt).getTime() >= STALE_DATA_MS ? updatedAt : null;
@@ -152,15 +152,93 @@ const staleSince = computed(() => {
             <ProgressBar :value="s.week.spent" :max="s.week.limit" />
           </StatCard>
 
-          <StatCard v-if="s.bank" :label="$t('today.onCards')" :icon="CreditCard" :stagger="3">
-            <div class="tabular text-[22px] font-semibold tracking-[-0.02em]">{{ money(s.bank.onCards, true) }}</div>
-            <RouterLink
-              to="/plans"
-              class="mt-1 inline-block text-[12.5px] text-text-faint underline-offset-2 transition-colors hover:text-text hover:underline"
-            >
-              {{ $t("today.reserved", { amount: money(s.bank.reservedBills, true) }) }}
-            </RouterLink>
-          </StatCard>
+          <!-- Own money on the cards; pointing at it lists every account behind the number -->
+          <HoverCardRoot v-if="s.bank" :open-delay="200" :close-delay="120">
+            <HoverCardTrigger as-child>
+              <StatCard :label="$t('today.onCards')" :icon="CreditCard" :stagger="3">
+                <div
+                  class="tabular text-[22px] font-semibold tracking-[-0.02em]"
+                  :class="s.bank.onCards < 0 ? 'text-danger' : ''"
+                >
+                  {{ money(s.bank.onCards, true) }}
+                </div>
+                <RouterLink
+                  to="/plans"
+                  class="mt-1 inline-block text-[12.5px] text-text-faint underline-offset-2 transition-colors hover:text-text hover:underline"
+                >
+                  {{ $t("today.reserved", { amount: money(s.bank.reservedBills, true) }) }}
+                </RouterLink>
+              </StatCard>
+            </HoverCardTrigger>
+            <HoverCardPortal>
+              <HoverCardContent
+                side="left"
+                align="start"
+                :side-offset="10"
+                :collision-padding="16"
+                class="popover-content z-50 flex max-h-(--reka-hover-card-content-available-height) w-[320px] flex-col rounded-xl border border-line bg-surface p-1.5 text-center shadow-xl outline-none"
+              >
+                <div class="px-3 pt-2 pb-1.5 text-[11.5px] font-semibold tracking-wide text-text-faint uppercase">
+                  {{ $t("bank.allAccounts") }}
+                </div>
+                <ul class="min-h-0 overflow-y-auto">
+                  <li
+                    v-for="account in bank.state.accounts"
+                    :key="account.id"
+                    class="border-t border-line px-3 py-2.5 first:border-t-0"
+                    :class="account.isTracked && !account.isJar ? '' : 'opacity-60'"
+                  >
+                    <div class="flex items-center justify-center gap-1.5 text-[12.5px] text-text-muted">
+                      <component :is="account.isJar ? PiggyBank : CreditCard" class="size-3.5" aria-hidden="true" />
+                      <span class="truncate">{{ account.name }}</span>
+                      <span v-if="account.last4" class="tabular text-text-faint">••{{ account.last4 }}</span>
+                    </div>
+                    <div
+                      class="tabular mt-0.5 text-[15px] font-semibold"
+                      :class="account.balance !== null && account.balance < 0 ? 'text-danger' : ''"
+                    >
+                      {{ account.balance === null ? "—" : formatMoney(account.balance, account.currency, lang, true) }}
+                    </div>
+                    <div
+                      v-if="account.creditLimit > 0 && account.balance !== null"
+                      class="tabular text-[11.5px] text-text-faint"
+                    >
+                      {{
+                        $t("bank.onCard", {
+                          amount: formatMoney(account.balance + account.creditLimit, account.currency, lang, true),
+                        })
+                      }}
+                      ·
+                      {{
+                        $t("bank.creditLimit", {
+                          amount: formatMoney(account.creditLimit, account.currency, lang, true),
+                        })
+                      }}
+                    </div>
+                    <div v-else-if="account.isJar || !account.isTracked" class="text-[11.5px] text-text-faint">
+                      {{ account.isJar ? $t("bank.jar") : $t("bank.notTracked") }}
+                    </div>
+                  </li>
+                </ul>
+                <div
+                  v-if="s.bank.creditLimit > 0"
+                  class="tabular mx-1.5 mt-1 rounded-lg bg-surface-2 px-3 py-2.5 text-[12px] text-text-muted"
+                >
+                  <div>{{ $t("bank.totalOnCards") }}: {{ money(s.bank.onCardsTotal, true) }}</div>
+                  <div>{{ $t("bank.totalCredit") }}: −{{ money(s.bank.creditLimit, true) }}</div>
+                  <div class="mt-1 text-[13px] font-semibold text-text">
+                    {{ $t("bank.totalOwn") }}: {{ money(s.bank.onCards, true) }}
+                  </div>
+                </div>
+                <RouterLink
+                  to="/cards"
+                  class="mt-1.5 flex h-8 items-center justify-center rounded-lg text-[12.5px] font-medium text-accent-text transition-colors hover:bg-surface-2"
+                >
+                  {{ $t("bank.openCards") }}
+                </RouterLink>
+              </HoverCardContent>
+            </HoverCardPortal>
+          </HoverCardRoot>
           <StatCard v-else :label="$t('today.period')" :icon="Wallet" :stagger="3">
             <div
               class="tabular text-[22px] font-semibold tracking-[-0.02em]"

@@ -24,7 +24,13 @@ describe("budget summary", () => {
     await seedDemo(db, finance, "uk", NOW);
     const summary = await buildBudgetSummary(finance, "uk", NOW);
     expect(() => BudgetSummarySchema.parse(summary)).not.toThrow();
-    expect(summary!.mode).toBe("income");
+    // The demo cards: own money is what they hold less the credit limit; the dollar account is not counted.
+    expect(summary!.mode).toBe("balance");
+    expect(summary!.bank).toMatchObject({
+      onCards: 24_950_00,
+      onCardsTotal: 64_950_00,
+      creditLimit: 40_000_00,
+    });
     expect(summary!.today.spent).toBe(75_00 + 245_00);
     expect(summary!.today.limit).toBeGreaterThan(0);
     expect(summary!.payday.days).toBeGreaterThan(0);

@@ -25,6 +25,7 @@ import {
   CategoryReportSchema,
   CreateBudgetInputSchema,
   MonobankTokenSchema,
+  SetAccountTrackedInputSchema,
   OperationListInputSchema,
   OperationPageSchema,
   PlansSchema,
@@ -71,6 +72,8 @@ export const invokeContract = {
   /** Links every card and jar of a Monobank client by their personal token. */
   "bank:connectMonobank": { input: MonobankTokenSchema, output: z.object({ linked: z.number().int() }) },
   "bank:removeAccount": { input: z.number().int().positive(), output: ok },
+  /** Whether an account counts in the budget. */
+  "bank:setTracked": { input: SetAccountTrackedInputSchema, output: ok },
   /** One statement request per token now; null wait when it ran, else seconds until Monobank allows it. */
   "bank:syncNow": {
     input: none,

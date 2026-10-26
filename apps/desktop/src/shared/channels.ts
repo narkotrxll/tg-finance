@@ -14,6 +14,7 @@ export const INVOKE_CHANNEL_NAMES = [
   "bank:state",
   "bank:connectMonobank",
   "bank:removeAccount",
+  "bank:setTracked",
   "bank:syncNow",
   "operations:list",
   "operations:add",

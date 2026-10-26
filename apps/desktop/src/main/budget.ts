@@ -8,6 +8,7 @@ import type { FinanceService } from "@bublik/core/engine/service.js";
 import { FinanceEngine } from "@bublik/core/engine/finance.js";
 import { spendingAmount } from "@bublik/core/engine/ledger.js";
 import type { SupportedLanguage } from "@bublik/core/i18n/translations.js";
+import { currencyRates } from "@bublik/core/services/currency.js";
 import type { BudgetSummary, Language } from "@shared/domain";
 
 const RECENT_LIMIT = 6;
@@ -26,6 +27,7 @@ export async function buildBudgetSummary(
   // Declined impulse purchases and typos are not operations; the "kept" card counts the former.
   const recent = await finance.listTransactions(profile.userId, { limit: RECENT_LIMIT, hideCancelled: true });
   const bank = telemetry.bank;
+  const cards = bank ? await cardTotals(finance, profile.userId) : null;
 
   return {
     currency: telemetry.currency,
@@ -46,6 +48,8 @@ export async function buildBudgetSummary(
     bank: bank
       ? {
           onCards: bank.availableOnCards,
+          onCardsTotal: cards?.total ?? 0,
+          creditLimit: cards?.creditLimit ?? 0,
           reservedBills: bank.reservedObligations,
           savingsReserve: bank.savingsReserve,
           updatedAt: bank.dataUpdatedAt?.toISOString() ?? null,
@@ -69,4 +73,26 @@ export async function buildBudgetSummary(
       };
     }),
   };
+}
+
+/**
+ * What the counted cards hold with their credit limits, and those limits, in the budget's money:
+ * own money on the cards (`onCards`) is the first minus the second, so it is negative while a
+ * credit card is in use. Same accounts and rates as the engine's own sum.
+ */
+async function cardTotals(
+  finance: FinanceService,
+  householdId: string
+): Promise<{ total: number; creditLimit: number }> {
+  let total = 0;
+  let creditLimit = 0;
+  for (const account of await finance.getMonobankAccounts(householdId)) {
+    if (account.isJar || !account.isTracked || account.balance === null) continue;
+    const balance = currencyRates.toUah(account.balance, account.currencyCode);
+    const limit = currencyRates.toUah(account.creditLimit || 0, account.currencyCode);
+    if (balance === null || limit === null) continue;
+    total += balance;
+    creditLimit += limit;
+  }
+  return { total, creditLimit };
 }
