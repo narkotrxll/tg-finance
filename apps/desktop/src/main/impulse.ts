@@ -68,7 +68,7 @@ export async function pendingPurchases(
 
 /** Buys a purchase that was being thought over, or skips it. */
 export async function decidePurchase(finance: FinanceService, id: number, decision: "buy" | "skip"): Promise<void> {
-  const [profile] = await finance.getAllProfiles();
+  const profile = await finance.getBudgetProfile();
   const tx = await finance.getTransaction(id);
   if (!profile || !tx || tx.userId !== profile.userId || tx.status !== "pending_approval") {
     throw new AppException("notFound", "This purchase is already decided.");
@@ -87,7 +87,7 @@ export async function purchaseReminders(
   language: Language,
   now: Date = new Date()
 ): Promise<Notice[]> {
-  const [profile] = await finance.getAllProfiles();
+  const profile = await finance.getBudgetProfile();
   if (!profile) return [];
   const texts = MAIN_TEXTS[language];
   const notices: Notice[] = [];

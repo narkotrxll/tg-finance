@@ -40,6 +40,15 @@ import type { SettingsStore } from "../settings";
 import { assertBotDatabase, createBudget } from "../setup";
 import { getBudgetSettings, saveBudgetSettings } from "../budget-settings";
 import { addCredits, debtPlan, findCredits, setDebtBalance } from "../debts";
+import {
+  addMember,
+  createInvite,
+  getFamily,
+  removeMember,
+  renameMember,
+  setMemberAlerts,
+  setMemberLimit,
+} from "../family";
 import type { Updater } from "../updater";
 import { isTrustedSender } from "./security";
 
@@ -235,6 +244,21 @@ export function registerIpc(deps: IpcDependencies): void {
     if (added > 0) deps.broadcast("budget:changed", undefined);
     return { added };
   });
+
+  // Demo data plays the bot's database, so the invite can be tried.
+  const botDatabase = () => deps.demo || settings.get().databasePath !== null;
+  handle("family:get", () => getFamily(store.finance, botDatabase()));
+  handle("family:addMember", async (name) => {
+    const id = await addMember(store.finance, name);
+    deps.broadcast("budget:changed", undefined);
+    return { id };
+  });
+  handle("family:rename", (input) => changed(renameMember(store.finance, input.id, input.name)));
+  handle("family:setLimit", (input) => changed(setMemberLimit(store.finance, input.id, input.amountCents)));
+  handle("family:setAlerts", (input) => changed(setMemberAlerts(store.finance, input.id, input.alerts)));
+  handle("family:remove", (id) => changed(removeMember(store.finance, id)));
+  handle("family:invite", () => createInvite(store.finance, botDatabase()));
+
   handle("backup:reveal", async (which) => {
     if (which === "saved" && savedCopy !== null) {
       shell.showItemInFolder(savedCopy);

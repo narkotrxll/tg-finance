@@ -15,6 +15,8 @@ export const useOperationsStore = defineStore("operations", () => {
   const loading = ref(false);
   const filter = ref<Filter>("all");
   const query = ref("");
+  /** Only what this household member paid; null for everyone. */
+  const member = ref<string | null>(null);
   /** The add dialog is opened from the page header, the keyboard and the Today screen. */
   const addOpen = ref(false);
   /** Answers to an older request (the person typed on) are dropped. */
@@ -30,6 +32,7 @@ export const useOperationsStore = defineStore("operations", () => {
         limit: Math.min(100, Math.max(PAGE, items.value.length)),
         filter: filter.value,
         query: query.value,
+        memberId: member.value,
       });
       if (id !== request) return;
       items.value = page.items;
@@ -57,6 +60,7 @@ export const useOperationsStore = defineStore("operations", () => {
         limit: PAGE,
         filter: filter.value,
         query: query.value,
+        memberId: member.value,
       });
       if (id !== request) return;
       items.value = [...items.value, ...page.items];
@@ -92,6 +96,7 @@ export const useOperationsStore = defineStore("operations", () => {
     loading,
     filter,
     query,
+    member,
     addOpen,
     refresh,
     reset,

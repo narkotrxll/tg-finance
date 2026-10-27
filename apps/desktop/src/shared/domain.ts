@@ -239,6 +239,8 @@ export const OperationSchema = z.object({
   billId: z.number().int().nullable(),
   /** Money from an employer: the budget learns from it when the next salary comes. */
   isSalary: z.boolean(),
+  /** Who paid, when the budget is shared; a null name is the owner who has not given one. */
+  member: z.object({ id: z.string(), name: z.string().nullable(), owner: z.boolean() }).nullable(),
 });
 export type Operation = z.infer<typeof OperationSchema>;
 
@@ -248,6 +250,8 @@ export const OperationListInputSchema = z
     limit: z.number().int().min(1).max(100).default(40),
     filter: z.enum(OPERATION_FILTERS).default("all"),
     query: z.string().trim().max(100).default(""),
+    /** Only what this household member paid. */
+    memberId: z.string().max(64).nullable().default(null),
   })
   .strict();
 export type OperationListInput = z.input<typeof OperationListInputSchema>;
@@ -290,6 +294,8 @@ export const AddOperationInputSchema = z
     force: z.boolean().default(false),
     /** What to do with a purchase over today's limit, once the person has seen the check. */
     impulse: z.enum(IMPULSE_DECISIONS).optional(),
+    /** Who paid, in a shared budget; the owner when left out. */
+    memberId: z.string().max(64).optional(),
   })
   .strict();
 export type AddOperationInput = z.input<typeof AddOperationInputSchema>;
@@ -496,6 +502,57 @@ export type DebtCandidate = z.infer<typeof DebtCandidateSchema>;
 
 const amountCents = z.number().int().positive().max(100_000_000_00);
 const name = z.string().trim().min(1).max(60);
+
+/** Which of the partner's card payments a member hears about in Telegram. */
+export const PARTNER_ALERTS = ["all", "large", "off"] as const;
+export type PartnerAlerts = (typeof PARTNER_ALERTS)[number];
+
+export const FamilyMemberSchema = z.object({
+  id: z.string(),
+  /** null for the owner until they give a name. */
+  name: z.string().nullable(),
+  owner: z.boolean(),
+  /** Added by name in the app, without a Telegram account. */
+  local: z.boolean(),
+  alerts: z.enum(PARTNER_ALERTS),
+  /** Spent this period between paydays, bills left out. */
+  spent: cents,
+  count: z.number().int(),
+  /** What they may spend this period; null when there is no limit. */
+  limit: cents.nullable(),
+  /** Their linked cards. */
+  cards: z.array(z.string()),
+});
+export type FamilyMember = z.infer<typeof FamilyMemberSchema>;
+
+export const FamilySchema = z.object({
+  /** Partners join by an invite to the Telegram bot, so only the bot's database can invite. */
+  botDatabase: z.boolean(),
+  /** The period between paydays the spending is for. */
+  from: z.string(),
+  to: z.string(),
+  total: cents,
+  members: z.array(FamilyMemberSchema),
+});
+export type Family = z.infer<typeof FamilySchema>;
+
+export const InviteSchema = z.object({
+  code: z.string(),
+  /** What the partner sends to the bot. */
+  command: z.string(),
+  expiresAt: z.string(),
+});
+export type Invite = z.infer<typeof InviteSchema>;
+
+const memberId = z.string().min(1).max(64);
+const memberName = z.string().trim().min(1).max(40);
+export const RenameMemberInputSchema = z.object({ id: memberId, name: memberName }).strict();
+export const SetMemberLimitInputSchema = z
+  .object({ id: memberId, amountCents: z.number().int().min(0).max(100_000_000_00).nullable() })
+  .strict();
+export const SetMemberAlertsInputSchema = z.object({ id: memberId, alerts: z.enum(PARTNER_ALERTS) }).strict();
+export const AddMemberInputSchema = memberName;
+export const MemberIdSchema = memberId;
 
 export const AddBillInputSchema = z
   .object({

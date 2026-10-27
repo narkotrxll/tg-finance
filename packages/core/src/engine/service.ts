@@ -1,4 +1,4 @@
-import { eq, and, gte, lte, desc, asc, sum, ne, inArray, notInArray } from "drizzle-orm";
+import { eq, and, or, gte, lte, desc, asc, sum, ne, inArray, notInArray, isNull } from "drizzle-orm";
 import type { DatabaseInstance } from "../db/types.js";
 import {
   financialProfile,
@@ -60,6 +60,19 @@ export class FinanceService {
 
   public async getAllProfiles(): Promise<FinancialProfile[]> {
     return this.db.select().from(financialProfile);
+  }
+
+  /**
+   * The one budget a single-budget program (the desktop app) works with. In the bot's database
+   * a partner who joined a household may still have a profile of their own from before; that one
+   * is no longer a budget.
+   */
+  public async getBudgetProfile(): Promise<FinancialProfile | null> {
+    const profiles = await this.getAllProfiles();
+    for (const profile of profiles) {
+      if (await this.household.isActiveBudget(profile.userId)) return profile;
+    }
+    return profiles[0] ?? null;
   }
 
   public async getAllProfilesWithDigests(): Promise<FinancialProfile[]> {
@@ -880,7 +893,11 @@ export class FinanceService {
     if (options.hideCancelled) {
       conditions.push(notInArray(transactions.status, ["cancelled_saved", "cancelled_mistake"]));
     }
-    if (options.memberId) conditions.push(eq(transactions.memberId, options.memberId));
+    if (options.memberId) {
+      // Operations from before the household had members carry no member and are the owner's.
+      const byMember = eq(transactions.memberId, options.memberId);
+      conditions.push(options.memberId === userId ? or(byMember, isNull(transactions.memberId))! : byMember);
+    }
     if (options.category) conditions.push(eq(transactions.category, options.category));
     if (options.filter === "spending") {
       conditions.push(inArray(transactions.kind, ["expense", "refund", "cash_withdrawal"]));

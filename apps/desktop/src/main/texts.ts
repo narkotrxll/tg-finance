@@ -11,6 +11,8 @@ export interface MainTexts {
   over: (amount: string) => string;
   income: string;
   categoryLimit: (category: string, spent: string, limit: string) => string;
+  /** A household member's own limit; a null name is the owner who has not given one. */
+  memberLimit: (name: string | null, spent: string, limit: string) => string;
   many: (n: number) => string;
   manyBody: string;
   inTray: string;
@@ -40,6 +42,8 @@ export const MAIN_TEXTS: Record<Language, MainTexts> = {
     over: (amount) => `Понад денний ліміт на ${amount}`,
     income: "Надходження",
     categoryLimit: (category, spent, limit) => `«${category}»: ${spent} з ${limit}`,
+    memberLimit: (name, spent, limit) =>
+      name ? `${name}: ${spent} з ${limit} особистого ліміту` : `Особистий ліміт: ${spent} з ${limit}`,
     many: (n) => `${n} ${plural(n, ["нова операція", "нові операції", "нових операцій"])} з карток`,
     manyBody: "Подивіться їх в «Операціях».",
     inTray: "Бублик працює в треї",
@@ -58,6 +62,8 @@ export const MAIN_TEXTS: Record<Language, MainTexts> = {
     over: (amount) => `Сверх дневного лимита на ${amount}`,
     income: "Поступление",
     categoryLimit: (category, spent, limit) => `«${category}»: ${spent} из ${limit}`,
+    memberLimit: (name, spent, limit) =>
+      name ? `${name}: ${spent} из ${limit} личного лимита` : `Личный лимит: ${spent} из ${limit}`,
     many: (n) => `${n} ${plural(n, ["новая операция", "новые операции", "новых операций"])} с карт`,
     manyBody: "Посмотрите их в «Операциях».",
     inTray: "Бублик работает в трее",
@@ -76,6 +82,8 @@ export const MAIN_TEXTS: Record<Language, MainTexts> = {
     over: (amount) => `${amount} over today's limit`,
     income: "Money in",
     categoryLimit: (category, spent, limit) => `${category}: ${spent} of ${limit}`,
+    memberLimit: (name, spent, limit) =>
+      name ? `${name}: ${spent} of ${limit} personal limit` : `Personal limit: ${spent} of ${limit}`,
     many: (n) => `${n} new card ${n === 1 ? "operation" : "operations"}`,
     manyBody: "See them in Operations.",
     inTray: "Bublik is still running in the tray",

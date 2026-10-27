@@ -230,6 +230,8 @@ export const householdMembers = sqliteTable("household_members", {
   partnerAlerts: text("partner_alerts", { enum: ["all", "large", "off"] })
     .notNull()
     .default("large"),
+  // What this member may spend between paydays (cents); it warns and leaves the daily limit as is.
+  spendingLimit: integer("spending_limit"),
   joinedAt: integer("joined_at", { mode: "timestamp" })
     .notNull()
     .$defaultFn(() => new Date()),

@@ -7,8 +7,10 @@ import OperationDialog from "../components/OperationDialog.vue";
 import PageHeader from "../components/PageHeader.vue";
 import UiSegmented from "../components/UiSegmented.vue";
 import { categoryVisual, TONE_CLASSES } from "../lib/categories";
+import { memberLabel } from "../lib/family";
 import { dayKey, formatDayHeading, formatMoney, formatTime } from "../lib/format";
 import { useBudgetStore } from "../stores/budget";
+import { useFamilyStore } from "../stores/family";
 import { useOperationsStore } from "../stores/operations";
 import { useSettingsStore } from "../stores/settings";
 
@@ -18,6 +20,7 @@ const { t } = useI18n();
 const operations = useOperationsStore();
 const budget = useBudgetStore();
 const settings = useSettingsStore();
+const family = useFamilyStore();
 
 const selected = ref<Operation | null>(null);
 const search = ref(operations.query);
@@ -28,6 +31,16 @@ const lang = computed(() => settings.language);
 const currency = computed(() => budget.summary?.currency ?? "UAH");
 const money = (cents: number) => formatMoney(cents, currency.value, lang.value);
 const filters = computed(() => OPERATION_FILTERS.map((value) => ({ value, label: t(`operations.filters.${value}`) })));
+/** In a shared budget: everyone, or what one member paid. */
+const ALL = "";
+const payerFilters = computed(() => [
+  { value: ALL, label: t("family.everyone") },
+  ...family.payers.map((m) => ({ value: m.id, label: memberLabel(m, t) })),
+]);
+const payer = computed({
+  get: () => operations.member ?? ALL,
+  set: (value: string) => (operations.member = value === ALL ? null : value),
+});
 
 /** Operations by local day, newest first, with what the day counts as spending. */
 const days = computed(() => {
@@ -54,8 +67,15 @@ watch(search, (value) => {
   }, SEARCH_DELAY_MS);
 });
 watch(
-  () => operations.filter,
+  () => [operations.filter, operations.member],
   () => void operations.reset()
+);
+// A member who left the family (or a budget of one again) is no longer a filter.
+watch(
+  () => family.payers,
+  (payers) => {
+    if (operations.member && !payers.some((m) => m.id === operations.member)) operations.member = null;
+  }
 );
 
 // The next page loads by itself when the end of the list comes into view.
@@ -135,6 +155,12 @@ watch(
           <X class="size-3.5" aria-hidden="true" />
         </button>
       </label>
+      <UiSegmented
+        v-if="family.payers.length > 0"
+        v-model="payer"
+        :options="payerFilters"
+        :label="$t('family.payer')"
+      />
       <UiSegmented v-model="operations.filter" :options="filters" :label="$t('operations.filterLabel')" />
     </div>
 
@@ -152,7 +178,11 @@ watch(
         <ReceiptText class="size-5" aria-hidden="true" />
       </div>
       <p class="mt-4 max-w-[420px] text-[13.5px] text-text-muted">
-        {{ operations.query || operations.filter !== "all" ? $t("operations.noResults") : $t("operations.empty") }}
+        {{
+          operations.query || operations.filter !== "all" || operations.member
+            ? $t("operations.noResults")
+            : $t("operations.empty")
+        }}
       </p>
     </div>
 
@@ -193,6 +223,7 @@ watch(
                   </span>
                 </div>
                 <div class="truncate text-[12px] text-text-faint">
+                  <template v-if="op.member && !operations.member">{{ memberLabel(op.member, t) }} · </template>
                   {{ op.categoryTitle }} · {{ op.fromBank ? (op.card ?? "Monobank") : $t("operations.typed") }} ·
                   {{ formatTime(op.date, lang) }}
                 </div>

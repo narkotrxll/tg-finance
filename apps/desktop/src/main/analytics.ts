@@ -35,7 +35,7 @@ export async function buildAnalytics(
   language: Language,
   now = new Date()
 ): Promise<Analytics | null> {
-  const [profile] = await finance.getAllProfiles();
+  const profile = await finance.getBudgetProfile();
   if (!profile) return null;
   const report = await spendingReport(finance, profile.userId, toRange(range, profile.timezone, now), now);
   if (!report) return null;
@@ -55,7 +55,8 @@ export async function buildAnalytics(
       id: m.userId,
       name: m.displayName,
       owner: m.role === "owner",
-      amount: report.byMember[m.userId] ?? 0,
+      // Operations from before the household had members carry no member and are the owner's.
+      amount: (report.byMember[m.userId] ?? 0) + (m.userId === profile.userId ? (report.byMember[""] ?? 0) : 0),
     })),
     savedByDeclining: report.savedByDeclining,
   };
@@ -68,7 +69,7 @@ export async function buildCategoryReport(
   language: Language,
   now = new Date()
 ): Promise<CategoryReport | null> {
-  const [profile] = await finance.getAllProfiles();
+  const profile = await finance.getBudgetProfile();
   if (!profile) return null;
   const report = await categoryReport(finance, profile.userId, category, toRange(range, profile.timezone, now), now);
   if (!report) return null;
@@ -95,7 +96,7 @@ export async function getCategoryLimits(
   language: Language,
   now = new Date()
 ): Promise<CategoryLimits> {
-  const [profile] = await finance.getAllProfiles();
+  const profile = await finance.getBudgetProfile();
   if (!profile) return [];
   const report = await spendingReport(finance, profile.userId, "current", now);
   const limits = await finance.getCategoryLimits(profile.userId);
@@ -112,7 +113,7 @@ export async function setCategoryLimit(
   category: string,
   amountCents: number | null
 ): Promise<void> {
-  const [profile] = await finance.getAllProfiles();
+  const profile = await finance.getBudgetProfile();
   if (!profile) throw new AppException("noBudget", "There is no budget yet.");
   if (!isLimitable(category)) throw new AppException("invalidInput", `No limit can be set on ${category}.`);
   await finance.setCategoryLimit(profile.userId, category, amountCents);

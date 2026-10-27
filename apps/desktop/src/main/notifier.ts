@@ -10,12 +10,13 @@ import { transactions, type Transaction } from "@bublik/core/db/schema.js";
 import type { DatabaseInstance } from "@bublik/core/db/types.js";
 import { FinanceEngine } from "@bublik/core/engine/finance.js";
 import { isCounted } from "@bublik/core/engine/ledger.js";
-import { categoryLimitState } from "@bublik/core/engine/reports.js";
+import { categoryLimitState, memberLimitState } from "@bublik/core/engine/reports.js";
 import type { FinanceService } from "@bublik/core/engine/service.js";
 import type { SupportedLanguage } from "@bublik/core/i18n/translations.js";
 import type { Language, Settings } from "@shared/domain";
 import { formatMoney } from "@shared/money";
 import { buildBudgetSummary } from "./budget";
+import { payersOf } from "./operations";
 import { MAIN_TEXTS } from "./texts";
 
 /** An operation older than this when it reaches the database is history, not news. */
@@ -55,7 +56,7 @@ export async function newOperationNotices(
     .where(and(gt(transactions.id, sinceId), eq(transactions.source, "monobank")))
     .orderBy(transactions.id);
   const lastId = rows.reduce((max, tx) => Math.max(max, tx.id), sinceId);
-  const [profile] = await finance.getAllProfiles();
+  const profile = await finance.getBudgetProfile();
   if (!profile) return { lastId, notices: [] };
 
   const wanted = (tx: Transaction) =>
@@ -79,24 +80,32 @@ export async function newOperationNotices(
       : texts.over(formatMoney(-summary.today.remaining, currency, language, true))
     : null;
 
+  const payers = await payersOf(finance, profile.userId);
   const notices: Notice[] = [];
   for (const tx of fresh) {
+    const payerId = tx.memberId || profile.userId;
+    // In a shared budget, who paid comes first.
+    const payer = payers ? (payers.names.get(payerId) ?? null) : null;
     const name = tx.counterName || tx.itemName;
     if (INCOME_KINDS.has(tx.kind)) {
       notices.push({
         title: `+${money(tx.amount)} · ${name}`,
-        body: [texts.income, tx.cardLabel].filter(Boolean).join(" · "),
+        body: [payer, texts.income, tx.cardLabel].filter(Boolean).join(" · "),
       });
       continue;
     }
     const category = tx.kind === "cash_withdrawal" ? "cash" : tx.category || "general";
     const categoryTitle = FinanceEngine.getCategoryMeta(category, language as SupportedLanguage).title;
     const limit = await categoryLimitState(finance, profile.userId, category, now);
-    let body = [categoryTitle, today].filter(Boolean).join(" · ");
-    // Close to a category's limit, or over it: say so on its own line.
+    let body = [payer, categoryTitle, today].filter(Boolean).join(" · ");
+    const short = (cents: number) => formatMoney(cents, currency, language, true);
+    // Close to a category's limit, or over it: say so on its own line. The same for the payer's own limit.
     if (limit && limit.spent >= limit.limit * 0.8) {
-      const spent = formatMoney(limit.spent, currency, language, true);
-      body += `\n${texts.categoryLimit(categoryTitle, spent, formatMoney(limit.limit, currency, language, true))}`;
+      body += `\n${texts.categoryLimit(categoryTitle, short(limit.spent), short(limit.limit))}`;
+    }
+    const own = payers ? await memberLimitState(finance, profile.userId, payerId, now) : null;
+    if (own && own.spent >= own.limit * 0.8) {
+      body += `\n${texts.memberLimit(own.name, short(own.spent), short(own.limit))}`;
     }
     notices.push({ title: `−${money(tx.amount)} · ${name}`, body });
   }

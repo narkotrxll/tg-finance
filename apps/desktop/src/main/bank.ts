@@ -37,7 +37,7 @@ async function syncedByBot(context: BankContext, now = Date.now()): Promise<bool
 
 /** The household whose cards the app shows: the budget's, or the app's own before any budget exists. */
 async function householdOf(finance: FinanceService): Promise<string | null> {
-  const [profile] = await finance.getAllProfiles();
+  const profile = await finance.getBudgetProfile();
   return profile?.userId ?? null;
 }
 
