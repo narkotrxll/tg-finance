@@ -202,6 +202,26 @@ export async function seedDemo(
       balanceUpdatedAt: Math.floor(now.getTime() / 1000) - 240,
     });
   }
+  // Last month's salary came to the card, so the budget knows the employer and the day
+  const lastSalary = new Date(payday);
+  lastSalary.setMonth(lastSalary.getMonth() - 1);
+  lastSalary.setHours(10, 5, 0, 0);
+  const employer = language === "en" ? "Svitanok LLC" : "ТОВ «Світанок»";
+  await db.insert(transactions).values({
+    userId: DEMO_HOUSEHOLD,
+    memberId: DEMO_HOUSEHOLD,
+    amount: 48_000_00,
+    itemName: employer,
+    counterName: employer,
+    category: "income",
+    status: "approved_spent",
+    kind: "income",
+    direction: "in",
+    isSalary: true,
+    source: "monobank",
+    cardLabel: `${CARDS[0]!.name[language]} ••${CARDS[0]!.pan}`,
+    createdAt: lastSalary,
+  });
   // Limits on a few categories, so the Today card and Analytics show them
   await finance.setCategoryLimit(DEMO_HOUSEHOLD, "groceries", 14_000_00);
   await finance.setCategoryLimit(DEMO_HOUSEHOLD, "fun_food", 5_000_00);

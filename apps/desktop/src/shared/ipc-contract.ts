@@ -19,6 +19,8 @@ import {
   BackupFileSchema,
   BackupStateSchema,
   BankStateSchema,
+  BudgetSettingsInputSchema,
+  BudgetSettingsSchema,
   BudgetSummarySchema,
   CategoryLimitsSchema,
   CategoryReportInputSchema,
@@ -65,6 +67,9 @@ export const invokeContract = {
 
   /** null until a budget is set up. */
   "budget:summary": { input: none, output: BudgetSummarySchema.nullable() },
+  /** Income, payday, savings mode and time zone, with the salaries recognised on the cards. */
+  "budget:settings": { input: none, output: BudgetSettingsSchema },
+  "budget:saveSettings": { input: BudgetSettingsInputSchema, output: ok },
 
   /** First launch: a new budget in the app's own database. */
   "setup:createBudget": { input: CreateBudgetInputSchema, output: ok },

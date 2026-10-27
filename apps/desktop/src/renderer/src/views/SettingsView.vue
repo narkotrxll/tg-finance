@@ -2,15 +2,16 @@
 import { ArchiveRestore, Bot, Bug, Code, Database, DatabaseBackup, FolderOpen, RefreshCw } from "@lucide/vue";
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import type { BackupFile, BackupState, Language, Settings } from "@shared/domain";
+import type { BackupFile, BackupState, BudgetSettings, Language, Settings } from "@shared/domain";
 import { call, errorCode } from "../api";
 import LogoMark from "../components/LogoMark.vue";
 import PageHeader from "../components/PageHeader.vue";
+import BudgetDialog from "../components/BudgetDialog.vue";
 import RestoreDialog from "../components/RestoreDialog.vue";
 import SettingToggle from "../components/SettingToggle.vue";
 import UiSegmented from "../components/UiSegmented.vue";
 import { errorText } from "../i18n";
-import { formatOperationTime } from "../lib/format";
+import { formatDayMonth, formatMoney, formatOperationTime } from "../lib/format";
 import { useAppStore } from "../stores/app";
 import { useSettingsStore } from "../stores/settings";
 
@@ -36,6 +37,37 @@ const theme = computed({
 const language = computed({
   get: () => settings.settings.language ?? "system",
   set: (value: string) => void settings.update({ language: value === "system" ? null : (value as Language) }),
+});
+
+// The budget itself: income, payday, savings mode, time zone (the bot's settings too).
+const budget = ref<BudgetSettings | null>(null);
+const budgetOpen = ref(false);
+const refreshBudget = async () => (budget.value = await call("budget:settings").catch(() => null));
+void refreshBudget();
+const money = (cents: number) => formatMoney(cents, budget.value?.currency ?? "UAH", settings.language, true);
+const paydayText = computed(() => {
+  const payday = budget.value?.payday;
+  if (!payday) return "";
+  switch (payday.type) {
+    case "monthly":
+      return t("budget.monthlyLine", { day: payday.day });
+    case "twice_monthly":
+      return t("budget.twiceLine", {
+        first: payday.first,
+        second: payday.second === 0 ? t("budget.lastDay") : t("budget.twiceLineDay", { day: payday.second }),
+      });
+    case "biweekly":
+      return t("budget.biweeklyLine");
+    default:
+      return t("budget.schedules.last_day");
+  }
+});
+const modeText = computed(() => {
+  const current = budget.value;
+  if (!current) return "";
+  return current.savingsMode === "custom" && current.customDailyLimitCents
+    ? t("budget.customLine", { amount: money(current.customDailyLimitCents) })
+    : t(`budget.modes.${current.savingsMode}`);
 });
 
 /** An on/off setting, saved as soon as it is switched. */
@@ -83,7 +115,10 @@ const backupNote = ref<{ text: string; error: boolean; reveal: boolean } | null>
 const picked = ref<BackupFile | null>(null);
 const refreshBackup = async () => (backup.value = await call("backup:state"));
 void refreshBackup().catch(() => {});
-watch(botDatabase, () => void refreshBackup().catch(() => {}));
+watch(botDatabase, () => {
+  void refreshBackup().catch(() => {});
+  void refreshBudget();
+});
 
 function backupAction(action: () => Promise<void>): void {
   void changeDatabase(async () => {
@@ -147,7 +182,64 @@ async function changeDatabase(action: () => Promise<unknown>): Promise<void> {
       </div>
     </section>
 
-    <section class="rise-in mt-4 rounded-2xl border border-line bg-surface" style="--stagger: 1">
+    <section v-if="budget" class="rise-in mt-4 rounded-2xl border border-line bg-surface" style="--stagger: 1">
+      <div class="flex items-center justify-between gap-3 px-5 pt-4 pb-2">
+        <h2 class="text-[12.5px] font-semibold tracking-wide text-text-faint uppercase">{{ $t("budget.title") }}</h2>
+        <button
+          type="button"
+          class="inline-flex h-8 items-center rounded-lg border border-line px-3 text-[12.5px] font-medium text-text-muted transition-colors hover:bg-surface-2 hover:text-text"
+          @click="budgetOpen = true"
+        >
+          {{ $t("budget.edit") }}
+        </button>
+      </div>
+      <dl class="text-[13.5px]">
+        <div class="flex items-center justify-between gap-6 border-t border-line px-5 py-3">
+          <dt class="font-medium">{{ $t("budget.income") }}</dt>
+          <dd class="tabular text-right text-text-muted">
+            {{ money(budget.monthlyIncomeCents) }}
+            <template v-if="budget.monthlySavingsCents > 0">
+              · {{ $t("budget.savingsLine", { amount: money(budget.monthlySavingsCents) }) }}
+            </template>
+          </dd>
+        </div>
+        <div class="flex items-center justify-between gap-6 border-t border-line px-5 py-3">
+          <dt class="font-medium">{{ $t("budget.payday") }}</dt>
+          <dd class="text-right text-text-muted first-letter:uppercase">
+            {{ paydayText }} ·
+            {{ $t("budget.paydayNext", { date: formatDayMonth(budget.nextPayday, settings.language) }) }}
+          </dd>
+        </div>
+        <div class="flex items-center justify-between gap-6 border-t border-line px-5 py-3">
+          <dt class="font-medium">{{ $t("budget.mode") }}</dt>
+          <dd class="text-right text-text-muted">{{ modeText }}</dd>
+        </div>
+        <div class="flex items-center justify-between gap-6 border-t border-line px-5 py-3">
+          <dt class="font-medium">{{ $t("budget.timezone") }}</dt>
+          <dd class="text-right text-text-muted">{{ budget.timezone }}</dd>
+        </div>
+        <div v-if="budget.mode === 'balance'" class="border-t border-line px-5 py-3">
+          <dt class="font-medium">{{ $t("budget.salaries") }}</dt>
+          <dd v-if="budget.salaries.length === 0" class="mt-1 text-[12.5px] text-text-faint">
+            {{ $t("budget.noSalaries") }}
+          </dd>
+          <dd
+            v-for="salary in budget.salaries"
+            :key="salary.label + salary.typicalDay"
+            class="mt-1.5 flex justify-between gap-4 text-[12.5px]"
+          >
+            <span class="truncate">{{ salary.label }}</span>
+            <span class="tabular shrink-0 text-text-muted">
+              {{ $t("budget.salaryLine", { day: salary.typicalDay, amount: money(salary.expected) }) }} ·
+              {{ $t("budget.salaryNext", { date: formatDayMonth(salary.next, settings.language) }) }}
+            </span>
+          </dd>
+        </div>
+      </dl>
+    </section>
+    <BudgetDialog v-model:open="budgetOpen" :current="budget" @saved="refreshBudget" />
+
+    <section class="rise-in mt-4 rounded-2xl border border-line bg-surface" style="--stagger: 2">
       <h2 class="px-5 pt-4 pb-2 text-[12.5px] font-semibold tracking-wide text-text-faint uppercase">
         {{ $t("settings.notifications") }}
       </h2>
@@ -163,7 +255,7 @@ async function changeDatabase(action: () => Promise<unknown>): Promise<void> {
       />
     </section>
 
-    <section class="rise-in mt-4 rounded-2xl border border-line bg-surface" style="--stagger: 2">
+    <section class="rise-in mt-4 rounded-2xl border border-line bg-surface" style="--stagger: 3">
       <h2 class="px-5 pt-4 pb-2 text-[12.5px] font-semibold tracking-wide text-text-faint uppercase">
         {{ $t("settings.background") }}
       </h2>
@@ -176,7 +268,7 @@ async function changeDatabase(action: () => Promise<unknown>): Promise<void> {
       <SettingToggle v-model="keepInTray" :label="$t('settings.keepInTray')" :hint="$t('settings.keepInTrayHint')" />
     </section>
 
-    <section class="rise-in mt-4 rounded-2xl border border-line bg-surface" style="--stagger: 3">
+    <section class="rise-in mt-4 rounded-2xl border border-line bg-surface" style="--stagger: 4">
       <h2 class="px-5 pt-4 pb-2 text-[12.5px] font-semibold tracking-wide text-text-faint uppercase">
         {{ $t("settings.data") }}
       </h2>
@@ -285,7 +377,7 @@ async function changeDatabase(action: () => Promise<unknown>): Promise<void> {
     </section>
     <RestoreDialog v-model="picked" @restored="restored" />
 
-    <section class="rise-in mt-4 rounded-2xl border border-line bg-surface" style="--stagger: 4">
+    <section class="rise-in mt-4 rounded-2xl border border-line bg-surface" style="--stagger: 5">
       <h2 class="px-5 pt-4 pb-2 text-[12.5px] font-semibold tracking-wide text-text-faint uppercase">
         {{ $t("settings.about") }}
       </h2>
