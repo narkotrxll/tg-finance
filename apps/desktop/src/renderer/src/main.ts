@@ -56,6 +56,7 @@ async function bootstrap(): Promise<void> {
   // From the tray menu or a clicked notification.
   subscribe("ui:command", (command) => {
     if (command === "operations") void router.push("/operations");
+    else if (command === "today") void router.push("/");
     else if (budget.summary) operations.addOpen = true;
   });
 

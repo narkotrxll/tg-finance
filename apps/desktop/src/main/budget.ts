@@ -10,6 +10,7 @@ import { spendingAmount } from "@bublik/core/engine/ledger.js";
 import type { SupportedLanguage } from "@bublik/core/i18n/translations.js";
 import { currencyRates } from "@bublik/core/services/currency.js";
 import type { BudgetSummary, Language } from "@shared/domain";
+import { pendingPurchases } from "./impulse";
 
 const RECENT_LIMIT = 6;
 
@@ -57,6 +58,7 @@ export async function buildBudgetSummary(
       : null,
     saved: telemetry.totalSavedCapital,
     streak: telemetry.streakCount,
+    pending: await pendingPurchases(finance, profile.userId, language, now),
     recent: recent.map((tx) => {
       const category = tx.kind === "cash_withdrawal" ? "cash" : tx.category;
       const meta = FinanceEngine.getCategoryMeta(category, lang);

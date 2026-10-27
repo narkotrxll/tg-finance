@@ -23,6 +23,7 @@ export const INVOKE_CHANNEL_NAMES = [
   "bank:syncNow",
   "operations:list",
   "operations:add",
+  "operations:decide",
   "operations:update",
   "operations:delete",
   "analytics:report",

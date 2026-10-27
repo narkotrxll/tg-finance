@@ -33,6 +33,7 @@ import {
 import { bankState, connectMonobank, removeBankAccount, setAccountTracked, syncNow, type BankContext } from "../bank";
 import { buildBudgetSummary } from "../budget";
 import type { BudgetStore } from "../budget-store";
+import { decidePurchase } from "../impulse";
 import { addOperation, deleteOperation, listOperations, updateOperation } from "../operations";
 import { addBill, addGoal, deleteBill, deleteGoal, getPlans, markBillPaid, updateBill, updateGoal } from "../plans";
 import type { SettingsStore } from "../settings";
@@ -159,9 +160,14 @@ export function registerIpc(deps: IpcDependencies): void {
 
   handle("operations:list", (input) => listOperations(store.finance, input, deps.language()));
   handle("operations:add", async (input) => {
-    const result = await addOperation(store.finance, input, deps.language());
-    if (result.status === "added") deps.broadcast("budget:changed", undefined);
+    const result = await addOperation(store.finance, input, deps.language(), settings.get().impulseCheck);
+    if (result.status !== "duplicate" && result.status !== "overLimit") deps.broadcast("budget:changed", undefined);
     return result;
+  });
+  handle("operations:decide", async ({ id, decision }) => {
+    await decidePurchase(store.finance, id, decision);
+    deps.broadcast("budget:changed", undefined);
+    return { ok: true as const };
   });
   handle("operations:update", async (input) => {
     const result = await updateOperation(store.finance, input, deps.language());

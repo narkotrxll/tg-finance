@@ -2,6 +2,7 @@
  * Made-up data for `npm run dev:demo` and screenshots: a household in the middle of a pay
  * period, with everyday spending back to the previous period. It lives in an in-memory database only.
  */
+import { eq } from "drizzle-orm";
 import type { DatabaseInstance } from "@bublik/core/db/types.js";
 import { monobankAccounts, transactions } from "@bublik/core/db/schema.js";
 import type { FinanceService } from "@bublik/core/engine/service.js";
@@ -322,4 +323,16 @@ export async function seedDemo(
     category: "electronics",
   });
   await finance.cancelTransactionAndSave(impulse.id);
+  // And one still being thought over, shown on Today with its buttons
+  const sneakers = { uk: "Кросівки", ru: "Кроссовки", en: "Trainers" }[language];
+  const thinking = await finance.createPendingTransaction({
+    userId: DEMO_HOUSEHOLD,
+    amountCents: 3_200_00,
+    itemName: sneakers,
+    category: "clothes",
+  });
+  await db
+    .update(transactions)
+    .set({ createdAt: new Date(now.getTime() - 6 * 60_000) })
+    .where(eq(transactions.id, thinking.id));
 }

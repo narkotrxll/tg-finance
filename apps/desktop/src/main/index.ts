@@ -14,6 +14,7 @@ import { BudgetStore } from "./budget-store";
 import { seedDemo } from "./demo";
 import { createBroadcaster, registerIpc, type Broadcast } from "./ipc/register";
 import { hardenApp } from "./ipc/security";
+import { purchaseReminders } from "./impulse";
 import { lastOperationId, newOperationNotices, type Notice } from "./notifier";
 import { iconPath } from "./paths";
 import { SettingsStore } from "./settings";
@@ -27,6 +28,7 @@ const demo = !app.isPackaged && process.env["BUBLIK_DEMO"] === "1";
 
 /** How often the app looks for changes the bot wrote to a shared database. */
 const EXTERNAL_CHANGE_CHECK_MS = 4000;
+const REMINDER_CHECK_MS = 30_000;
 /** How often the bank sync looks for a card that is due (each token still gets one request a minute). */
 const BANK_SYNC_TICK_MS = 15_000;
 /** How often the app checks that today's copy of the data exists (it makes one a day). */
@@ -204,6 +206,22 @@ async function main(): Promise<void> {
   });
   applyLoginItem();
   nativeTheme.on("updated", applyTheme);
+
+  // When the time to think a purchase over is up, ask again (the bot asks in Telegram for its own).
+  const reminded = new Set<number>();
+  setInterval(() => {
+    const lang = language();
+    void purchaseReminders(store.finance, reminded, lang)
+      .then((notices) => {
+        for (const notice of notices) {
+          notify(notice, () => {
+            openWindow();
+            send("ui:command", "today");
+          });
+        }
+      })
+      .catch((error) => console.warn(`Purchase reminders failed: ${String(error)}`));
+  }, REMINDER_CHECK_MS).unref();
 
   // The bot keeps writing to a shared database (bank sync, messages): show it as it happens.
   setInterval(() => {

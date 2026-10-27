@@ -1,4 +1,4 @@
-import { eq, and, gte, lte, desc, sum, ne, inArray, notInArray } from "drizzle-orm";
+import { eq, and, gte, lte, desc, asc, sum, ne, inArray, notInArray } from "drizzle-orm";
 import type { DatabaseInstance } from "../db/types.js";
 import {
   financialProfile,
@@ -643,6 +643,22 @@ export class FinanceService {
       })
       .returning();
     return tx;
+  }
+
+  /** Typed purchases still waiting for a decision (put off by the impulse check), oldest first. */
+  public async getPendingPurchases(userId: string, since: Date): Promise<Transaction[]> {
+    return this.db
+      .select()
+      .from(transactions)
+      .where(
+        and(
+          eq(transactions.userId, userId),
+          eq(transactions.status, "pending_approval"),
+          ne(transactions.source, "monobank"),
+          gte(transactions.createdAt, since)
+        )
+      )
+      .orderBy(asc(transactions.createdAt));
   }
 
   public async getTransaction(id: number): Promise<Transaction | null> {

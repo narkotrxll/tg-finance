@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { TriangleAlert } from "@lucide/vue";
+import { CircleCheck, Hourglass, TriangleAlert } from "@lucide/vue";
 import { computed, nextTick, ref, watch } from "vue";
-import type { Operation } from "@shared/domain";
+import type { ImpulseCheck, ImpulseDecision, Operation } from "@shared/domain";
 import { errorCode } from "../api";
 import { errorText } from "../i18n";
-import { currencySymbol, formatOperationTime } from "../lib/format";
+import { currencySymbol, formatMoney, formatOperationTime } from "../lib/format";
 import { parseAmountCents } from "../lib/money-input";
 import { useBudgetStore } from "../stores/budget";
 import { useOperationsStore } from "../stores/operations";
@@ -23,11 +23,16 @@ const busy = ref(false);
 const error = ref<string | null>(null);
 /** A card payment with the same amount: shown once, then "add anyway" records it. */
 const duplicate = ref<Operation | null>(null);
+/** Over what is left for today: shown once, then the person picks what to do. */
+const check = ref<ImpulseCheck | null>(null);
+/** Not bought: the dialog says how much was kept before it closes. */
+const kept = ref<number | null>(null);
 const amountInput = ref<HTMLInputElement | null>(null);
 
 const amountCents = computed(() => parseAmountCents(amount.value));
 const canSave = computed(() => amountCents.value !== null && title.value.trim() !== "" && !busy.value);
 const currency = computed(() => budget.summary?.currency ?? "UAH");
+const money = (cents: number) => formatMoney(cents, currency.value, settings.language, true);
 
 watch(
   () => operations.addOpen,
@@ -38,23 +43,43 @@ watch(
     category.value = "general";
     error.value = null;
     duplicate.value = null;
+    check.value = null;
+    kept.value = null;
     if (operations.categories.length === 0) await operations.refresh().catch(() => {});
     await nextTick();
     amountInput.value?.focus();
   }
 );
 // Changing the amount or name makes it a new question.
-watch([amount, title], () => (duplicate.value = null));
+watch([amount, title], () => {
+  duplicate.value = null;
+  check.value = null;
+});
 
-async function save(force = false): Promise<void> {
+async function save(force = false, impulse?: ImpulseDecision): Promise<void> {
   const cents = amountCents.value;
   if (cents === null || !canSave.value) return;
   busy.value = true;
   error.value = null;
   try {
-    const result = await operations.add({ amountCents: cents, title: title.value, category: category.value, force });
+    const result = await operations.add({
+      amountCents: cents,
+      title: title.value,
+      category: category.value,
+      // Once past the duplicate question, it stays answered for the impulse one.
+      force: force || duplicate.value !== null,
+      impulse,
+    });
     if (result.status === "duplicate") {
       duplicate.value = result.duplicate;
+      return;
+    }
+    if (result.status === "overLimit") {
+      check.value = result.check;
+      return;
+    }
+    if (result.status === "skipped") {
+      kept.value = result.amount;
       return;
     }
     operations.addOpen = false;
@@ -118,7 +143,7 @@ async function save(force = false): Promise<void> {
 
       <Transition name="fade">
         <div
-          v-if="duplicate"
+          v-if="duplicate && !check"
           class="mt-5 flex gap-3 rounded-xl border border-warning/30 bg-warning-soft px-4 py-3"
           role="alert"
         >
@@ -137,9 +162,81 @@ async function save(force = false): Promise<void> {
         </div>
       </Transition>
 
+      <Transition name="fade">
+        <div
+          v-if="check && kept === null"
+          class="mt-5 flex gap-3 rounded-xl border border-warning/30 bg-warning-soft px-4 py-3"
+          role="alert"
+        >
+          <Hourglass class="mt-0.5 size-4.5 shrink-0 text-warning" aria-hidden="true" />
+          <div class="text-[12.5px]">
+            <div class="font-semibold text-text">{{ $t("operations.impulseTitle") }}</div>
+            <p class="mt-0.5 text-text-muted">
+              {{
+                $t("operations.impulseText", {
+                  remaining: money(check.remainingToday),
+                  over: money(check.over),
+                  days: check.days,
+                  newDaily: money(check.newDaily),
+                  cut: money(check.dailyCut),
+                })
+              }}
+            </p>
+          </div>
+        </div>
+      </Transition>
+      <Transition name="fade">
+        <div
+          v-if="kept !== null"
+          class="mt-5 flex items-center gap-3 rounded-xl border border-success/30 bg-success-soft px-4 py-3"
+          role="status"
+        >
+          <CircleCheck class="size-4.5 shrink-0 text-success" aria-hidden="true" />
+          <p class="text-[12.5px] font-medium text-text">
+            {{ $t("operations.impulseSkipped", { amount: money(kept) }) }}
+          </p>
+        </div>
+      </Transition>
+
       <p v-if="error" class="mt-4 text-[12.5px] text-danger" role="alert">{{ error }}</p>
 
-      <div class="mt-6 flex justify-end gap-2">
+      <div v-if="kept !== null" class="mt-6 flex justify-end">
+        <button
+          type="button"
+          class="inline-flex h-9 items-center rounded-lg bg-accent px-5 text-[13px] font-semibold text-on-accent transition-colors hover:bg-accent-hover"
+          @click="operations.addOpen = false"
+        >
+          {{ $t("operations.close") }}
+        </button>
+      </div>
+      <div v-else-if="check" class="mt-6 flex justify-end gap-2">
+        <button
+          type="button"
+          :disabled="busy"
+          class="inline-flex h-9 items-center rounded-lg px-4 text-[13px] font-medium text-text-muted transition-colors hover:bg-surface-2 hover:text-text disabled:opacity-45"
+          @click="save(false, 'skip')"
+        >
+          {{ $t("operations.impulseSkip") }}
+        </button>
+        <button
+          type="button"
+          :disabled="busy"
+          class="inline-flex h-9 items-center rounded-lg border border-line px-4 text-[13px] font-medium text-text transition-colors hover:bg-surface-2 disabled:opacity-45"
+          @click="save(false, 'wait')"
+        >
+          {{ $t("operations.impulseWait") }}
+        </button>
+        <button
+          type="button"
+          :disabled="busy"
+          class="inline-flex h-9 items-center rounded-lg bg-warning px-4 text-[13px] font-semibold text-on-accent transition-opacity hover:opacity-90 disabled:opacity-45"
+          @click="save(false, 'buy')"
+        >
+          {{ $t("operations.impulseBuy") }}
+        </button>
+      </div>
+
+      <div v-else class="mt-6 flex justify-end gap-2">
         <button
           type="button"
           class="inline-flex h-9 items-center rounded-lg px-4 text-[13px] font-medium text-text-muted transition-colors hover:bg-surface-2 hover:text-text"

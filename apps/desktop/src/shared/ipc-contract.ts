@@ -98,6 +98,11 @@ export const invokeContract = {
   "operations:list": { input: OperationListInputSchema, output: OperationPageSchema },
   /** A purchase paid in cash or outside the linked cards. */
   "operations:add": { input: AddOperationInputSchema, output: AddOperationResultSchema },
+  /** Buy a purchase that was being thought over, or let it go. */
+  "operations:decide": {
+    input: z.object({ id: z.number().int().positive(), decision: z.enum(["buy", "skip"]) }),
+    output: ok,
+  },
   /** A new category or kind; for bank operations the choice is remembered for the merchant. */
   "operations:update": { input: UpdateOperationInputSchema, output: UpdateOperationResultSchema },
   /** Only typed operations; the bank's come back on the next sync. */
@@ -153,7 +158,7 @@ export const eventContract = {
   /** The data behind the budget changed; the renderer asks for a fresh summary. */
   "budget:changed": z.undefined(),
   /** Something picked outside the page (the tray menu, a notification) for the page to do. */
-  "ui:command": z.enum(["addExpense", "operations"]),
+  "ui:command": z.enum(["addExpense", "operations", "today"]),
   "update:changed": UpdateStateSchema,
 } as const;
 

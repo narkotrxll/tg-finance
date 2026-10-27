@@ -10,6 +10,7 @@ import type { FinanceService } from "@bublik/core/engine/service.js";
 import type { SupportedLanguage } from "@bublik/core/i18n/translations.js";
 import type {
   AddOperationInput,
+  AddOperationResult,
   Language,
   Operation,
   OperationListInput,
@@ -19,6 +20,7 @@ import type {
 } from "@shared/domain";
 import { AddOperationInputSchema, OperationListInputSchema, UpdateOperationInputSchema } from "@shared/domain";
 import { AppException } from "@shared/errors";
+import { impulseCheck, toPendingPurchase } from "./impulse";
 
 const isPickable = (category: string) => (PICKABLE_CATEGORIES as readonly string[]).includes(category);
 
@@ -86,13 +88,18 @@ export async function listOperations(
 export async function addOperation(
   finance: FinanceService,
   raw: AddOperationInput,
-  language: Language
-): Promise<{ status: "added"; operation: Operation } | { status: "duplicate"; duplicate: Operation }> {
+  language: Language,
+  checkImpulse = false
+): Promise<AddOperationResult> {
   const input = AddOperationInputSchema.parse(raw);
   const userId = await household(finance);
   if (!input.force) {
     const duplicate = await finance.findRecentCardPayment(userId, input.amountCents);
     if (duplicate) return { status: "duplicate", duplicate: toOperation(duplicate, language) };
+  }
+  if (checkImpulse && input.impulse === undefined) {
+    const check = await impulseCheck(finance, userId, input.amountCents);
+    if (check) return { status: "overLimit", check };
   }
   const pending = await finance.createPendingTransaction({
     userId,
@@ -100,8 +107,21 @@ export async function addOperation(
     itemName: input.title,
     category: isPickable(input.category) ? input.category : "general",
   });
-  const approved = await finance.approveTransaction(pending.id);
-  return { status: "added", operation: toOperation(approved ?? pending, language) };
+  switch (input.impulse) {
+    case "wait":
+      return { status: "waiting", purchase: toPendingPurchase(pending, language) };
+    case "skip":
+      await finance.cancelTransactionAndSave(pending.id);
+      return { status: "skipped", amount: pending.amount };
+    case "buy": {
+      const bought = await finance.overrideImpulseTransaction(pending.id);
+      return { status: "added", operation: toOperation(bought ?? pending, language) };
+    }
+    default: {
+      const approved = await finance.approveTransaction(pending.id);
+      return { status: "added", operation: toOperation(approved ?? pending, language) };
+    }
+  }
 }
 
 /**

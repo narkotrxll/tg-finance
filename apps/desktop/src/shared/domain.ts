@@ -22,6 +22,8 @@ export const SettingsSchema = z.object({
   launchAtLogin: z.boolean(),
   /** Closing the window leaves the app in the tray, so cards keep updating and notifications come. */
   keepInTray: z.boolean(),
+  /** A typed purchase over what is left for today asks first: buy anyway, think it over, or skip it. */
+  impulseCheck: z.boolean(),
 });
 export type Settings = z.infer<typeof SettingsSchema>;
 
@@ -37,6 +39,7 @@ export const DEFAULT_SETTINGS: Settings = {
   notifyIncome: true,
   launchAtLogin: false,
   keepInTray: true,
+  impulseCheck: true,
 };
 
 export const CURRENCIES = ["UAH", "USD", "EUR", "PLN"] as const;
@@ -141,6 +144,18 @@ export const RecentOperationSchema = z.object({
 });
 export type RecentOperation = z.infer<typeof RecentOperationSchema>;
 
+export const PendingPurchaseSchema = z.object({
+  id: z.number().int(),
+  title: z.string(),
+  amount: cents,
+  category: z.string(),
+  categoryTitle: z.string(),
+  date: z.string(),
+  /** When the time to think it over ends; the app reminds then. */
+  decideAt: z.string(),
+});
+export type PendingPurchase = z.infer<typeof PendingPurchaseSchema>;
+
 export const BudgetSummarySchema = z.object({
   currency: z.string(),
   mode: z.enum(["income", "balance"]),
@@ -163,6 +178,8 @@ export const BudgetSummarySchema = z.object({
   saved: cents,
   streak: z.number().int(),
   recent: z.array(RecentOperationSchema),
+  /** Purchases put off to think over, oldest first. */
+  pending: z.array(PendingPurchaseSchema),
 });
 export type BudgetSummary = z.infer<typeof BudgetSummarySchema>;
 
@@ -245,6 +262,23 @@ export const OperationPageSchema = z.object({
 });
 export type OperationPage = z.infer<typeof OperationPageSchema>;
 
+/** "buy": record it anyway; "wait": think it over first; "skip": do not buy, and count it as kept. */
+export const IMPULSE_DECISIONS = ["buy", "wait", "skip"] as const;
+export type ImpulseDecision = (typeof IMPULSE_DECISIONS)[number];
+
+/** What a purchase over today's limit does to the days until payday. */
+export const ImpulseCheckSchema = z.object({
+  amount: cents,
+  remainingToday: cents,
+  /** How much it goes over what is left for today. */
+  over: cents,
+  /** The daily limit for the rest of the days if it is bought, and how much less that is. */
+  newDaily: cents,
+  dailyCut: cents,
+  days: z.number().int(),
+});
+export type ImpulseCheck = z.infer<typeof ImpulseCheckSchema>;
+
 export const AddOperationInputSchema = z
   .object({
     amountCents: z.number().int().positive().max(100_000_000_00),
@@ -252,6 +286,8 @@ export const AddOperationInputSchema = z
     category: z.string().max(40),
     /** Record it even though a card payment with the same amount was just made. */
     force: z.boolean().default(false),
+    /** What to do with a purchase over today's limit, once the person has seen the check. */
+    impulse: z.enum(IMPULSE_DECISIONS).optional(),
   })
   .strict();
 export type AddOperationInput = z.input<typeof AddOperationInputSchema>;
@@ -260,7 +296,13 @@ export const AddOperationResultSchema = z.discriminatedUnion("status", [
   z.object({ status: z.literal("added"), operation: OperationSchema }),
   /** A card payment with this amount in the last two hours: probably the same purchase. */
   z.object({ status: z.literal("duplicate"), duplicate: OperationSchema }),
+  /** Over what is left for today: nothing is recorded until the person decides. */
+  z.object({ status: z.literal("overLimit"), check: ImpulseCheckSchema }),
+  /** Put off to think over, or not bought at all. */
+  z.object({ status: z.literal("waiting"), purchase: PendingPurchaseSchema }),
+  z.object({ status: z.literal("skipped"), amount: cents }),
 ]);
+export type AddOperationResult = z.infer<typeof AddOperationResultSchema>;
 
 export const UpdateOperationInputSchema = z
   .object({
