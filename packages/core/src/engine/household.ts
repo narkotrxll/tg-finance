@@ -14,6 +14,13 @@ import {
 
 export const INVITE_TTL_MS = 24 * 60 * 60 * 1000;
 
+/**
+ * Members added by name in the desktop app, without a Telegram account (a partner who pays in
+ * cash, a child). They are never messaged.
+ */
+const LOCAL_MEMBER_PREFIX = "local:";
+export const isLocalMember = (userId: string) => userId.startsWith(LOCAL_MEMBER_PREFIX);
+
 export type JoinResult =
   | { ok: true; householdId: string }
   | { ok: false; reason: "invalid" | "expired" | "used" | "own" | "owner_with_members" };
@@ -23,6 +30,8 @@ export interface MemberInfo {
   role: "owner" | "member";
   displayName: string | null;
   partnerAlerts: "all" | "large" | "off";
+  /** What the member may spend between paydays, in cents; null when there is no limit. */
+  spendingLimit: number | null;
 }
 
 export class HouseholdService {
@@ -55,15 +64,23 @@ export class HouseholdService {
       role: r.role,
       displayName: r.displayName,
       partnerAlerts: r.partnerAlerts,
+      spendingLimit: r.spendingLimit ?? null,
     }));
     if (!members.some((m) => m.userId === householdId)) {
-      members.push({ userId: householdId, role: "owner", displayName: null, partnerAlerts: "large" });
+      members.push({
+        userId: householdId,
+        role: "owner",
+        displayName: null,
+        partnerAlerts: "large",
+        spendingLimit: null,
+      });
     }
     return members.sort((a, b) => (a.role === b.role ? 0 : a.role === "owner" ? -1 : 1));
   }
 
+  /** The Telegram accounts of the household, to message: members added by name are left out. */
   public async getMemberIds(householdId: string): Promise<string[]> {
-    return (await this.getMembers(householdId)).map((m) => m.userId);
+    return (await this.getMembers(householdId)).map((m) => m.userId).filter((id) => !isLocalMember(id));
   }
 
   /** Names shown next to transactions ("Anna", "Max"). */
@@ -103,6 +120,46 @@ export class HouseholdService {
     const householdId = await this.resolveHouseholdId(userId);
     await this.ensureOwnerRow(householdId);
     await this.db.update(householdMembers).set({ partnerAlerts: mode }).where(eq(householdMembers.userId, userId));
+  }
+
+  /** A member without a Telegram account, named in the desktop app. Returns their id. */
+  public async addLocalMember(householdId: string, displayName: string): Promise<string> {
+    await this.ensureOwnerRow(householdId);
+    const userId = `${LOCAL_MEMBER_PREFIX}${randomBytes(6).toString("base64url")}`;
+    await this.db.insert(householdMembers).values({
+      userId,
+      householdId,
+      role: "member",
+      displayName: displayName.slice(0, 64),
+      partnerAlerts: "off",
+      joinedAt: new Date(),
+    });
+    return userId;
+  }
+
+  /** Renames anyone in the household, the owner included (who may have no row yet). */
+  public async renameMember(householdId: string, memberId: string, displayName: string): Promise<boolean> {
+    if (memberId === householdId) {
+      await this.ensureOwnerRow(householdId, displayName);
+      return true;
+    }
+    const updated = await this.db
+      .update(householdMembers)
+      .set({ displayName: displayName.slice(0, 64) })
+      .where(and(eq(householdMembers.userId, memberId), eq(householdMembers.householdId, householdId)))
+      .returning();
+    return updated.length > 0;
+  }
+
+  /** null or 0 removes the limit. */
+  public async setSpendingLimit(householdId: string, memberId: string, amountCents: number | null): Promise<boolean> {
+    if (memberId === householdId) await this.ensureOwnerRow(householdId);
+    const updated = await this.db
+      .update(householdMembers)
+      .set({ spendingLimit: amountCents && amountCents > 0 ? amountCents : null })
+      .where(and(eq(householdMembers.userId, memberId), eq(householdMembers.householdId, householdId)))
+      .returning();
+    return updated.length > 0;
   }
 
   public async createInvite(householdId: string, createdBy: string, ownerName?: string | null): Promise<string> {

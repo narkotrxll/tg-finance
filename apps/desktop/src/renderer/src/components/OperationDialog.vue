@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { SwitchRoot, SwitchThumb } from "reka-ui";
-import { Check, CreditCard, PenLine, Pin } from "@lucide/vue";
+import { Check, CreditCard, PenLine, Pin, User } from "@lucide/vue";
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { SETTABLE_OPERATION_KINDS, type Operation } from "@shared/domain";
 import { errorCode } from "../api";
 import { errorText } from "../i18n";
 import { categoryVisual, TONE_CLASSES } from "../lib/categories";
+import { memberLabel } from "../lib/family";
 import { formatDayHeading, formatMoney, formatTime } from "../lib/format";
 import { useBudgetStore } from "../stores/budget";
 import { useOperationsStore } from "../stores/operations";
@@ -167,6 +168,14 @@ async function remove(): Promise<void> {
         <span class="inline-flex items-center gap-1.5 rounded-full bg-surface-2 px-2.5 py-1 text-text-muted">
           <component :is="op.fromBank ? CreditCard : PenLine" class="size-3.5" aria-hidden="true" />
           {{ op.fromBank ? $t("operations.fromCard", { card: op.card ?? "Monobank" }) : $t("operations.typed") }}
+        </span>
+        <span
+          v-if="op.member"
+          class="inline-flex items-center gap-1.5 rounded-full bg-surface-2 px-2.5 py-1 text-text-muted"
+          :title="$t('family.payer')"
+        >
+          <User class="size-3.5" aria-hidden="true" />
+          {{ memberLabel(op.member, t) }}
         </span>
         <span v-if="op.isHold" class="rounded-full bg-warning-soft px-2.5 py-1 font-medium text-warning">
           {{ $t("operations.hold") }}

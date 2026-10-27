@@ -9,7 +9,7 @@ import { BudgetSettingsInputSchema, type BudgetSettings, type BudgetSettingsInpu
 import { AppException } from "@shared/errors";
 
 async function budgetProfile(finance: FinanceService): Promise<FinancialProfile> {
-  const [profile] = await finance.getAllProfiles();
+  const profile = await finance.getBudgetProfile();
   if (!profile) throw new AppException("noBudget", "There is no budget yet.");
   return profile;
 }

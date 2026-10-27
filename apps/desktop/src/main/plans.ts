@@ -10,7 +10,7 @@ import { AppException } from "@shared/errors";
 import { currencyLetters } from "./bank";
 
 async function household(finance: FinanceService): Promise<string> {
-  const [profile] = await finance.getAllProfiles();
+  const profile = await finance.getBudgetProfile();
   if (!profile) throw new AppException("noBudget", "There is no budget yet.");
   return profile.userId;
 }
@@ -20,7 +20,7 @@ function found(ok: boolean | object | null, what: string): void {
 }
 
 export async function getPlans(finance: FinanceService, now = new Date()): Promise<Plans | null> {
-  const [profile] = await finance.getAllProfiles();
+  const profile = await finance.getBudgetProfile();
   if (!profile) return null;
   const report = await plansReport(finance, profile.userId, now);
   return {

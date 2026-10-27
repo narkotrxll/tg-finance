@@ -113,6 +113,7 @@ export function initDatabaseTables(sqlite: Database.Database): void {
       role TEXT NOT NULL DEFAULT 'member',
       display_name TEXT,
       partner_alerts TEXT NOT NULL DEFAULT 'large',
+      spending_limit INTEGER,
       joined_at INTEGER NOT NULL
     );
 
@@ -223,6 +224,7 @@ export function initDatabaseTables(sqlite: Database.Database): void {
     `ALTER TABLE monobank_accounts ADD COLUMN balance INTEGER`,
     `ALTER TABLE monobank_accounts ADD COLUMN credit_limit INTEGER NOT NULL DEFAULT 0`,
     `ALTER TABLE monobank_accounts ADD COLUMN balance_updated_at INTEGER`,
+    `ALTER TABLE household_members ADD COLUMN spending_limit INTEGER`,
   ];
 
   for (const sql of safeAddColumns) {

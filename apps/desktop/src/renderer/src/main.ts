@@ -9,6 +9,7 @@ import { useAnalyticsStore } from "./stores/analytics";
 import { useAppStore } from "./stores/app";
 import { useBankStore } from "./stores/bank";
 import { useBudgetStore } from "./stores/budget";
+import { useFamilyStore } from "./stores/family";
 import { useOperationsStore } from "./stores/operations";
 import { usePlansStore } from "./stores/plans";
 import { useSettingsStore } from "./stores/settings";
@@ -24,6 +25,7 @@ async function bootstrap(): Promise<void> {
   const operations = useOperationsStore();
   const analytics = useAnalyticsStore();
   const plans = usePlansStore();
+  const family = useFamilyStore();
 
   const [info] = await Promise.all([appInfo.load(), settings.load().catch(() => {})]);
   if (info) settings.setSystemLanguages(info.systemLanguages);
@@ -49,8 +51,11 @@ async function bootstrap(): Promise<void> {
     if (analytics.category) void analytics.refreshCategory().catch(() => {});
     if (analytics.limitsLoaded) void analytics.refreshLimits().catch(() => {});
     if (plans.loaded) void plans.refresh().catch(() => {});
+    // Who paid is picked in the add dialog and the operations filter, so the family is always at hand.
+    void family.refresh().catch(() => {});
   });
   void bank.refresh().catch(() => {});
+  void family.refresh().catch(() => {});
   subscribe("settings:changed", (updated) => (settings.settings = updated));
   subscribe("update:changed", (state) => (appInfo.update = state));
   // From the tray menu or a clicked notification.

@@ -24,7 +24,26 @@ import { impulseCheck, toPendingPurchase } from "./impulse";
 
 const isPickable = (category: string) => (PICKABLE_CATEGORIES as readonly string[]).includes(category);
 
-export function toOperation(tx: Transaction, language: Language): Operation {
+/** Names of who pays in a shared budget; null for a budget of one, where nobody needs naming. */
+export interface Payers {
+  householdId: string;
+  names: Map<string, string | null>;
+}
+
+export async function payersOf(finance: FinanceService, householdId: string): Promise<Payers | null> {
+  const members = await finance.household.getMembers(householdId);
+  if (members.length < 2) return null;
+  return { householdId, names: new Map(members.map((m) => [m.userId, m.displayName])) };
+}
+
+/** Operations from before the household had members carry no member and are the owner's. */
+function payerOf(tx: Transaction, payers: Payers | null): Operation["member"] {
+  if (!payers) return null;
+  const id = tx.memberId || payers.householdId;
+  return { id, name: payers.names.get(id) ?? null, owner: id === payers.householdId };
+}
+
+export function toOperation(tx: Transaction, language: Language, payers: Payers | null = null): Operation {
   const category = tx.kind === "cash_withdrawal" ? "cash" : tx.category;
   return {
     id: tx.id,
@@ -41,11 +60,12 @@ export function toOperation(tx: Transaction, language: Language): Operation {
     isHold: tx.isHold,
     billId: tx.obligationId,
     isSalary: tx.isSalary,
+    member: payerOf(tx, payers),
   };
 }
 
 async function household(finance: FinanceService): Promise<string> {
-  const [profile] = await finance.getAllProfiles();
+  const profile = await finance.getBudgetProfile();
   if (!profile) throw new AppException("noBudget", "There is no budget yet.");
   return profile.userId;
 }
@@ -64,18 +84,20 @@ export async function listOperations(
   const input = OperationListInputSchema.parse(raw);
   const lang = language as SupportedLanguage;
   const categories = PICKABLE_CATEGORIES.map((key) => ({ key, title: FinanceEngine.getCategoryMeta(key, lang).title }));
-  const [profile] = await finance.getAllProfiles();
+  const profile = await finance.getBudgetProfile();
   if (!profile) return { items: [], hasMore: false, categories, bills: [] };
+  const payers = await payersOf(finance, profile.userId);
   // One extra row tells whether another page exists.
   const rows = await finance.listTransactions(profile.userId, {
     offset: input.offset,
     limit: input.limit + 1,
     filter: input.filter,
     query: input.query || null,
+    memberId: input.memberId,
     hideCancelled: true,
   });
   return {
-    items: rows.slice(0, input.limit).map((tx) => toOperation(tx, language)),
+    items: rows.slice(0, input.limit).map((tx) => toOperation(tx, language, payers)),
     hasMore: rows.length > input.limit,
     categories,
     bills: (await finance.getFixedObligations(profile.userId))
@@ -93,13 +115,24 @@ export async function addOperation(
 ): Promise<AddOperationResult> {
   const input = AddOperationInputSchema.parse(raw);
   const userId = await household(finance);
+  const payers = await payersOf(finance, userId);
+  const memberId = input.memberId ?? userId;
+  if (memberId !== userId && !payers?.names.has(memberId)) {
+    throw new AppException("notFound", "No such family member.");
+  }
+  const toOp = (tx: Transaction) => toOperation(tx, language, payers);
   if (input.income) {
-    const income = await finance.recordTypedIncome({ userId, amountCents: input.amountCents, title: input.title });
-    return { status: "added", operation: toOperation(income, language) };
+    const income = await finance.recordTypedIncome({
+      userId,
+      memberId,
+      amountCents: input.amountCents,
+      title: input.title,
+    });
+    return { status: "added", operation: toOp(income) };
   }
   if (!input.force) {
     const duplicate = await finance.findRecentCardPayment(userId, input.amountCents);
-    if (duplicate) return { status: "duplicate", duplicate: toOperation(duplicate, language) };
+    if (duplicate) return { status: "duplicate", duplicate: toOp(duplicate) };
   }
   if (checkImpulse && input.impulse === undefined) {
     const check = await impulseCheck(finance, userId, input.amountCents);
@@ -107,6 +140,7 @@ export async function addOperation(
   }
   const pending = await finance.createPendingTransaction({
     userId,
+    memberId,
     amountCents: input.amountCents,
     itemName: input.title,
     category: isPickable(input.category) ? input.category : "general",
@@ -119,11 +153,11 @@ export async function addOperation(
       return { status: "skipped", amount: pending.amount };
     case "buy": {
       const bought = await finance.overrideImpulseTransaction(pending.id);
-      return { status: "added", operation: toOperation(bought ?? pending, language) };
+      return { status: "added", operation: toOp(bought ?? pending) };
     }
     default: {
       const approved = await finance.approveTransaction(pending.id);
-      return { status: "added", operation: toOperation(approved ?? pending, language) };
+      return { status: "added", operation: toOp(approved ?? pending) };
     }
   }
 }
@@ -171,7 +205,7 @@ export async function updateOperation(
     else await finance.bank.unmarkSalary(tx);
     tx = await ownTransaction(finance, input.id);
   }
-  return { operation: toOperation(tx, language), affected, link };
+  return { operation: toOperation(tx, language, await payersOf(finance, tx.userId)), affected, link };
 }
 
 export async function deleteOperation(finance: FinanceService, id: number): Promise<void> {

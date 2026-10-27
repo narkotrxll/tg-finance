@@ -365,3 +365,39 @@ export async function categoryLimitState(
   const totals = spendingByCategory(await fs.getTransactionsBetween(householdId, from, now));
   return { spent: totals.get(category) ?? 0, limit };
 }
+
+/**
+ * What each member spent outside the bills, by member id. Operations from before the household
+ * had members carry no member and are the owner's.
+ */
+export function spendingByMember(
+  txs: Transaction[],
+  householdId: string
+): Map<string, { spent: number; count: number }> {
+  const totals = new Map<string, { spent: number; count: number }>();
+  for (const tx of txs) {
+    const amount = discretionaryAmount(tx);
+    if (amount === 0) continue;
+    const key = tx.memberId || householdId;
+    const entry = totals.get(key) || { spent: 0, count: 0 };
+    entry.spent += amount;
+    if (tx.kind === "expense" || tx.kind === "cash_withdrawal") entry.count += 1;
+    totals.set(key, entry);
+  }
+  return totals;
+}
+
+/** A member's spending this period against their own limit; null when they have none. */
+export async function memberLimitState(
+  fs: FinanceService,
+  householdId: string,
+  memberId: string,
+  now = new Date()
+): Promise<{ name: string | null; spent: number; limit: number } | null> {
+  const member = (await fs.household.getMembers(householdId)).find((m) => m.userId === memberId);
+  if (!member?.spendingLimit) return null;
+  const from = await fs.getBudgetPeriodStart(householdId, now);
+  if (!from) return null;
+  const totals = spendingByMember(await fs.getTransactionsBetween(householdId, from, now), householdId);
+  return { name: member.displayName, spent: totals.get(memberId)?.spent ?? 0, limit: member.spendingLimit };
+}

@@ -7,7 +7,9 @@ import { errorCode } from "../api";
 import { errorText } from "../i18n";
 import { currencySymbol, formatMoney, formatOperationTime } from "../lib/format";
 import { parseAmountCents } from "../lib/money-input";
+import { memberLabel } from "../lib/family";
 import { useBudgetStore } from "../stores/budget";
+import { useFamilyStore } from "../stores/family";
 import { useOperationsStore } from "../stores/operations";
 import { useSettingsStore } from "../stores/settings";
 import AppDialog from "./AppDialog.vue";
@@ -18,6 +20,7 @@ const { t } = useI18n();
 const operations = useOperationsStore();
 const budget = useBudgetStore();
 const settings = useSettingsStore();
+const family = useFamilyStore();
 
 /** Money received outside the cards instead of a purchase. */
 const kind = ref<"expense" | "income">("expense");
@@ -28,6 +31,9 @@ const income = computed(() => kind.value === "income");
 const amount = ref("");
 const title = ref("");
 const category = ref("general");
+/** Who paid, in a shared budget; the owner unless picked. */
+const payer = ref<string | null>(null);
+const payers = computed(() => family.payers.map((m) => ({ value: m.id, label: memberLabel(m, t) })));
 const busy = ref(false);
 const error = ref<string | null>(null);
 /** A card payment with the same amount: shown once, then "add anyway" records it. */
@@ -51,6 +57,8 @@ watch(
     amount.value = "";
     title.value = "";
     category.value = "general";
+    // The member picked in the operations filter is the likely payer.
+    payer.value = operations.member ?? family.payers[0]?.id ?? null;
     error.value = null;
     duplicate.value = null;
     check.value = null;
@@ -80,6 +88,7 @@ async function save(force = false, impulse?: ImpulseDecision): Promise<void> {
       // Once past the duplicate question, it stays answered for the impulse one.
       force: force || duplicate.value !== null,
       impulse,
+      memberId: family.payers.length > 0 && payer.value ? payer.value : undefined,
     });
     if (result.status === "duplicate") {
       duplicate.value = result.duplicate;
@@ -150,6 +159,11 @@ async function save(force = false, impulse?: ImpulseDecision): Promise<void> {
           />
         </label>
       </div>
+
+      <template v-if="payers.length > 0 && payer">
+        <div class="mt-5 text-[13px] font-medium">{{ $t("family.payer") }}</div>
+        <UiSegmented v-model="payer" :options="payers" :label="$t('family.payer')" class="mt-2" />
+      </template>
 
       <template v-if="!income">
         <div class="mt-5 text-[13px] font-medium">{{ $t("operations.category") }}</div>

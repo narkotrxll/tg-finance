@@ -6,6 +6,7 @@
  * the desktop app only redraws. `Extra` is whatever the host attaches to a message (the bot's keyboard).
  */
 import type { MonobankAccount, Transaction } from "../db/schema.js";
+import { isLocalMember } from "../engine/household.js";
 import { categoryLimitState } from "../engine/reports.js";
 import type { RecordOperationResult } from "../engine/bank_ledger.js";
 import type { FinanceService } from "../engine/service.js";
@@ -488,6 +489,7 @@ export class MonobankSync<Extra = never> {
     if (!this.notificationSender) return;
     const members = await this.financeService.household.getMembers(householdId);
     for (const member of members) {
+      if (isLocalMember(member.userId)) continue;
       const isPayer = !tx?.memberId || tx.memberId === member.userId;
       let wants = isPayer;
       if (!isPayer && tx) {

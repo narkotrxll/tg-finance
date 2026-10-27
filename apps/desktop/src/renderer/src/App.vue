@@ -25,7 +25,7 @@ const applyTheme = () => {
 watchEffect(applyTheme);
 media.addEventListener("change", applyTheme);
 
-const pages = ["/", "/operations", "/analytics", "/plans", "/cards"];
+const pages = ["/", "/operations", "/analytics", "/plans", "/cards", "/family"];
 function onKeydown(event: KeyboardEvent): void {
   if (!event.ctrlKey || event.altKey || event.shiftKey) return;
   // Ctrl+N: a new expense from anywhere, once there is a budget to add it to.

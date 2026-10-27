@@ -19,7 +19,7 @@ export async function buildBudgetSummary(
   language: Language,
   now: Date = new Date()
 ): Promise<BudgetSummary | null> {
-  const [profile] = await finance.getAllProfiles();
+  const profile = await finance.getBudgetProfile();
   if (!profile) return null;
   const telemetry = await finance.getFinancialTelemetry(profile.userId, now);
   if (!telemetry) return null;

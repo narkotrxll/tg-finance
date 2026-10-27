@@ -29,6 +29,13 @@ import {
   DEBT_STRATEGIES,
   DebtCandidateSchema,
   DebtPlanSchema,
+  AddMemberInputSchema,
+  FamilySchema,
+  InviteSchema,
+  MemberIdSchema,
+  RenameMemberInputSchema,
+  SetMemberAlertsInputSchema,
+  SetMemberLimitInputSchema,
   MonobankTokenSchema,
   SetAccountTrackedInputSchema,
   OperationListInputSchema,
@@ -138,6 +145,19 @@ export const invokeContract = {
   /** Credits and instalments seen in the card payments of the last month. */
   "debts:find": { input: none, output: z.array(DebtCandidateSchema) },
   "debts:add": { input: z.array(z.string().min(1)).min(1).max(50), output: z.object({ added: z.number().int() }) },
+
+  /** Who shares the budget and what each of them spent this period; null until a budget is set up. */
+  "family:get": { input: none, output: FamilySchema.nullable() },
+  /** Someone without Telegram, by name: they can be picked as who paid. */
+  "family:addMember": { input: AddMemberInputSchema, output: z.object({ id: z.string() }) },
+  "family:rename": { input: RenameMemberInputSchema, output: ok },
+  /** null or 0 removes the member's own limit. */
+  "family:setLimit": { input: SetMemberLimitInputSchema, output: ok },
+  /** Which of the partner's card payments a member hears about in Telegram. */
+  "family:setAlerts": { input: SetMemberAlertsInputSchema, output: ok },
+  "family:remove": { input: MemberIdSchema, output: ok },
+  /** An invite for a partner with Telegram; only with the bot's database. */
+  "family:invite": { input: none, output: InviteSchema },
 
   "backup:state": { input: none, output: BackupStateSchema },
   /** A copy of the open database wherever the person saves it; false when the dialog is cancelled. */

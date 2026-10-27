@@ -8,7 +8,7 @@ import type { DebtCandidate, DebtPlan, DebtStrategy } from "@shared/domain";
 import { AppException } from "@shared/errors";
 
 async function household(finance: FinanceService): Promise<string> {
-  const [profile] = await finance.getAllProfiles();
+  const profile = await finance.getBudgetProfile();
   if (!profile) throw new AppException("noBudget", "There is no budget yet.");
   return profile.userId;
 }
@@ -19,7 +19,7 @@ export async function debtPlan(
   strategy: DebtStrategy,
   now = new Date()
 ): Promise<DebtPlan | null> {
-  const [profile] = await finance.getAllProfiles();
+  const profile = await finance.getBudgetProfile();
   if (!profile) return null;
   const userId = profile.userId;
   const plan = await finance.getDebtSnowballPlan(userId, strategy);

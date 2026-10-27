@@ -4,12 +4,21 @@
  */
 import { eq } from "drizzle-orm";
 import type { DatabaseInstance } from "@bublik/core/db/types.js";
-import { monobankAccounts, transactions } from "@bublik/core/db/schema.js";
+import { householdMembers, monobankAccounts, transactions } from "@bublik/core/db/schema.js";
 import type { FinanceService } from "@bublik/core/engine/service.js";
 import { encryptSecret } from "@bublik/core/security/secrets.js";
 import type { Language } from "@shared/domain";
 
 export const DEMO_HOUSEHOLD = "demo";
+/** The partner who shares the demo budget, as a Telegram member who joined by an invite. */
+const DEMO_PARTNER = "demo-partner";
+const FAMILY = {
+  uk: { owner: "Сашко", partner: "Олена" },
+  ru: { owner: "Саша", partner: "Лена" },
+  en: { owner: "Sasha", partner: "Olena" },
+};
+/** What the partner usually pays for. */
+const PARTNER_PAYS = new Set(["market", "pharmacy"]);
 
 const DAY = 24 * 60 * 60 * 1000;
 /** How far back the made-up history goes: enough for the previous period to have one before it. */
@@ -193,11 +202,31 @@ export async function seedDemo(
     if (bill.variable) await finance.bank.setObligationAmountMode(DEMO_HOUSEHOLD, created.id, "variable");
     if (bill.paid) await finance.bank.markObligationPaid(DEMO_HOUSEHOLD, created.id, now);
   }
-  // Cards as the Monobank sync leaves them, balances refreshed a few minutes ago
+  // Two people share the budget; the partner has a limit of their own
+  const joinedAt = new Date(now.getTime() - 90 * DAY);
+  await db.insert(householdMembers).values([
+    {
+      userId: DEMO_HOUSEHOLD,
+      householdId: DEMO_HOUSEHOLD,
+      role: "owner",
+      displayName: FAMILY[language].owner,
+      joinedAt,
+    },
+    {
+      userId: DEMO_PARTNER,
+      householdId: DEMO_HOUSEHOLD,
+      role: "member",
+      displayName: FAMILY[language].partner,
+      partnerAlerts: "large",
+      spendingLimit: 8_000_00,
+      joinedAt,
+    },
+  ]);
+  // Cards as the Monobank sync leaves them, balances refreshed a few minutes ago; the white one is the partner's
   for (const [index, card] of CARDS.entries()) {
     await db.insert(monobankAccounts).values({
       userId: DEMO_HOUSEHOLD,
-      memberId: DEMO_HOUSEHOLD,
+      memberId: index === 1 ? DEMO_PARTNER : DEMO_HOUSEHOLD,
       token: encryptSecret("demo"),
       accountName: card.name[language],
       accountId: `demo-${index}`,
@@ -247,7 +276,16 @@ export async function seedDemo(
   const titles = TITLES[language];
   // Card payments look like the Monobank sync stores them; the rest were typed by hand.
   const card = language === "en" ? "Black ••4242" : language === "ru" ? "Чёрная ••4242" : "Чорна ••4242";
-  type Item = { daysAgo: number; hour: number; amount: number; title: string; category: string; card?: boolean };
+  const partnerCard = `${CARDS[1]!.name[language]} ••${CARDS[1]!.pan}`;
+  type Item = {
+    daysAgo: number;
+    hour: number;
+    amount: number;
+    title: string;
+    category: string;
+    card?: boolean;
+    partner?: boolean;
+  };
   const spending: (Item & { kind?: "transfer" })[] = [
     { daysAgo: 0, hour: 8, amount: 75_00, title: titles["coffee"]!, category: "fun_food" },
     { daysAgo: 0, hour: 13, amount: 245_00, title: titles["lunch"]!, category: "fun_food", card: true },
@@ -262,23 +300,33 @@ export async function seedDemo(
       card: true,
       kind: "transfer",
     },
-    { daysAgo: 2, hour: 18, amount: 386_40, title: titles["pharmacy"]!, category: "health" },
+    { daysAgo: 2, hour: 18, amount: 386_40, title: titles["pharmacy"]!, category: "health", partner: true },
     { daysAgo: 3, hour: 21, amount: 520_00, title: titles["cinema"]!, category: "entertainment", card: true },
-    { daysAgo: 4, hour: 17, amount: 863_20, title: titles["market"]!, category: "groceries", card: true },
+    {
+      daysAgo: 4,
+      hour: 17,
+      amount: 863_20,
+      title: titles["market"]!,
+      category: "groceries",
+      card: true,
+      partner: true,
+    },
     // An instalment Monobank takes from the card; "Find credits" in Plans offers to add it as a debt.
     { daysAgo: 3, hour: 7, amount: 899_00, title: "Оплата частинами", category: "general", card: true },
   ];
   const insert = async (item: Item & { kind?: "transfer" }, createdAt: Date) => {
     await db.insert(transactions).values({
       userId: DEMO_HOUSEHOLD,
-      memberId: DEMO_HOUSEHOLD,
+      memberId: item.partner ? DEMO_PARTNER : DEMO_HOUSEHOLD,
       amount: item.amount,
       itemName: item.title,
       category: item.category,
       status: "approved_spent",
       kind: item.kind ?? "expense",
       direction: "out",
-      ...(item.card ? { source: "monobank", cardLabel: card, counterName: item.title } : {}),
+      ...(item.card
+        ? { source: "monobank", cardLabel: item.partner ? partnerCard : card, counterName: item.title }
+        : {}),
       createdAt,
     });
   };
@@ -309,6 +357,7 @@ export async function seedDemo(
           title: titles[habit.title]!,
           category: habit.category,
           card: habit.card,
+          partner: PARTNER_PAYS.has(habit.title),
         },
         createdAt
       );
