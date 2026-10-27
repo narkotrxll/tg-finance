@@ -409,6 +409,47 @@ export const PlansSchema = z.object({
 });
 export type Plans = z.infer<typeof PlansSchema>;
 
+/** "snowball": the smallest debt first, for quick wins; "avalanche": the largest first. */
+export const DEBT_STRATEGIES = ["snowball", "avalanche"] as const;
+export type DebtStrategy = (typeof DEBT_STRATEGIES)[number];
+
+export const DebtPlanSchema = z.object({
+  strategy: z.enum(DEBT_STRATEGIES),
+  /** In the order to pay them off. */
+  debts: z.array(
+    z.object({
+      id: z.number().int(),
+      name: z.string(),
+      monthly: cents,
+      /** What is left to pay, when it is known. */
+      balance: cents.nullable(),
+      monthsLeft: z.number().int().nullable(),
+      paidOffBy: z.string().nullable(),
+      /** A used card limit: it sits in the card balance and has no fixed payment. */
+      creditLimit: z.boolean(),
+    })
+  ),
+  totalMonthly: cents,
+  totalBalance: cents,
+  /** Each debt paid off frees its payment: how much more the daily limit gets after it. */
+  steps: z.array(z.object({ name: z.string(), freedMonthly: cents, dailyBoost: cents })),
+  freeDaily: cents,
+  freePercent: z.number(),
+});
+export type DebtPlan = z.infer<typeof DebtPlanSchema>;
+
+export const DebtCandidateSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  card: z.string().nullable(),
+  monthly: cents,
+  balance: cents.nullable(),
+  dueDay: z.number().int(),
+  /** Already among the debts. */
+  added: z.boolean(),
+});
+export type DebtCandidate = z.infer<typeof DebtCandidateSchema>;
+
 const amountCents = z.number().int().positive().max(100_000_000_00);
 const name = z.string().trim().min(1).max(60);
 

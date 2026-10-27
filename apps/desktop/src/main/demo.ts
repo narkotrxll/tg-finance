@@ -48,6 +48,14 @@ const BILLS: {
     totalBalance: 7_500_00,
   },
   {
+    name: { uk: "Кредит на холодильник", ru: "Кредит на холодильник", en: "Fridge loan" },
+    amount: 2_100_00,
+    category: "debt",
+    dueDay: 15,
+    paid: true,
+    totalBalance: 23_100_00,
+  },
+  {
     name: { uk: "Кіно й музика", ru: "Кино и музыка", en: "Films and music" },
     amount: 349_00,
     category: "sub",
@@ -256,6 +264,8 @@ export async function seedDemo(
     { daysAgo: 2, hour: 18, amount: 386_40, title: titles["pharmacy"]!, category: "health" },
     { daysAgo: 3, hour: 21, amount: 520_00, title: titles["cinema"]!, category: "entertainment", card: true },
     { daysAgo: 4, hour: 17, amount: 863_20, title: titles["market"]!, category: "groceries", card: true },
+    // An instalment Monobank takes from the card; "Find credits" in Plans offers to add it as a debt.
+    { daysAgo: 3, hour: 7, amount: 899_00, title: "Оплата частинами", category: "general", card: true },
   ];
   const insert = async (item: Item & { kind?: "transfer" }, createdAt: Date) => {
     await db.insert(transactions).values({

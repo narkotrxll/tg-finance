@@ -4,6 +4,7 @@ import { computed, onMounted, ref, watch } from "vue";
 import type { Bill, Goal } from "@shared/domain";
 import { errorCode } from "../api";
 import BillDialog from "../components/BillDialog.vue";
+import DebtsCard from "../components/DebtsCard.vue";
 import GoalDialog from "../components/GoalDialog.vue";
 import PageHeader from "../components/PageHeader.vue";
 import ProgressBar from "../components/ProgressBar.vue";
@@ -271,6 +272,8 @@ const buttonClass =
           </li>
         </ul>
       </section>
+
+      <DebtsCard class="col-span-2" />
     </div>
 
     <BillDialog v-model="billTarget" />

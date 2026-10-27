@@ -15,14 +15,14 @@ function select(value: unknown): void {
     type="single"
     :model-value="model"
     :aria-label="label"
-    class="inline-flex rounded-lg border border-line bg-surface-2 p-0.5"
+    class="inline-flex shrink-0 rounded-lg border border-line bg-surface-2 p-0.5"
     @update:model-value="select"
   >
     <ToggleGroupItem
       v-for="option in options"
       :key="option.value"
       :value="option.value"
-      class="h-7.5 rounded-md px-3 text-[12.5px] font-medium text-text-muted transition-colors duration-150 hover:text-text data-[state=on]:bg-surface data-[state=on]:text-text data-[state=on]:shadow-sm"
+      class="h-7.5 rounded-md px-3 text-[12.5px] font-medium whitespace-nowrap text-text-muted transition-colors duration-150 hover:text-text data-[state=on]:bg-surface data-[state=on]:text-text data-[state=on]:shadow-sm"
     >
       {{ option.label }}
     </ToggleGroupItem>

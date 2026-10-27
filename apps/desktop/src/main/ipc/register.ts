@@ -38,6 +38,7 @@ import { addBill, addGoal, deleteBill, deleteGoal, getPlans, markBillPaid, updat
 import type { SettingsStore } from "../settings";
 import { assertBotDatabase, createBudget } from "../setup";
 import { getBudgetSettings, saveBudgetSettings } from "../budget-settings";
+import { addCredits, debtPlan, findCredits, setDebtBalance } from "../debts";
 import type { Updater } from "../updater";
 import { isTrustedSender } from "./security";
 
@@ -215,6 +216,18 @@ export function registerIpc(deps: IpcDependencies): void {
     await saveCopy(store, result.filePath);
     savedCopy = result.filePath;
     return { saved: true, name: basename(result.filePath) };
+  });
+  handle("debts:plan", (strategy) => debtPlan(store.finance, strategy));
+  handle("debts:setBalance", async ({ id, balanceCents }) => {
+    await setDebtBalance(store.finance, id, balanceCents);
+    deps.broadcast("budget:changed", undefined);
+    return { ok: true as const };
+  });
+  handle("debts:find", () => findCredits(store.finance));
+  handle("debts:add", async (ids) => {
+    const added = await addCredits(store.finance, ids);
+    if (added > 0) deps.broadcast("budget:changed", undefined);
+    return { added };
   });
   handle("backup:reveal", async (which) => {
     if (which === "saved" && savedCopy !== null) {
