@@ -1,15 +1,16 @@
 /**
  * Monobank cards of the budget: linking by personal token, the list, removing, "sync now".
  *
- * With the app's own database the app syncs the cards itself (`MonobankSync`). With the bot's
- * database the bot does: it already holds the tokens, encrypted with its own key, so the app
- * only shows the cards and leaves linking to the bot.
+ * The app links and syncs cards with either database. With the bot's database both programs
+ * could poll Monobank, so they share it through a lease in the database: the bot syncs (and
+ * sends its Telegram messages) whenever it runs, and the app takes over while it is stopped.
+ * Tokens are encrypted with the key next to the database, the one the bot uses too.
  */
 import type { MonobankAccount } from "@bublik/core/db/schema.js";
 import type { FinanceService } from "@bublik/core/engine/service.js";
 import type { SupportedLanguage } from "@bublik/core/i18n/translations.js";
 import { MonobankService } from "@bublik/core/services/monobank.js";
-import { accountTypeName, type MonobankSync } from "@bublik/core/services/monobank_sync.js";
+import { accountTypeName, SYNC_LEASE_TTL_MS, type MonobankSync } from "@bublik/core/services/monobank_sync.js";
 import type { BankAccount, BankState, Language } from "@shared/domain";
 import { AppException } from "@shared/errors";
 import { DESKTOP_HOUSEHOLD } from "./setup";
@@ -21,9 +22,17 @@ export const currencyLetters = (code: number): string => CURRENCY_LETTERS[code] 
 
 export interface BankContext {
   finance: FinanceService;
-  /** The app's scheduler; null when the bot's database is open (or in demo mode). */
+  /** The app's scheduler; null in demo mode. */
   sync: MonobankSync | null;
-  managedByBot: boolean;
+  /** The bot's database is open, so the bot may be the one syncing the cards. */
+  sharedWithBot: boolean;
+}
+
+/** The bot synced the cards within the last minute and a half, so it is the one running. */
+async function syncedByBot(context: BankContext, now = Date.now()): Promise<boolean> {
+  if (!context.sharedWithBot) return false;
+  const lease = await context.finance.getSyncLease();
+  return lease?.holder === "bot" && now - lease.renewedAt.getTime() < SYNC_LEASE_TTL_MS;
 }
 
 /** The household whose cards the app shows: the budget's, or the app's own before any budget exists. */
@@ -52,13 +61,11 @@ export async function bankState(context: BankContext): Promise<BankState> {
   const accounts = household ? await context.finance.getMonobankAccounts(household) : [];
   // Cards first, then jars; within each, as Monobank listed them.
   const sorted = [...accounts].sort((a, b) => Number(a.isJar) - Number(b.isJar) || a.id - b.id);
-  return { accounts: sorted.map(toBankAccount), managedByBot: context.managedByBot };
-}
-
-function assertManagedHere(context: BankContext): void {
-  if (context.managedByBot) {
-    throw new AppException("bankManagedByBot", "Cards of the bot's database are linked in the bot.");
-  }
+  return {
+    accounts: sorted.map(toBankAccount),
+    sharedWithBot: context.sharedWithBot,
+    syncedByBot: await syncedByBot(context),
+  };
 }
 
 /**
@@ -66,7 +73,6 @@ function assertManagedHere(context: BankContext): void {
  * Without a budget yet, this creates one that follows the real card balance.
  */
 export async function connectMonobank(context: BankContext, token: string, language: Language): Promise<number> {
-  assertManagedHere(context);
   const { finance } = context;
   const lang: SupportedLanguage = language;
 
@@ -101,15 +107,25 @@ export async function connectMonobank(context: BankContext, token: string, langu
 }
 
 export async function removeBankAccount(context: BankContext, id: number): Promise<void> {
-  assertManagedHere(context);
   const household = await householdOf(context.finance);
   if (!household || !(await context.finance.removeMonobankAccount(id, household))) {
     throw new AppException("notFound", "There is no such card.");
   }
 }
 
+/** An untracked account (a business card, a currency account) stays linked but does not count. */
+export async function setAccountTracked(context: BankContext, id: number, tracked: boolean): Promise<void> {
+  const household = await householdOf(context.finance);
+  if (!household || !(await context.finance.bank.setAccountTracked(id, household, tracked))) {
+    throw new AppException("notFound", "There is no such card.");
+  }
+}
+
 export async function syncNow(context: BankContext): Promise<{ imported: number; waitSeconds: number | null }> {
-  assertManagedHere(context);
+  // A request from here would use up the bot's minute and keep its Telegram message from going out.
+  if (await syncedByBot(context)) {
+    throw new AppException("bankSyncedByBot", "The bot is syncing the cards right now.");
+  }
   const household = await householdOf(context.finance);
   if (!household || !context.sync) return { imported: 0, waitSeconds: null };
   const result = await context.sync.manualSyncUser(household);

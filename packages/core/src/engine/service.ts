@@ -1,4 +1,4 @@
-import { eq, and, gte, lte, desc, sum, ne, inArray, notInArray } from "drizzle-orm";
+import { eq, and, gte, lte, desc, asc, sum, ne, inArray, notInArray } from "drizzle-orm";
 import type { DatabaseInstance } from "../db/types.js";
 import {
   financialProfile,
@@ -12,6 +12,8 @@ import {
   extraIncomes,
   monobankAccounts,
   obligationPayments,
+  categoryLimits,
+  syncLease,
   FinancialProfile,
   FixedObligation,
   DailyBudget,
@@ -393,6 +395,7 @@ export class FinanceService {
         const earlySalary = recentTransactions.some(
           (t) =>
             t.kind === "income" &&
+            t.source === "monobank" &&
             t.direction === "in" &&
             t.amount >= bigIncomeThreshold &&
             t.createdAt.getTime() >= fallbackDate.getTime() - 7 * 86400000
@@ -471,7 +474,7 @@ export class FinanceService {
         savingsReserve,
         bindingLabel: budget.bindingLabel,
         salaryRecognized: streams.length > 0,
-        unallocatedCash: await this.bank.getUnallocatedCash(userId, currentDate),
+        unallocatedCash: await this.bank.getUnallocatedCash(userId, currentDate, true),
         upcomingIncomes: budget.incomes.map((e) => ({ label: e.label, amount: e.amount, date: e.date })),
         upcomingObligations: budget.obligations.map((e) => ({
           id: e.obligationId,
@@ -493,7 +496,13 @@ export class FinanceService {
             lte(extraIncomes.createdAt, upperBound)
           )
         );
-      extraIncomesInPeriod = extraIncomesRows.reduce((acc, e) => acc + e.amount, 0);
+      // Typed in by the bot's /income wizard, or as an income operation in the desktop app
+      const typedIncome = recentTransactions
+        .filter(
+          (t) => t.kind === "income" && t.source !== "monobank" && at(t, periodStart) && t.status === "approved_spent"
+        )
+        .reduce((acc, t) => acc + t.amount, 0);
+      extraIncomesInPeriod = extraIncomesRows.reduce((acc, e) => acc + e.amount, 0) + typedIncome;
 
       freeDisposable = FinanceEngine.calculateFreeDisposable(
         profile.monthlyIncome,
@@ -643,6 +652,46 @@ export class FinanceService {
     return tx;
   }
 
+  /** Money received outside the linked cards (cash, a side job), typed in by hand. */
+  public async recordTypedIncome(params: {
+    userId: string;
+    amountCents: number;
+    title: string;
+    memberId?: string;
+  }): Promise<Transaction> {
+    const [tx] = await this.db
+      .insert(transactions)
+      .values({
+        userId: params.userId,
+        memberId: params.memberId ?? params.userId,
+        amount: params.amountCents,
+        itemName: params.title,
+        category: "income",
+        kind: "income",
+        direction: "in",
+        status: "approved_spent",
+        createdAt: new Date(),
+      })
+      .returning();
+    return tx;
+  }
+
+  /** Typed purchases still waiting for a decision (put off by the impulse check), oldest first. */
+  public async getPendingPurchases(userId: string, since: Date): Promise<Transaction[]> {
+    return this.db
+      .select()
+      .from(transactions)
+      .where(
+        and(
+          eq(transactions.userId, userId),
+          eq(transactions.status, "pending_approval"),
+          ne(transactions.source, "monobank"),
+          gte(transactions.createdAt, since)
+        )
+      )
+      .orderBy(asc(transactions.createdAt));
+  }
+
   public async getTransaction(id: number): Promise<Transaction | null> {
     const rows = await this.db.select().from(transactions).where(eq(transactions.id, id)).limit(1);
     return rows[0] || null;
@@ -667,11 +716,13 @@ export class FinanceService {
 
   /**
    * A typed purchase is usually paid with cash that was already counted at the ATM:
-   * that part is marked as covered so it is not spent twice.
+   * that part is marked as covered so it is not spent twice. With linked cards, cash typed in as
+   * received covers purchases too: it is money the card balance never had.
    */
   private async cashCoverage(tx: Transaction): Promise<number> {
     if (tx.source === "monobank" || tx.kind !== "expense") return 0;
-    return Math.min(tx.amount, await this.bank.getUnallocatedCash(tx.userId));
+    const { hasBalances } = await this.bank.getAvailableOnCards(tx.userId);
+    return Math.min(tx.amount, await this.bank.getUnallocatedCash(tx.userId, new Date(), hasBalances));
   }
 
   /** A card payment with this amount in the last two hours (a typed purchase may repeat it). */
@@ -854,6 +905,61 @@ export class FinanceService {
       .select()
       .from(transactions)
       .where(and(eq(transactions.userId, userId), gte(transactions.createdAt, from), lte(transactions.createdAt, to)));
+  }
+
+  // ==========================================
+  // WHO SYNCS THE BANK
+  // ==========================================
+
+  /**
+   * Takes or renews the bank sync for `holder`. A preferred holder (the bot, which also sends the
+   * Telegram messages) always takes it; another one only when it is free or has gone quiet for
+   * `ttlMs`. Returns whether `holder` may sync now.
+   */
+  public async claimSyncLease(
+    holder: string,
+    options: { preferred: boolean; ttlMs: number; now?: Date }
+  ): Promise<boolean> {
+    const now = options.now ?? new Date();
+    const [current] = await this.db.select().from(syncLease).where(eq(syncLease.id, 1)).limit(1);
+    const age = current ? now.getTime() - current.renewedAt.getTime() : Infinity;
+    if (current?.holder === holder && age >= 0 && age < options.ttlMs / 3) return true; // fresh enough, no write
+    if (current && current.holder !== holder && age < options.ttlMs && !options.preferred) return false;
+    await this.db
+      .insert(syncLease)
+      .values({ id: 1, holder, renewedAt: now })
+      .onConflictDoUpdate({ target: syncLease.id, set: { holder, renewedAt: now } });
+    return true;
+  }
+
+  /** Who synced the bank last and when; null before anyone did. */
+  public async getSyncLease(): Promise<{ holder: string; renewedAt: Date } | null> {
+    const [current] = await this.db.select().from(syncLease).where(eq(syncLease.id, 1)).limit(1);
+    return current ? { holder: current.holder, renewedAt: current.renewedAt } : null;
+  }
+
+  // ==========================================
+  // CATEGORY LIMITS
+  // ==========================================
+
+  /** Limits per category for one period between paydays, in cents. */
+  public async getCategoryLimits(userId: string): Promise<Map<string, number>> {
+    const rows = await this.db.select().from(categoryLimits).where(eq(categoryLimits.userId, userId));
+    return new Map(rows.map((r) => [r.category, r.amount]));
+  }
+
+  /** Sets a category's limit; null or 0 removes it. */
+  public async setCategoryLimit(userId: string, category: string, amountCents: number | null): Promise<void> {
+    if (!amountCents || amountCents <= 0) {
+      await this.db
+        .delete(categoryLimits)
+        .where(and(eq(categoryLimits.userId, userId), eq(categoryLimits.category, category)));
+      return;
+    }
+    await this.db
+      .insert(categoryLimits)
+      .values({ userId, category, amount: amountCents, createdAt: new Date() })
+      .onConflictDoUpdate({ target: [categoryLimits.userId, categoryLimits.category], set: { amount: amountCents } });
   }
 
   // ==========================================

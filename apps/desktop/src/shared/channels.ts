@@ -5,8 +5,13 @@
 export const INVOKE_CHANNEL_NAMES = [
   "app:getInfo",
   "app:openExternal",
+  "update:state",
+  "update:check",
+  "update:install",
   "settings:get",
   "settings:update",
+  "budget:settings",
+  "budget:saveSettings",
   "budget:summary",
   "setup:createBudget",
   "setup:connectBotDatabase",
@@ -14,12 +19,17 @@ export const INVOKE_CHANNEL_NAMES = [
   "bank:state",
   "bank:connectMonobank",
   "bank:removeAccount",
+  "bank:setTracked",
   "bank:syncNow",
   "operations:list",
   "operations:add",
+  "operations:decide",
   "operations:update",
   "operations:delete",
   "analytics:report",
+  "analytics:category",
+  "analytics:limits",
+  "analytics:setLimit",
   "plans:get",
   "plans:addBill",
   "plans:updateBill",
@@ -28,6 +38,10 @@ export const INVOKE_CHANNEL_NAMES = [
   "plans:addGoal",
   "plans:updateGoal",
   "plans:deleteGoal",
+  "debts:plan",
+  "debts:setBalance",
+  "debts:find",
+  "debts:add",
   "backup:state",
   "backup:save",
   "backup:reveal",
@@ -35,4 +49,4 @@ export const INVOKE_CHANNEL_NAMES = [
   "backup:restore",
 ] as const;
 
-export const EVENT_CHANNEL_NAMES = ["settings:changed", "budget:changed"] as const;
+export const EVENT_CHANNEL_NAMES = ["settings:changed", "budget:changed", "ui:command", "update:changed"] as const;

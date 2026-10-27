@@ -20,7 +20,7 @@ import {
   type InvokeOutput,
   type IpcResult,
 } from "@shared/ipc-contract";
-import { buildAnalytics } from "../analytics";
+import { buildAnalytics, buildCategoryReport, getCategoryLimits, setCategoryLimit } from "../analytics";
 import {
   backupState,
   copyName,
@@ -30,13 +30,17 @@ import {
   saveCopy,
   writeSafetyCopy,
 } from "../backup";
-import { bankState, connectMonobank, removeBankAccount, syncNow, type BankContext } from "../bank";
+import { bankState, connectMonobank, removeBankAccount, setAccountTracked, syncNow, type BankContext } from "../bank";
 import { buildBudgetSummary } from "../budget";
 import type { BudgetStore } from "../budget-store";
+import { decidePurchase } from "../impulse";
 import { addOperation, deleteOperation, listOperations, updateOperation } from "../operations";
 import { addBill, addGoal, deleteBill, deleteGoal, getPlans, markBillPaid, updateBill, updateGoal } from "../plans";
 import type { SettingsStore } from "../settings";
 import { assertBotDatabase, createBudget } from "../setup";
+import { getBudgetSettings, saveBudgetSettings } from "../budget-settings";
+import { addCredits, debtPlan, findCredits, setDebtBalance } from "../debts";
+import type { Updater } from "../updater";
 import { isTrustedSender } from "./security";
 
 export interface IpcDependencies {
@@ -54,6 +58,7 @@ export interface IpcDependencies {
   /** The language the UI shows now (the setting, or the system language). */
   language: () => Language;
   demo: boolean;
+  updater: Updater;
   broadcast: Broadcast;
   onSettingsChanged: () => void;
 }
@@ -94,6 +99,12 @@ export function registerIpc(deps: IpcDependencies): void {
     systemLanguages: app.getPreferredSystemLanguages(),
     demo: deps.demo,
   }));
+  handle("update:state", () => deps.updater.current);
+  handle("update:check", () => deps.updater.check());
+  handle("update:install", () => {
+    deps.updater.install();
+    return { ok: true as const };
+  });
   handle("app:openExternal", async (link) => {
     await shell.openExternal(EXTERNAL_LINKS[link]);
     return { ok: true as const };
@@ -107,6 +118,12 @@ export function registerIpc(deps: IpcDependencies): void {
     return updated;
   });
 
+  handle("budget:settings", () => getBudgetSettings(store.finance));
+  handle("budget:saveSettings", async (input) => {
+    await saveBudgetSettings(store.finance, input);
+    deps.broadcast("budget:changed", undefined);
+    return { ok: true as const };
+  });
   handle("budget:summary", () => buildBudgetSummary(store.finance, deps.language()));
 
   handle("setup:createBudget", async (input) => {
@@ -143,9 +160,14 @@ export function registerIpc(deps: IpcDependencies): void {
 
   handle("operations:list", (input) => listOperations(store.finance, input, deps.language()));
   handle("operations:add", async (input) => {
-    const result = await addOperation(store.finance, input, deps.language());
-    if (result.status === "added") deps.broadcast("budget:changed", undefined);
+    const result = await addOperation(store.finance, input, deps.language(), settings.get().impulseCheck);
+    if (result.status !== "duplicate" && result.status !== "overLimit") deps.broadcast("budget:changed", undefined);
     return result;
+  });
+  handle("operations:decide", async ({ id, decision }) => {
+    await decidePurchase(store.finance, id, decision);
+    deps.broadcast("budget:changed", undefined);
+    return { ok: true as const };
   });
   handle("operations:update", async (input) => {
     const result = await updateOperation(store.finance, input, deps.language());
@@ -158,7 +180,16 @@ export function registerIpc(deps: IpcDependencies): void {
     return { ok: true as const };
   });
 
-  handle("analytics:report", (period) => buildAnalytics(store.finance, period, deps.language()));
+  handle("analytics:report", (range) => buildAnalytics(store.finance, range, deps.language()));
+  handle("analytics:category", ({ category, range }) =>
+    buildCategoryReport(store.finance, category, range, deps.language())
+  );
+  handle("analytics:limits", () => getCategoryLimits(store.finance, deps.language()));
+  handle("analytics:setLimit", async ({ category, amountCents }) => {
+    await setCategoryLimit(store.finance, category, amountCents);
+    deps.broadcast("budget:changed", undefined);
+    return { ok: true as const };
+  });
 
   handle("plans:get", () => getPlans(store.finance));
   /** Bills and goals change what the budget reserves, so every change refreshes the summary too. */
@@ -191,6 +222,18 @@ export function registerIpc(deps: IpcDependencies): void {
     await saveCopy(store, result.filePath);
     savedCopy = result.filePath;
     return { saved: true, name: basename(result.filePath) };
+  });
+  handle("debts:plan", (strategy) => debtPlan(store.finance, strategy));
+  handle("debts:setBalance", async ({ id, balanceCents }) => {
+    await setDebtBalance(store.finance, id, balanceCents);
+    deps.broadcast("budget:changed", undefined);
+    return { ok: true as const };
+  });
+  handle("debts:find", () => findCredits(store.finance));
+  handle("debts:add", async (ids) => {
+    const added = await addCredits(store.finance, ids);
+    if (added > 0) deps.broadcast("budget:changed", undefined);
+    return { added };
   });
   handle("backup:reveal", async (which) => {
     if (which === "saved" && savedCopy !== null) {
@@ -238,6 +281,11 @@ export function registerIpc(deps: IpcDependencies): void {
   });
   handle("bank:removeAccount", async (id) => {
     await removeBankAccount(deps.bank(), id);
+    deps.broadcast("budget:changed", undefined);
+    return { ok: true as const };
+  });
+  handle("bank:setTracked", async ({ id, tracked }) => {
+    await setAccountTracked(deps.bank(), id, tracked);
     deps.broadcast("budget:changed", undefined);
     return { ok: true as const };
   });

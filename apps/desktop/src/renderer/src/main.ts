@@ -36,6 +36,8 @@ async function bootstrap(): Promise<void> {
       void budget.refresh();
       if (operations.loaded) void operations.refresh().catch(() => {});
       if (analytics.loaded) void analytics.refresh().catch(() => {});
+      if (analytics.category) void analytics.refreshCategory().catch(() => {});
+      if (analytics.limitsLoaded) void analytics.refreshLimits().catch(() => {});
     }
   );
   // Cards and balances change together with the budget (a sync, a new token, another database).
@@ -44,10 +46,19 @@ async function bootstrap(): Promise<void> {
     void bank.refresh().catch(() => {});
     if (operations.loaded) void operations.refresh().catch(() => {});
     if (analytics.loaded) void analytics.refresh().catch(() => {});
+    if (analytics.category) void analytics.refreshCategory().catch(() => {});
+    if (analytics.limitsLoaded) void analytics.refreshLimits().catch(() => {});
     if (plans.loaded) void plans.refresh().catch(() => {});
   });
   void bank.refresh().catch(() => {});
   subscribe("settings:changed", (updated) => (settings.settings = updated));
+  subscribe("update:changed", (state) => (appInfo.update = state));
+  // From the tray menu or a clicked notification.
+  subscribe("ui:command", (command) => {
+    if (command === "operations") void router.push("/operations");
+    else if (command === "today") void router.push("/");
+    else if (budget.summary) operations.addOpen = true;
+  });
 
   app.mount("#app");
 }

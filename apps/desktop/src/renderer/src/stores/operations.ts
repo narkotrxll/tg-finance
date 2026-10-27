@@ -70,6 +70,11 @@ export const useOperationsStore = defineStore("operations", () => {
     return call("operations:add", input);
   }
 
+  /** Buy a purchase that was being thought over, or let it go. */
+  function decide(id: number, decision: "buy" | "skip") {
+    return call("operations:decide", { id, decision });
+  }
+
   function update(input: UpdateOperationInput) {
     return call("operations:update", input);
   }
@@ -92,6 +97,7 @@ export const useOperationsStore = defineStore("operations", () => {
     reset,
     loadMore,
     add,
+    decide,
     update,
     remove,
   };

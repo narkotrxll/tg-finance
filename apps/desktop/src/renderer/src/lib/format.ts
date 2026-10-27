@@ -1,20 +1,7 @@
 import { FORMAT_LOCALES } from "@shared/language";
 import type { Language } from "@shared/domain";
 
-/**
- * Money from integer cents. Whole amounts drop the kopecks, so the big numbers stay calm;
- * `whole` rounds everything (for headlines and progress labels).
- */
-export function formatMoney(cents: number, currency: string, language: Language, whole = false): string {
-  const hasFraction = !whole && cents % 100 !== 0;
-  return new Intl.NumberFormat(FORMAT_LOCALES[language], {
-    style: "currency",
-    currency,
-    currencyDisplay: "narrowSymbol",
-    minimumFractionDigits: hasFraction ? 2 : 0,
-    maximumFractionDigits: hasFraction ? 2 : 0,
-  }).format((whole ? Math.round(cents / 100) * 100 : cents) / 100);
-}
+export { formatMoney } from "@shared/money";
 
 export function formatDayMonth(iso: string, language: Language): string {
   return new Intl.DateTimeFormat(FORMAT_LOCALES[language], { day: "numeric", month: "long" }).format(new Date(iso));
@@ -98,17 +85,38 @@ export function parseDay(day: string): Date {
   return new Date(y!, (m ?? 1) - 1, d ?? 1);
 }
 
-/** "26 жовт." for chart axes and tooltips. */
+/** "26 жовт." for chart axes and tooltips; a month key (yyyy-mm) is "жовт." */
 export function formatShortDay(day: string, language: Language): string {
-  return new Intl.DateTimeFormat(FORMAT_LOCALES[language], { day: "numeric", month: "short" }).format(parseDay(day));
+  const options: Intl.DateTimeFormatOptions =
+    day.length === 7 ? { month: "short", year: "2-digit" } : { day: "numeric", month: "short" };
+  return new Intl.DateTimeFormat(FORMAT_LOCALES[language], options).format(parseDay(day));
 }
 
-/** "1–26 жовтня" for a pay period. */
+/** yyyy-mm-dd of a date in local time, as date inputs and day keys spell it. */
+export function localDay(date: Date): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+/** "1–26 жовтня"; the year is added when the stretch is not all in this year. */
+function formatRange(from: Date, to: Date, language: Language): string {
+  const thisYear = new Date().getFullYear();
+  const withYear = from.getFullYear() !== thisYear || to.getFullYear() !== thisYear;
+  return new Intl.DateTimeFormat(FORMAT_LOCALES[language], {
+    day: "numeric",
+    month: "long",
+    ...(withYear ? { year: "numeric" } : {}),
+  }).formatRange(from, to);
+}
+
+/** A report's stretch from its ISO bounds. */
 export function formatDateRange(fromIso: string, toIso: string, language: Language): string {
-  return new Intl.DateTimeFormat(FORMAT_LOCALES[language], { day: "numeric", month: "long" }).formatRange(
-    new Date(fromIso),
-    new Date(toIso)
-  );
+  return formatRange(new Date(fromIso), new Date(toIso), language);
+}
+
+/** A stretch of two local days (yyyy-mm-dd). */
+export function formatDayRange(from: string, to: string, language: Language): string {
+  return formatRange(parseDay(from), parseDay(to), language);
 }
 
 /** Axis ticks: "0", "800", "1,2 тис." (no currency sign; the chart says what it counts). */

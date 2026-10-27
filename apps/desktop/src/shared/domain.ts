@@ -15,14 +15,32 @@ export const SettingsSchema = z.object({
    * Set only by the main process after the person picks the file in a system dialog.
    */
   databasePath: z.string().nullable(),
+  /** A desktop notification for each new card payment, and for money coming in. */
+  notifySpending: z.boolean(),
+  notifyIncome: z.boolean(),
+  /** Starts with the system, straight into the tray. */
+  launchAtLogin: z.boolean(),
+  /** Closing the window leaves the app in the tray, so cards keep updating and notifications come. */
+  keepInTray: z.boolean(),
+  /** A typed purchase over what is left for today asks first: buy anyway, think it over, or skip it. */
+  impulseCheck: z.boolean(),
 });
 export type Settings = z.infer<typeof SettingsSchema>;
 
 /** What the page may change; the database is chosen through the setup channels. */
-export const SettingsPatchSchema = SettingsSchema.pick({ theme: true, language: true }).partial().strict();
+export const SettingsPatchSchema = SettingsSchema.omit({ databasePath: true }).partial().strict();
 export type SettingsPatch = z.infer<typeof SettingsPatchSchema>;
 
-export const DEFAULT_SETTINGS: Settings = { theme: "system", language: null, databasePath: null };
+export const DEFAULT_SETTINGS: Settings = {
+  theme: "system",
+  language: null,
+  databasePath: null,
+  notifySpending: true,
+  notifyIncome: true,
+  launchAtLogin: false,
+  keepInTray: true,
+  impulseCheck: true,
+};
 
 export const CURRENCIES = ["UAH", "USD", "EUR", "PLN"] as const;
 export type Currency = (typeof CURRENCIES)[number];
@@ -40,6 +58,57 @@ export const CreateBudgetInputSchema = z
   .strict();
 export type CreateBudgetInput = z.infer<typeof CreateBudgetInputSchema>;
 
+const cents = z.number().int();
+
+export const PAYDAY_SCHEDULES = ["monthly", "last_day", "twice_monthly", "biweekly"] as const;
+export const SAVINGS_MODES = ["normal", "moderate", "hardcore", "custom"] as const;
+const monthDay = z.number().int().min(1).max(31);
+
+/** When the salary comes, as the bot's schedules describe it. */
+export const PaydaySchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("monthly"), day: monthDay }),
+  z.object({ type: z.literal("last_day") }),
+  /** An advance and a salary; `second` 0 is the last day of the month. */
+  z.object({ type: z.literal("twice_monthly"), first: monthDay, second: z.number().int().min(0).max(31) }),
+  /** Every 14 days from a payday (yyyy-mm-dd). */
+  z.object({ type: z.literal("biweekly"), anchor: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }),
+]);
+export type Payday = z.infer<typeof PaydaySchema>;
+
+/** What the budget is built from; the same choices as the bot's settings. */
+export const BudgetSettingsInputSchema = z
+  .object({
+    monthlyIncomeCents: z.number().int().min(0).max(100_000_000_00),
+    /** Put aside every month before the daily limit is worked out. */
+    monthlySavingsCents: z.number().int().min(0).max(100_000_000_00),
+    payday: PaydaySchema,
+    /** "moderate" and "hardcore" keep 15% and 35% of the free money aside; "custom" is a fixed daily limit. */
+    savingsMode: z.enum(SAVINGS_MODES),
+    customDailyLimitCents: z.number().int().positive().max(100_000_000_00).nullable(),
+    timezone: z.string().min(1).max(64),
+  })
+  .strict()
+  .refine((input) => input.savingsMode !== "custom" || input.customDailyLimitCents !== null, {
+    message: "A custom daily limit needs an amount.",
+  });
+export type BudgetSettingsInput = z.infer<typeof BudgetSettingsInputSchema>;
+
+export const BudgetSettingsSchema = z.object({
+  monthlyIncomeCents: cents,
+  monthlySavingsCents: cents,
+  payday: PaydaySchema,
+  savingsMode: z.enum(SAVINGS_MODES),
+  customDailyLimitCents: cents.nullable(),
+  timezone: z.string(),
+  currency: z.string(),
+  /** "balance": the limit follows the card balance; the typed income is then only a fallback. */
+  mode: z.enum(["income", "balance"]),
+  nextPayday: z.string(),
+  /** Salaries recognised on the cards, which set the payday when cards are linked. */
+  salaries: z.array(z.object({ label: z.string(), typicalDay: z.number().int(), expected: cents, next: z.string() })),
+});
+export type BudgetSettings = z.infer<typeof BudgetSettingsSchema>;
+
 export const AppInfoSchema = z.object({
   name: z.string(),
   version: z.string(),
@@ -51,7 +120,15 @@ export const AppInfoSchema = z.object({
 });
 export type AppInfo = z.infer<typeof AppInfoSchema>;
 
-const cents = z.number().int();
+export const UpdateStateSchema = z.object({
+  /** "unavailable": a build that cannot update itself (development, demo, macOS without signing). */
+  status: z.enum(["unavailable", "idle", "checking", "upToDate", "downloading", "ready", "failed"]),
+  /** The new version, while it downloads and once it is ready. */
+  version: z.string().nullable(),
+  percent: z.number().nullable(),
+  checkedAt: z.string().nullable(),
+});
+export type UpdateState = z.infer<typeof UpdateStateSchema>;
 
 export const RecentOperationSchema = z.object({
   id: z.number().int(),
@@ -67,6 +144,18 @@ export const RecentOperationSchema = z.object({
 });
 export type RecentOperation = z.infer<typeof RecentOperationSchema>;
 
+export const PendingPurchaseSchema = z.object({
+  id: z.number().int(),
+  title: z.string(),
+  amount: cents,
+  category: z.string(),
+  categoryTitle: z.string(),
+  date: z.string(),
+  /** When the time to think it over ends; the app reminds then. */
+  decideAt: z.string(),
+});
+export type PendingPurchase = z.infer<typeof PendingPurchaseSchema>;
+
 export const BudgetSummarySchema = z.object({
   currency: z.string(),
   mode: z.enum(["income", "balance"]),
@@ -76,7 +165,11 @@ export const BudgetSummarySchema = z.object({
   period: z.object({ spent: cents, free: cents, remaining: cents, shortfall: cents }),
   bank: z
     .object({
+      /** Own money on the counted cards: what they hold minus their credit limits. */
       onCards: cents,
+      /** What the counted cards hold, credit limits included. */
+      onCardsTotal: cents,
+      creditLimit: cents,
       reservedBills: cents,
       savingsReserve: cents,
       updatedAt: z.string().nullable(),
@@ -85,6 +178,8 @@ export const BudgetSummarySchema = z.object({
   saved: cents,
   streak: z.number().int(),
   recent: z.array(RecentOperationSchema),
+  /** Purchases put off to think over, oldest first. */
+  pending: z.array(PendingPurchaseSchema),
 });
 export type BudgetSummary = z.infer<typeof BudgetSummarySchema>;
 
@@ -113,9 +208,13 @@ export type BankAccount = z.infer<typeof BankAccountSchema>;
 
 export const BankStateSchema = z.object({
   accounts: z.array(BankAccountSchema),
-  /** The bot's database is open: the bot links cards and syncs them, the app only shows them. */
-  managedByBot: z.boolean(),
+  /** The bot's database is open: cards linked here show up in the bot too. */
+  sharedWithBot: z.boolean(),
+  /** The bot is running and syncs the cards itself, so "sync now" is left to it. */
+  syncedByBot: z.boolean(),
 });
+
+export const SetAccountTrackedInputSchema = z.object({ id: z.number().int().positive(), tracked: z.boolean() });
 export type BankState = z.infer<typeof BankStateSchema>;
 
 export const OPERATION_FILTERS = ["all", "spending", "income", "other"] as const;
@@ -138,6 +237,8 @@ export const OperationSchema = z.object({
   isHold: z.boolean(),
   /** The monthly bill this payment covers; it then does not count against the daily limit. */
   billId: z.number().int().nullable(),
+  /** Money from an employer: the budget learns from it when the next salary comes. */
+  isSalary: z.boolean(),
 });
 export type Operation = z.infer<typeof OperationSchema>;
 
@@ -161,13 +262,34 @@ export const OperationPageSchema = z.object({
 });
 export type OperationPage = z.infer<typeof OperationPageSchema>;
 
+/** "buy": record it anyway; "wait": think it over first; "skip": do not buy, and count it as kept. */
+export const IMPULSE_DECISIONS = ["buy", "wait", "skip"] as const;
+export type ImpulseDecision = (typeof IMPULSE_DECISIONS)[number];
+
+/** What a purchase over today's limit does to the days until payday. */
+export const ImpulseCheckSchema = z.object({
+  amount: cents,
+  remainingToday: cents,
+  /** How much it goes over what is left for today. */
+  over: cents,
+  /** The daily limit for the rest of the days if it is bought, and how much less that is. */
+  newDaily: cents,
+  dailyCut: cents,
+  days: z.number().int(),
+});
+export type ImpulseCheck = z.infer<typeof ImpulseCheckSchema>;
+
 export const AddOperationInputSchema = z
   .object({
     amountCents: z.number().int().positive().max(100_000_000_00),
     title: z.string().trim().min(1).max(100),
     category: z.string().max(40),
+    /** Money received outside the cards instead of a purchase; the category is then ignored. */
+    income: z.boolean().default(false),
     /** Record it even though a card payment with the same amount was just made. */
     force: z.boolean().default(false),
+    /** What to do with a purchase over today's limit, once the person has seen the check. */
+    impulse: z.enum(IMPULSE_DECISIONS).optional(),
   })
   .strict();
 export type AddOperationInput = z.input<typeof AddOperationInputSchema>;
@@ -176,7 +298,13 @@ export const AddOperationResultSchema = z.discriminatedUnion("status", [
   z.object({ status: z.literal("added"), operation: OperationSchema }),
   /** A card payment with this amount in the last two hours: probably the same purchase. */
   z.object({ status: z.literal("duplicate"), duplicate: OperationSchema }),
+  /** Over what is left for today: nothing is recorded until the person decides. */
+  z.object({ status: z.literal("overLimit"), check: ImpulseCheckSchema }),
+  /** Put off to think over, or not bought at all. */
+  z.object({ status: z.literal("waiting"), purchase: PendingPurchaseSchema }),
+  z.object({ status: z.literal("skipped"), amount: cents }),
 ]);
+export type AddOperationResult = z.infer<typeof AddOperationResultSchema>;
 
 export const UpdateOperationInputSchema = z
   .object({
@@ -185,6 +313,8 @@ export const UpdateOperationInputSchema = z
     kind: z.enum(SETTABLE_OPERATION_KINDS).optional(),
     /** Link a card payment to a bill, or null for "not a bill". */
     billId: z.number().int().positive().nullable().optional(),
+    /** Money coming in from the card: a salary (every payment from this payer) or not. */
+    isSalary: z.boolean().optional(),
   })
   .strict();
 export type UpdateOperationInput = z.input<typeof UpdateOperationInputSchema>;
@@ -198,13 +328,26 @@ export const UpdateOperationResultSchema = z.object({
 });
 export type UpdateOperationResult = z.infer<typeof UpdateOperationResultSchema>;
 
-export const ANALYTICS_PERIODS = ["current", "previous"] as const;
+/** Presets in the order the period menu shows them (the core's REPORT_PRESETS). */
+export const ANALYTICS_PERIODS = ["current", "previous", "thisMonth", "lastMonth", "last3Months", "thisYear"] as const;
+const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+/** A preset, or two local days (yyyy-mm-dd), both included. */
+export const AnalyticsRangeSchema = z.union([
+  z.enum(ANALYTICS_PERIODS),
+  z
+    .object({ from: day, to: day })
+    .strict()
+    .refine((r) => r.from <= r.to, "from after to"),
+]);
+export type AnalyticsRange = z.infer<typeof AnalyticsRangeSchema>;
 
 /** Where the money went in a pay period, and how that compares with the period before. */
 export const AnalyticsSchema = z.object({
-  period: z.enum(ANALYTICS_PERIODS),
+  period: z.union([z.enum(ANALYTICS_PERIODS), z.literal("custom")]),
   from: z.string(),
   to: z.string(),
+  /** "month" for long stretches: `daily` then has one entry per month (yyyy-mm). */
+  step: z.enum(["day", "month"]),
   total: cents,
   previousTotal: cents,
   categories: z.array(
@@ -216,6 +359,8 @@ export const AnalyticsSchema = z.object({
       share: z.number().int(),
       count: z.number().int(),
       previous: cents,
+      /** Its limit for the period between paydays; only the current period shows it. */
+      limit: cents.nullable(),
     })
   ),
   /** Everyday spending per local day (yyyy-mm-dd); bills are left out, as in the daily limit. */
@@ -228,6 +373,41 @@ export const AnalyticsSchema = z.object({
   savedByDeclining: cents,
 });
 export type Analytics = z.infer<typeof AnalyticsSchema>;
+
+export const CategoryReportInputSchema = z
+  .object({ category: z.string().max(40), range: AnalyticsRangeSchema })
+  .strict();
+export type CategoryReportInput = z.infer<typeof CategoryReportInputSchema>;
+
+export const CategoryReportSchema = z.object({
+  category: z.string(),
+  title: z.string(),
+  from: z.string(),
+  to: z.string(),
+  amount: cents,
+  previous: cents,
+  share: z.number().int(),
+  limit: cents.nullable(),
+  /** Where the current period ends up at this pace; null for other stretches. */
+  projected: cents.nullable(),
+  /** The last periods between paydays, oldest first. */
+  history: z.array(z.object({ from: z.string(), to: z.string(), amount: cents })),
+  merchants: z.array(z.object({ title: z.string(), amount: cents, count: z.number().int() })),
+  operations: z.array(OperationSchema),
+  /** Whether a limit can be set here (not for bills or cash). */
+  limitable: z.boolean(),
+});
+export type CategoryReport = z.infer<typeof CategoryReportSchema>;
+
+/** Every category a limit can be set on, with this period's spending. */
+export const CategoryLimitsSchema = z.array(
+  z.object({ category: z.string(), title: z.string(), spent: cents, limit: cents.nullable() })
+);
+export type CategoryLimits = z.infer<typeof CategoryLimitsSchema>;
+
+export const SetCategoryLimitInputSchema = z
+  .object({ category: z.string().max(40), amountCents: z.number().int().min(0).max(100_000_000_00).nullable() })
+  .strict();
 
 export const BILL_CATEGORIES = ["housing", "utilities", "sub", "debt"] as const;
 
@@ -272,6 +452,47 @@ export const PlansSchema = z.object({
   jars: z.array(z.object({ id: z.number().int(), name: z.string(), balance: cents, currency: z.string() })),
 });
 export type Plans = z.infer<typeof PlansSchema>;
+
+/** "snowball": the smallest debt first, for quick wins; "avalanche": the largest first. */
+export const DEBT_STRATEGIES = ["snowball", "avalanche"] as const;
+export type DebtStrategy = (typeof DEBT_STRATEGIES)[number];
+
+export const DebtPlanSchema = z.object({
+  strategy: z.enum(DEBT_STRATEGIES),
+  /** In the order to pay them off. */
+  debts: z.array(
+    z.object({
+      id: z.number().int(),
+      name: z.string(),
+      monthly: cents,
+      /** What is left to pay, when it is known. */
+      balance: cents.nullable(),
+      monthsLeft: z.number().int().nullable(),
+      paidOffBy: z.string().nullable(),
+      /** A used card limit: it sits in the card balance and has no fixed payment. */
+      creditLimit: z.boolean(),
+    })
+  ),
+  totalMonthly: cents,
+  totalBalance: cents,
+  /** Each debt paid off frees its payment: how much more the daily limit gets after it. */
+  steps: z.array(z.object({ name: z.string(), freedMonthly: cents, dailyBoost: cents })),
+  freeDaily: cents,
+  freePercent: z.number(),
+});
+export type DebtPlan = z.infer<typeof DebtPlanSchema>;
+
+export const DebtCandidateSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  card: z.string().nullable(),
+  monthly: cents,
+  balance: cents.nullable(),
+  dueDay: z.number().int(),
+  /** Already among the debts. */
+  added: z.boolean(),
+});
+export type DebtCandidate = z.infer<typeof DebtCandidateSchema>;
 
 const amountCents = z.number().int().positive().max(100_000_000_00);
 const name = z.string().trim().min(1).max(60);

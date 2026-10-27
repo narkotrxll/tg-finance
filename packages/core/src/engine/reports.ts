@@ -4,22 +4,40 @@
  */
 import { normalizeMerchant } from "../services/bank_classifier.js";
 import { dateInMonth, periodKey } from "./cashflow.js";
-import { discretionaryAmount, isCounted } from "./ledger.js";
+import type { Transaction } from "../db/schema.js";
+import { categoryShares, discretionaryAmount, isCounted, spendingByCategory, sumSpending } from "./ledger.js";
 import type { FinanceService } from "./service.js";
 import { startOfLocalDay } from "./time.js";
 
 export type ReportPeriod = "current" | "previous";
-
-export interface SpendingReport {
-  period: ReportPeriod;
+/** What Analytics can show: a period between paydays, a calendar stretch or any two dates. */
+export const REPORT_PRESETS = ["current", "previous", "thisMonth", "lastMonth", "last3Months", "thisYear"] as const;
+export type ReportPreset = (typeof REPORT_PRESETS)[number];
+export interface ReportRange {
   from: Date;
   to: Date;
+}
+
+export interface SpendingReport {
+  period: ReportPreset | "custom";
+  from: Date;
+  to: Date;
+  /** "month" for long stretches: `daily` then holds one entry per month (yyyy-mm). */
+  step: "day" | "month";
   total: number;
   /** What the period before this one spent over as many days, for "vs last time". */
   previousTotal: number;
   byMember: Record<string, number>;
   /** Biggest first; `previous` is the same stretch of the period before, like `previousTotal`. */
-  categories: { category: string; amount: number; share: number; count: number; previous: number }[];
+  categories: {
+    category: string;
+    amount: number;
+    share: number;
+    count: number;
+    previous: number;
+    /** The category's limit, shown only for the current period between paydays. */
+    limit: number | null;
+  }[];
   /** Everyday spending per local day (yyyy-mm-dd), bills excluded: the daily limit does not cover them. */
   daily: { date: string; amount: number }[];
   /** Today's safe daily limit; only for the current period. */
@@ -56,46 +74,93 @@ export interface PlansReport {
 
 const TOP_MERCHANTS = 6;
 const DAY_STEP_MS = 36 * 3600 * 1000;
+/** Longer stretches are drawn by month: a year of daily bars says nothing. */
+const MAX_DAILY_DAYS = 62;
+
+/**
+ * The dates a preset covers, and the stretch it is compared with: the period before it, or for a
+ * period still running, the same number of days of the one before (not the whole of it).
+ */
+export async function reportRange(
+  fs: FinanceService,
+  householdId: string,
+  period: ReportPreset | ReportRange,
+  now = new Date()
+): Promise<{ range: ReportRange; before: ReportRange }> {
+  const sameStretchBefore = (from: Date, to: Date, beforeStart: Date): ReportRange => ({
+    from: beforeStart,
+    to: new Date(Math.min(from.getTime() - 1, beforeStart.getTime() + (to.getTime() - from.getTime()))),
+  });
+  if (typeof period === "object") {
+    const length = period.to.getTime() - period.from.getTime();
+    return {
+      range: period,
+      before: { from: new Date(period.from.getTime() - length - 1), to: new Date(period.from.getTime() - 1) },
+    };
+  }
+  if (period === "current" || period === "previous") {
+    const currentStart = (await fs.getBudgetPeriodStart(householdId, now))!;
+    const previousStart = (await fs.getBudgetPeriodStart(householdId, new Date(currentStart.getTime() - 1)))!;
+    if (period === "current") {
+      return { range: { from: currentStart, to: now }, before: sameStretchBefore(currentStart, now, previousStart) };
+    }
+    const to = new Date(currentStart.getTime() - 1);
+    const beforeStart = (await fs.getBudgetPeriodStart(householdId, new Date(previousStart.getTime() - 1)))!;
+    return { range: { from: previousStart, to }, before: sameStretchBefore(previousStart, to, beforeStart) };
+  }
+  const profile = await fs.getProfile(householdId);
+  const tz = profile?.timezone || "Europe/Kyiv";
+  const [year, month] = fs.getTodayDateString(now, tz).split("-").map(Number);
+  const monthStart = (y: number, m: number) => startOfLocalDay(new Date(Date.UTC(y, m - 1, 1, 12)), tz);
+  const shift = (y: number, m: number, by: number) => {
+    const index = y * 12 + (m - 1) + by;
+    return [Math.floor(index / 12), (index % 12) + 1] as const;
+  };
+  if (period === "lastMonth") {
+    const [py, pm] = shift(year, month, -1);
+    const [by, bm] = shift(year, month, -2);
+    const from = monthStart(py, pm);
+    const to = new Date(monthStart(year, month).getTime() - 1);
+    return { range: { from, to }, before: { from: monthStart(by, bm), to: new Date(from.getTime() - 1) } };
+  }
+  const months = period === "thisMonth" ? 0 : period === "last3Months" ? 2 : month - 1;
+  const [fy, fm] = shift(year, month, -months);
+  const from = monthStart(fy, fm);
+  const [by, bm] = period === "thisYear" ? ([year - 1, 1] as const) : shift(fy, fm, -(months + 1));
+  return { range: { from, to: now }, before: sameStretchBefore(from, now, monthStart(by, bm)) };
+}
 
 /** Returns null while the household has no budget yet. */
 export async function spendingReport(
   fs: FinanceService,
   householdId: string,
-  period: ReportPeriod,
+  period: ReportPreset | ReportRange,
   now = new Date()
 ): Promise<SpendingReport | null> {
   const profile = await fs.getProfile(householdId);
   if (!profile) return null;
-  const currentStart = (await fs.getBudgetPeriodStart(householdId, now))!;
-  const previousStart = (await fs.getBudgetPeriodStart(householdId, new Date(currentStart.getTime() - 1)))!;
-  const from = period === "current" ? currentStart : previousStart;
-  const to = period === "current" ? now : new Date(currentStart.getTime() - 1);
-
-  // The period before the shown one, for "vs last time" comparisons. A period still running is
-  // compared with the same stretch of days of the one before, not with the whole of it.
-  const beforeStart =
-    period === "current"
-      ? previousStart
-      : (await fs.getBudgetPeriodStart(householdId, new Date(previousStart.getTime() - 1)))!;
-  const beforeEnd = new Date(Math.min(from.getTime() - 1, beforeStart.getTime() + (to.getTime() - from.getTime())));
+  const { range, before: beforeRange } = await reportRange(fs, householdId, period, now);
+  const { from, to } = range;
   const current = await fs.getCategoryStatistics(householdId, from, to);
-  const before = await fs.getCategoryStatistics(householdId, beforeStart, beforeEnd);
+  const before = await fs.getCategoryStatistics(householdId, beforeRange.from, beforeRange.to);
   const prevByCategory = new Map(before.stats.map((s) => [s.category, s.amountCents]));
 
   const rows = await fs.getTransactionsBetween(householdId, from, to);
   const tz = profile.timezone || "Europe/Kyiv";
+  const step = to.getTime() - from.getTime() > MAX_DAILY_DAYS * 24 * 3600 * 1000 ? "month" : "day";
+  const bucket = (date: Date) => fs.getTodayDateString(date, tz).slice(0, step === "month" ? 7 : 10);
   const daily = new Map<string, number>();
   for (
     let d = startOfLocalDay(from, tz);
     d.getTime() <= to.getTime();
     d = startOfLocalDay(new Date(d.getTime() + DAY_STEP_MS), tz)
   ) {
-    daily.set(fs.getTodayDateString(d, tz), 0);
+    daily.set(bucket(d), 0);
   }
   for (const tx of rows) {
     const amount = discretionaryAmount(tx);
     if (amount === 0) continue;
-    const key = fs.getTodayDateString(tx.createdAt, tz);
+    const key = bucket(tx.createdAt);
     daily.set(key, (daily.get(key) || 0) + amount);
   }
 
@@ -109,21 +174,31 @@ export async function spendingReport(
     merchants.set(key, entry);
   }
 
-  const telemetry = period === "current" ? await fs.getFinancialTelemetry(householdId) : null;
+  const isCurrent = period === "current";
+  const telemetry = isCurrent ? await fs.getFinancialTelemetry(householdId) : null;
+  // Limits are set per period between paydays, so only that period is measured against them.
+  const limits = isCurrent ? await fs.getCategoryLimits(householdId) : new Map<string, number>();
+  const categories = current.stats.map((s) => ({
+    category: s.category,
+    amount: s.amountCents,
+    share: s.percentage,
+    count: s.count,
+    previous: prevByCategory.get(s.category) || 0,
+    limit: limits.get(s.category) ?? null,
+  }));
+  for (const [category, limit] of limits) {
+    if (categories.some((c) => c.category === category)) continue;
+    categories.push({ category, amount: 0, share: 0, count: 0, previous: prevByCategory.get(category) || 0, limit });
+  }
   return {
-    period,
+    period: typeof period === "object" ? "custom" : period,
     from,
     to,
+    step,
     total: current.totalSpent,
     previousTotal: before.totalSpent,
     byMember: current.byMember,
-    categories: current.stats.map((s) => ({
-      category: s.category,
-      amount: s.amountCents,
-      share: s.percentage,
-      count: s.count,
-      previous: prevByCategory.get(s.category) || 0,
-    })),
+    categories,
     daily: [...daily.entries()].map(([date, amount]) => ({ date, amount })),
     dailyLimit: telemetry?.dailySafeToSpend ?? null,
     topMerchants: [...merchants.values()].sort((a, b) => b.amount - a.amount).slice(0, TOP_MERCHANTS),
@@ -177,4 +252,116 @@ export async function plansReport(fs: FinanceService, householdId: string, now =
     })),
     jars: jars.map((j) => ({ id: j.id, name: j.accountName, balance: j.balance ?? 0, currencyCode: j.currencyCode })),
   };
+}
+
+export interface CategoryReport {
+  category: string;
+  from: Date;
+  to: Date;
+  amount: number;
+  /** The same stretch before, as in the spending report. */
+  previous: number;
+  /** Whole percent of all spending in the stretch. */
+  share: number;
+  /** Only for the current period between paydays, like in the spending report. */
+  limit: number | null;
+  /** Where the current period ends up at this pace; null for any other stretch. */
+  projected: number | null;
+  /** The last periods between paydays, oldest first, the current one last. */
+  history: { from: Date; to: Date; amount: number }[];
+  merchants: { title: string; amount: number; count: number }[];
+  /** Purchases and refunds of the category, newest first; amount is what it added. */
+  operations: { tx: Transaction; amount: number }[];
+}
+
+const HISTORY_PERIODS = 6;
+
+/** One category up close: its operations, merchants and the last periods. Null without a budget. */
+export async function categoryReport(
+  fs: FinanceService,
+  householdId: string,
+  category: string,
+  period: ReportPreset | ReportRange,
+  now = new Date()
+): Promise<CategoryReport | null> {
+  const profile = await fs.getProfile(householdId);
+  if (!profile) return null;
+  const { range, before } = await reportRange(fs, householdId, period, now);
+  const inCategory = (txs: Transaction[]) =>
+    txs.flatMap((tx) => {
+      const amount = categoryShares(tx)
+        .filter(([c]) => c === category)
+        .reduce((sum, [, a]) => sum + a, 0);
+      return amount !== 0 ? [{ tx, amount }] : [];
+    });
+  const total = (entries: { amount: number }[]) =>
+    Math.max(
+      0,
+      entries.reduce((sum, e) => sum + e.amount, 0)
+    );
+
+  const rows = await fs.getTransactionsBetween(householdId, range.from, range.to);
+  const operations = inCategory(rows).sort((a, b) => b.tx.createdAt.getTime() - a.tx.createdAt.getTime());
+  const amount = total(operations);
+  const all = sumSpending(rows, false);
+  const previous = total(inCategory(await fs.getTransactionsBetween(householdId, before.from, before.to)));
+
+  const merchants = new Map<string, { title: string; amount: number; count: number }>();
+  for (const { tx, amount: added } of operations) {
+    const key = normalizeMerchant(tx.itemName);
+    const entry = merchants.get(key) || { title: tx.itemName, amount: 0, count: 0 };
+    entry.amount += added;
+    if (added > 0) entry.count += 1;
+    merchants.set(key, entry);
+  }
+
+  // Periods between paydays, walking back from today's.
+  const history: CategoryReport["history"] = [];
+  let periodEnd = now;
+  for (let i = 0; i < HISTORY_PERIODS; i++) {
+    const start = await fs.getBudgetPeriodStart(householdId, periodEnd);
+    if (!start) break;
+    const txs = await fs.getTransactionsBetween(householdId, start, periodEnd);
+    history.unshift({ from: start, to: periodEnd, amount: total(inCategory(txs)) });
+    periodEnd = new Date(start.getTime() - 1);
+  }
+
+  const isCurrent = period === "current";
+  const limit = isCurrent ? ((await fs.getCategoryLimits(householdId)).get(category) ?? null) : null;
+  let projected: number | null = null;
+  if (isCurrent) {
+    const telemetry = await fs.getFinancialTelemetry(householdId, now);
+    const elapsed = now.getTime() - range.from.getTime();
+    const length = (telemetry?.nextPayday ?? now).getTime() - range.from.getTime();
+    projected = elapsed > 0 && length > elapsed ? Math.round((amount * length) / elapsed) : amount;
+  }
+
+  return {
+    category,
+    from: range.from,
+    to: range.to,
+    amount,
+    previous,
+    share: all > 0 ? Math.round((amount / all) * 100) : 0,
+    limit,
+    projected,
+    history,
+    merchants: [...merchants.values()].filter((m) => m.amount > 0).sort((a, b) => b.amount - a.amount),
+    operations,
+  };
+}
+
+/** A category's spending against its limit in the current period; null when it has no limit. */
+export async function categoryLimitState(
+  fs: FinanceService,
+  householdId: string,
+  category: string,
+  now = new Date()
+): Promise<{ spent: number; limit: number } | null> {
+  const limit = (await fs.getCategoryLimits(householdId)).get(category);
+  if (!limit) return null;
+  const from = await fs.getBudgetPeriodStart(householdId, now);
+  if (!from) return null;
+  const totals = spendingByCategory(await fs.getTransactionsBetween(householdId, from, now));
+  return { spent: totals.get(category) ?? 0, limit };
 }

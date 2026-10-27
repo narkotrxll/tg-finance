@@ -18,6 +18,7 @@ export interface BankNotificationInput {
   memberName?: string | null;
   telemetry?: FinancialTelemetry | null;
   obligationName?: string | null;
+  categoryLimit?: { spent: number; limit: number } | null;
 }
 
 export function formatBankNotification(input: BankNotificationInput): string {
@@ -52,6 +53,16 @@ export function formatBankNotification(input: BankNotificationInput): string {
 
   if (input.obligationName) {
     lines.push(t(lang, "bank_notify_obligation", { name: escapeMarkdown(input.obligationName) }));
+  }
+  if (input.categoryLimit && tx.kind !== "cash_withdrawal") {
+    const { spent, limit } = input.categoryLimit;
+    const values = {
+      category: category.title,
+      spent: FinanceEngine.formatCents(spent, currency),
+      limit: FinanceEngine.formatCents(limit, currency),
+      over: FinanceEngine.formatCents(spent - limit, currency),
+    };
+    lines.push(t(lang, spent > limit ? "bank_notify_category_over" : "bank_notify_category_limit", values));
   }
 
   if (telemetry) {

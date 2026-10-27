@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { SwitchRoot, SwitchThumb } from "reka-ui";
 import { Check, CreditCard, PenLine, Pin } from "@lucide/vue";
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
@@ -62,7 +63,15 @@ const offersBills = computed(
   () => op.value?.fromBank === true && op.value.kind === "expense" && operations.bills.length > 0
 );
 
-async function change(patch: { category?: string; kind?: Kind; billId?: number | null }): Promise<void> {
+/** Money coming in to a card can be a salary; the budget then learns when and how much it comes. */
+const offersSalary = computed(() => op.value?.fromBank === true && op.value.direction === "in");
+
+async function change(patch: {
+  category?: string;
+  kind?: Kind;
+  billId?: number | null;
+  isSalary?: boolean;
+}): Promise<void> {
   const current = op.value;
   if (!current || busy.value) return;
   busy.value = true;
@@ -85,6 +94,10 @@ async function change(patch: { category?: string; kind?: Kind; billId?: number |
             .filter(Boolean)
             .join(" ")
         : t("operations.unlinked");
+    } else if (patch.isSalary !== undefined) {
+      note.value = patch.isSalary
+        ? t("operations.salaryMarked", { n: result.affected }, result.affected)
+        : t("operations.salaryUnmarked");
     } else if (current.fromBank) {
       note.value =
         result.affected > 1
@@ -174,6 +187,27 @@ async function remove(): Promise<void> {
           :label="$t('operations.category')"
         />
       </template>
+
+      <div
+        v-if="offersSalary"
+        class="mt-5 flex items-center justify-between gap-4 rounded-xl border border-line px-4 py-3"
+      >
+        <div class="min-w-0">
+          <div class="text-[13px] font-medium">{{ $t("operations.isSalary") }}</div>
+          <div class="mt-0.5 text-[12px] text-text-faint">{{ $t("operations.isSalaryHint") }}</div>
+        </div>
+        <SwitchRoot
+          :model-value="op.isSalary"
+          :disabled="busy"
+          :aria-label="$t('operations.isSalary')"
+          class="relative h-5.5 w-9.5 shrink-0 rounded-full bg-surface-3 transition-colors data-[state=checked]:bg-accent disabled:opacity-45"
+          @update:model-value="(value: boolean) => change({ isSalary: value })"
+        >
+          <SwitchThumb
+            class="block size-4.5 translate-x-0.5 rounded-full bg-white shadow transition-transform data-[state=checked]:translate-x-[18px]"
+          />
+        </SwitchRoot>
+      </div>
 
       <template v-if="offersBills">
         <div

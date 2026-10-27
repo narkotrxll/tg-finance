@@ -32,6 +32,8 @@ export interface Classification {
 /** Money transfers between people: MCC 4829 and the Visa/Mastercard P2P codes. */
 const P2P_MCC = new Set([4829, 6536, 6537, 6538, 6540]);
 const CASH_MCC = new Set([6010, 6011]);
+/** Money arriving with a bank's own code is a transfer from another bank, not a shop's refund. */
+const TRANSFER_IN_MCC = new Set([6012]);
 
 // \b does not work with Cyrillic, so word boundaries are spelled out.
 const L = "a-zа-яіїєґ0-9";
@@ -46,7 +48,8 @@ const CURRENCY_SAVINGS_RE =
 const CASHBACK_RE = /кешбек|кешбэк|cashback|cash back/i;
 const REFUND_RE = /повернення|возврат|refund|скасування|відміна|reversal|chargeback/i;
 const P2P_TEXT_RE = /^(переказ|переказ на картку|на картку|від:|p2p|send\.monobank)/i;
-const LOAN_RE = /погашення (наступного платежу|кредиту|заборгованості)|оплата частинами|покупка частинами|розстрочк/i;
+const LOAN_RE =
+  /погашення (наступного платежу|кредиту|заборгованості)|оплата частинами|покупка частинами|розстрочк|щомісячний платіж|ежемесячный платеж/i;
 
 /** Lowercase, trimmed, single spaces, without card-number tails: used to match merchants. */
 export function normalizeMerchant(description: string): string {
@@ -150,7 +153,8 @@ function classifyBuiltIn(op: BankOperation, ctx: ClassifierContext): Classificat
     if (CASHBACK_RE.test(description)) {
       return { ...base, kind: "income", category: "cashback" };
     }
-    const fromMerchant = op.mcc > 0 && !P2P_MCC.has(op.mcc);
+    // "Від: Олена" is a person paying us, whatever code the sending bank put on it (often 6012)
+    const fromMerchant = op.mcc > 0 && !isPersonToPerson(op) && !TRANSFER_IN_MCC.has(op.mcc);
     if (REFUND_RE.test(description) || fromMerchant) {
       return { ...base, kind: "refund", category: merchantCategory() };
     }

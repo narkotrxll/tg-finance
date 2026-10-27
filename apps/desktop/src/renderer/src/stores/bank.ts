@@ -4,7 +4,7 @@ import type { BankState } from "@shared/domain";
 import { call } from "../api";
 
 export const useBankStore = defineStore("bank", () => {
-  const state = ref<BankState>({ accounts: [], managedByBot: false });
+  const state = ref<BankState>({ accounts: [], sharedWithBot: false, syncedByBot: false });
   /** The Monobank dialog is one for the whole app; any screen can open it. */
   const connectOpen = ref(false);
 
@@ -24,9 +24,14 @@ export const useBankStore = defineStore("bank", () => {
     await refresh();
   }
 
+  async function setTracked(id: number, tracked: boolean): Promise<void> {
+    await call("bank:setTracked", { id, tracked });
+    await refresh();
+  }
+
   function syncNow() {
     return call("bank:syncNow");
   }
 
-  return { state, connectOpen, refresh, connectMonobank, remove, syncNow };
+  return { state, connectOpen, refresh, connectMonobank, remove, setTracked, syncNow };
 });

@@ -15,6 +15,8 @@ export type NotificationSender = CoreNotificationSender<InlineKeyboard>;
 export class MonobankSyncScheduler extends MonobankSync<InlineKeyboard> {
   constructor(financeService: FinanceService, notificationSender?: NotificationSender) {
     super(financeService, {
+      // The bot sends the Telegram messages, so it syncs whenever it runs; the desktop app waits.
+      lease: { holder: "bot", preferred: true },
       notificationSender,
       operationMessage: (notice) => ({
         message: formatBankNotification(notice),

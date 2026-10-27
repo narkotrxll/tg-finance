@@ -13,21 +13,32 @@ import {
   AddGoalInputSchema,
   AddOperationInputSchema,
   AddOperationResultSchema,
-  ANALYTICS_PERIODS,
+  AnalyticsRangeSchema,
   AnalyticsSchema,
   AppInfoSchema,
   BackupFileSchema,
   BackupStateSchema,
   BankStateSchema,
+  BudgetSettingsInputSchema,
+  BudgetSettingsSchema,
   BudgetSummarySchema,
+  CategoryLimitsSchema,
+  CategoryReportInputSchema,
+  CategoryReportSchema,
   CreateBudgetInputSchema,
+  DEBT_STRATEGIES,
+  DebtCandidateSchema,
+  DebtPlanSchema,
   MonobankTokenSchema,
+  SetAccountTrackedInputSchema,
   OperationListInputSchema,
   OperationPageSchema,
   PlansSchema,
   SettingsPatchSchema,
+  SetCategoryLimitInputSchema,
   SettingsSchema,
   UpdateBillInputSchema,
+  UpdateStateSchema,
   UpdateGoalInputSchema,
   UpdateOperationInputSchema,
   UpdateOperationResultSchema,
@@ -48,12 +59,20 @@ const externalLinks = Object.keys(EXTERNAL_LINKS) as [ExternalLink, ...ExternalL
 export const invokeContract = {
   "app:getInfo": { input: none, output: AppInfoSchema },
   "app:openExternal": { input: z.enum(externalLinks), output: ok },
+  "update:state": { input: none, output: UpdateStateSchema },
+  /** Looks for a new version now; one found downloads by itself. */
+  "update:check": { input: none, output: UpdateStateSchema },
+  /** Restarts into the downloaded version. */
+  "update:install": { input: none, output: ok },
 
   "settings:get": { input: none, output: SettingsSchema },
   "settings:update": { input: SettingsPatchSchema, output: SettingsSchema },
 
   /** null until a budget is set up. */
   "budget:summary": { input: none, output: BudgetSummarySchema.nullable() },
+  /** Income, payday, savings mode and time zone, with the salaries recognised on the cards. */
+  "budget:settings": { input: none, output: BudgetSettingsSchema },
+  "budget:saveSettings": { input: BudgetSettingsInputSchema, output: ok },
 
   /** First launch: a new budget in the app's own database. */
   "setup:createBudget": { input: CreateBudgetInputSchema, output: ok },
@@ -67,6 +86,8 @@ export const invokeContract = {
   /** Links every card and jar of a Monobank client by their personal token. */
   "bank:connectMonobank": { input: MonobankTokenSchema, output: z.object({ linked: z.number().int() }) },
   "bank:removeAccount": { input: z.number().int().positive(), output: ok },
+  /** Whether an account counts in the budget. */
+  "bank:setTracked": { input: SetAccountTrackedInputSchema, output: ok },
   /** One statement request per token now; null wait when it ran, else seconds until Monobank allows it. */
   "bank:syncNow": {
     input: none,
@@ -77,13 +98,24 @@ export const invokeContract = {
   "operations:list": { input: OperationListInputSchema, output: OperationPageSchema },
   /** A purchase paid in cash or outside the linked cards. */
   "operations:add": { input: AddOperationInputSchema, output: AddOperationResultSchema },
+  /** Buy a purchase that was being thought over, or let it go. */
+  "operations:decide": {
+    input: z.object({ id: z.number().int().positive(), decision: z.enum(["buy", "skip"]) }),
+    output: ok,
+  },
   /** A new category or kind; for bank operations the choice is remembered for the merchant. */
   "operations:update": { input: UpdateOperationInputSchema, output: UpdateOperationResultSchema },
   /** Only typed operations; the bank's come back on the next sync. */
   "operations:delete": { input: z.number().int().positive(), output: ok },
 
   /** null until a budget is set up. */
-  "analytics:report": { input: z.enum(ANALYTICS_PERIODS), output: AnalyticsSchema.nullable() },
+  "analytics:report": { input: AnalyticsRangeSchema, output: AnalyticsSchema.nullable() },
+  /** One category up close: operations, merchants, the last periods; null until a budget is set up. */
+  "analytics:category": { input: CategoryReportInputSchema, output: CategoryReportSchema.nullable() },
+  /** Limits per category for the period between paydays; they warn and leave the daily limit as is. */
+  "analytics:limits": { input: none, output: CategoryLimitsSchema },
+  /** null or 0 removes the limit. */
+  "analytics:setLimit": { input: SetCategoryLimitInputSchema, output: ok },
 
   /** Monthly bills and savings goals; null until a budget is set up. */
   "plans:get": { input: none, output: PlansSchema.nullable() },
@@ -97,6 +129,15 @@ export const invokeContract = {
   /** Link or unlink a jar, or put money aside towards the goal. */
   "plans:updateGoal": { input: UpdateGoalInputSchema, output: ok },
   "plans:deleteGoal": { input: z.number().int().positive(), output: ok },
+  /** Debts in the order to pay them off; null when there are none. */
+  "debts:plan": { input: z.enum(DEBT_STRATEGIES), output: DebtPlanSchema.nullable() },
+  "debts:setBalance": {
+    input: z.object({ id: z.number().int().positive(), balanceCents: z.number().int().min(0).max(100_000_000_00) }),
+    output: ok,
+  },
+  /** Credits and instalments seen in the card payments of the last month. */
+  "debts:find": { input: none, output: z.array(DebtCandidateSchema) },
+  "debts:add": { input: z.array(z.string().min(1)).min(1).max(50), output: z.object({ added: z.number().int() }) },
 
   "backup:state": { input: none, output: BackupStateSchema },
   /** A copy of the open database wherever the person saves it; false when the dialog is cancelled. */
@@ -116,6 +157,9 @@ export const eventContract = {
   "settings:changed": SettingsSchema,
   /** The data behind the budget changed; the renderer asks for a fresh summary. */
   "budget:changed": z.undefined(),
+  /** Something picked outside the page (the tray menu, a notification) for the page to do. */
+  "ui:command": z.enum(["addExpense", "operations", "today"]),
+  "update:changed": UpdateStateSchema,
 } as const;
 
 export type InvokeChannel = keyof typeof invokeContract;

@@ -49,4 +49,10 @@ linux:
   icon: resources/icons
   category: Office
   artifactName: ${productName}-${version}.${ext}
-publish: null
+# Releases of this repository carry the installer and latest.yml, which the installed app
+# checks for updates (electron-updater). `.github/workflows/release.yml` publishes them.
+publish:
+  provider: github
+  owner: narkotrxll
+  repo: tg-finance
+  releaseType: release

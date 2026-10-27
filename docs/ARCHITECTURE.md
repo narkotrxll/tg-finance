@@ -24,6 +24,7 @@ packages/core/src/            @bublik/core: imported as "@bublik/core/<path>.js"
 ├── db/
 │   ├── schema.ts             tables (drizzle-orm)
 │   ├── migrate.ts            CREATE TABLE + additive column migrations (run on every start)
+│   ├── reclassify.ts         once per classifier version: stored bank operations follow the new rules
 │   └── types.ts              DatabaseInstance, the drizzle database every service takes
 ├── engine/
 │   ├── finance.ts            pure math: payday calendar, DSTS, overdraft penalty, debt snowball
@@ -34,10 +35,11 @@ packages/core/src/            @bublik/core: imported as "@bublik/core/<path>.js"
 │   ├── bank_ledger.ts        linked accounts, imported operations, rules, transfer pairs, bills, salary
 │   ├── household.ts          family access: members, invite links
 │   ├── categories.ts         categories and kinds a person can set by hand (every app)
-│   ├── reports.ts            what Analytics and Plans show: period spending, bills, goals, jars
+│   ├── reports.ts            what Analytics and Plans show: any stretch, one category, limits, bills, goals
 │   └── types.ts
 ├── services/
-│   ├── monobank.ts           Monobank personal API, MCC → category, loan detection
+│   ├── monobank.ts           Monobank personal API, loan detection
+│   ├── merchant_categories.ts  merchant name and MCC → category (names matched at word start)
 │   ├── bank_classifier.ts    expense / refund / income / transfer / savings / cash
 │   ├── currency.ts           USD/EUR → UAH with Monobank's public rates
 │   └── monobank_sync.ts      Monobank sync: per-token rate limit, safe cursor, holds, webhook

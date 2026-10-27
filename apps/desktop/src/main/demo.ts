@@ -2,9 +2,11 @@
  * Made-up data for `npm run dev:demo` and screenshots: a household in the middle of a pay
  * period, with everyday spending back to the previous period. It lives in an in-memory database only.
  */
+import { eq } from "drizzle-orm";
 import type { DatabaseInstance } from "@bublik/core/db/types.js";
-import { transactions } from "@bublik/core/db/schema.js";
+import { monobankAccounts, transactions } from "@bublik/core/db/schema.js";
 import type { FinanceService } from "@bublik/core/engine/service.js";
+import { encryptSecret } from "@bublik/core/security/secrets.js";
 import type { Language } from "@shared/domain";
 
 export const DEMO_HOUSEHOLD = "demo";
@@ -47,6 +49,14 @@ const BILLS: {
     totalBalance: 7_500_00,
   },
   {
+    name: { uk: "Кредит на холодильник", ru: "Кредит на холодильник", en: "Fridge loan" },
+    amount: 2_100_00,
+    category: "debt",
+    dueDay: 15,
+    paid: true,
+    totalBalance: 23_100_00,
+  },
+  {
     name: { uk: "Кіно й музика", ru: "Кино и музыка", en: "Films and music" },
     amount: 349_00,
     category: "sub",
@@ -66,6 +76,37 @@ const GOALS: { name: Named; target: number; current: number }[] = [
     current: 21_000_00,
   },
   { name: { uk: "Ноутбук", ru: "Ноутбук", en: "Laptop" }, target: 35_000_00, current: 35_000_00 },
+];
+
+/** Linked cards: one in use on credit, so "own money" is less than the card shows; a dollar one not counted. */
+const CARDS: {
+  name: Named;
+  pan: string;
+  currency: number;
+  balance: number;
+  creditLimit?: number;
+  tracked?: boolean;
+}[] = [
+  {
+    name: { uk: "Чорна картка", ru: "Чёрная карта", en: "Black card" },
+    pan: "4242",
+    currency: 980,
+    balance: 18_640_00,
+  },
+  {
+    name: { uk: "Кредитна картка", ru: "Кредитная карта", en: "Credit card" },
+    pan: "7719",
+    currency: 980,
+    balance: 46_310_00,
+    creditLimit: 40_000_00,
+  },
+  {
+    name: { uk: "Доларовий рахунок", ru: "Долларовый счёт", en: "Dollar account" },
+    pan: "1111",
+    currency: 840,
+    balance: 420_00,
+    tracked: false,
+  },
 ];
 
 /** Everyday habits behind the history: every `every` days, shifted by `offset`. */
@@ -152,6 +193,48 @@ export async function seedDemo(
     if (bill.variable) await finance.bank.setObligationAmountMode(DEMO_HOUSEHOLD, created.id, "variable");
     if (bill.paid) await finance.bank.markObligationPaid(DEMO_HOUSEHOLD, created.id, now);
   }
+  // Cards as the Monobank sync leaves them, balances refreshed a few minutes ago
+  for (const [index, card] of CARDS.entries()) {
+    await db.insert(monobankAccounts).values({
+      userId: DEMO_HOUSEHOLD,
+      memberId: DEMO_HOUSEHOLD,
+      token: encryptSecret("demo"),
+      accountName: card.name[language],
+      accountId: `demo-${index}`,
+      maskedPan: `537541******${card.pan}`,
+      currencyCode: card.currency,
+      accountType: index === 1 ? "white" : "black",
+      isTracked: card.tracked ?? true,
+      balance: card.balance,
+      creditLimit: card.creditLimit ?? 0,
+      lastSyncTime: Math.floor(now.getTime() / 1000) - 240,
+      balanceUpdatedAt: Math.floor(now.getTime() / 1000) - 240,
+    });
+  }
+  // Last month's salary came to the card, so the budget knows the employer and the day
+  const lastSalary = new Date(payday);
+  lastSalary.setMonth(lastSalary.getMonth() - 1);
+  lastSalary.setHours(10, 5, 0, 0);
+  const employer = language === "en" ? "Svitanok LLC" : "ТОВ «Світанок»";
+  await db.insert(transactions).values({
+    userId: DEMO_HOUSEHOLD,
+    memberId: DEMO_HOUSEHOLD,
+    amount: 48_000_00,
+    itemName: employer,
+    counterName: employer,
+    category: "income",
+    status: "approved_spent",
+    kind: "income",
+    direction: "in",
+    isSalary: true,
+    source: "monobank",
+    cardLabel: `${CARDS[0]!.name[language]} ••${CARDS[0]!.pan}`,
+    createdAt: lastSalary,
+  });
+  // Limits on a few categories, so the Today card and Analytics show them
+  await finance.setCategoryLimit(DEMO_HOUSEHOLD, "groceries", 14_000_00);
+  await finance.setCategoryLimit(DEMO_HOUSEHOLD, "fun_food", 5_000_00);
+  await finance.setCategoryLimit(DEMO_HOUSEHOLD, "subscriptions", 600_00);
   for (const goal of GOALS) {
     await finance.createGoal({
       userId: DEMO_HOUSEHOLD,
@@ -182,6 +265,8 @@ export async function seedDemo(
     { daysAgo: 2, hour: 18, amount: 386_40, title: titles["pharmacy"]!, category: "health" },
     { daysAgo: 3, hour: 21, amount: 520_00, title: titles["cinema"]!, category: "entertainment", card: true },
     { daysAgo: 4, hour: 17, amount: 863_20, title: titles["market"]!, category: "groceries", card: true },
+    // An instalment Monobank takes from the card; "Find credits" in Plans offers to add it as a debt.
+    { daysAgo: 3, hour: 7, amount: 899_00, title: "Оплата частинами", category: "general", card: true },
   ];
   const insert = async (item: Item & { kind?: "transfer" }, createdAt: Date) => {
     await db.insert(transactions).values({
@@ -238,4 +323,16 @@ export async function seedDemo(
     category: "electronics",
   });
   await finance.cancelTransactionAndSave(impulse.id);
+  // And one still being thought over, shown on Today with its buttons
+  const sneakers = { uk: "Кросівки", ru: "Кроссовки", en: "Trainers" }[language];
+  const thinking = await finance.createPendingTransaction({
+    userId: DEMO_HOUSEHOLD,
+    amountCents: 3_200_00,
+    itemName: sneakers,
+    category: "clothes",
+  });
+  await db
+    .update(transactions)
+    .set({ createdAt: new Date(now.getTime() - 6 * 60_000) })
+    .where(eq(transactions.id, thinking.id));
 }

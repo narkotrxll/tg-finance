@@ -324,6 +324,8 @@ export interface TranslationDictionary {
   category_home: string;
   category_housing_utilities: string;
   category_subscriptions: string;
+  category_pets: string;
+  category_shopping: string;
   category_general: string;
   category_saved: string;
   chart_other: string;
@@ -392,6 +394,8 @@ export interface TranslationDictionary {
   bank_notify_savings_in: string;
   bank_notify_obligation: string;
   bank_notify_remaining: string;
+  bank_notify_category_limit: string;
+  bank_notify_category_over: string;
   bank_notify_over_limit: string;
   mono_catchup_summary: string;
   btn_back: string;

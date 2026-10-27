@@ -6,11 +6,19 @@ import {
   CircleAlert,
   CreditCard,
   Flame,
+  Gauge,
   Gem,
+  Hourglass,
+  PiggyBank,
   Plus,
   Wallet,
 } from "@lucide/vue";
-import { computed, onMounted } from "vue";
+import { HoverCardContent, HoverCardPortal, HoverCardRoot, HoverCardTrigger } from "reka-ui";
+import { computed, onMounted, onUnmounted, ref } from "vue";
+import type { PendingPurchase } from "@shared/domain";
+import { errorCode } from "../api";
+import { errorText } from "../i18n";
+import CategoryLimitsDialog from "../components/CategoryLimitsDialog.vue";
 import LimitRing from "../components/LimitRing.vue";
 import PageHeader from "../components/PageHeader.vue";
 import ProgressBar from "../components/ProgressBar.vue";
@@ -19,6 +27,7 @@ import StatCard from "../components/StatCard.vue";
 import { useAnimatedNumber } from "../composables/useAnimatedNumber";
 import { categoryVisual, TONE_CLASSES } from "../lib/categories";
 import { formatAgo, formatDayMonth, formatLongDate, formatMoney, formatOperationTime } from "../lib/format";
+import { useAnalyticsStore } from "../stores/analytics";
 import { useAppStore } from "../stores/app";
 import { useBankStore } from "../stores/bank";
 import { useBudgetStore } from "../stores/budget";
@@ -33,7 +42,16 @@ const settings = useSettingsStore();
 const bank = useBankStore();
 const app = useAppStore();
 const operations = useOperationsStore();
-onMounted(() => void budget.refresh());
+const analytics = useAnalyticsStore();
+onMounted(() => {
+  void budget.refresh();
+  void analytics.refreshLimits().catch(() => {});
+});
+/** Categories with a limit, the closest to it first. */
+const limited = computed(() =>
+  analytics.limits.filter((l) => l.limit).sort((a, b) => b.spent / b.limit! - a.spent / a.limit!)
+);
+const limitsOpen = ref(false);
 
 const s = computed(() => budget.summary);
 const lang = computed(() => settings.language);
@@ -43,9 +61,26 @@ const remaining = computed(() => s.value?.today.remaining ?? 0);
 const animatedRemaining = useAnimatedNumber(computed(() => Math.abs(remaining.value)));
 const overspent = computed(() => remaining.value < 0);
 /** Without linked cards the limit comes from the stated income; Monobank makes it follow the real balance. */
-const offerMonobank = computed(
-  () => !s.value?.bank && bank.state.accounts.length === 0 && !bank.state.managedByBot && !app.info?.demo
-);
+const offerMonobank = computed(() => !s.value?.bank && bank.state.accounts.length === 0 && !app.info?.demo);
+// Purchases put off to think over: minutes left until it is time to decide.
+const now = ref(Date.now());
+const clock = setInterval(() => (now.value = Date.now()), 30_000);
+onUnmounted(() => clearInterval(clock));
+const minutesLeft = (p: PendingPurchase) => Math.ceil((new Date(p.decideAt).getTime() - now.value) / 60_000);
+const deciding = ref<number | null>(null);
+const pendingError = ref<string | null>(null);
+async function decide(p: PendingPurchase, decision: "buy" | "skip"): Promise<void> {
+  deciding.value = p.id;
+  pendingError.value = null;
+  try {
+    await operations.decide(p.id, decision);
+  } catch (failure) {
+    pendingError.value = errorText(errorCode(failure), failure instanceof Error ? failure.message : undefined);
+  } finally {
+    deciding.value = null;
+  }
+}
+
 const staleSince = computed(() => {
   const updatedAt = s.value?.bank?.updatedAt;
   return updatedAt && Date.now() - new Date(updatedAt).getTime() >= STALE_DATA_MS ? updatedAt : null;
@@ -140,12 +175,93 @@ const staleSince = computed(() => {
             <ProgressBar :value="s.week.spent" :max="s.week.limit" />
           </StatCard>
 
-          <StatCard v-if="s.bank" :label="$t('today.onCards')" :icon="CreditCard" :stagger="3">
-            <div class="tabular text-[22px] font-semibold tracking-[-0.02em]">{{ money(s.bank.onCards, true) }}</div>
-            <div class="mt-1 text-[12.5px] text-text-faint">
-              {{ $t("today.reserved", { amount: money(s.bank.reservedBills, true) }) }}
-            </div>
-          </StatCard>
+          <!-- Own money on the cards; pointing at it lists every account behind the number -->
+          <HoverCardRoot v-if="s.bank" :open-delay="200" :close-delay="120">
+            <HoverCardTrigger as-child>
+              <StatCard :label="$t('today.onCards')" :icon="CreditCard" :stagger="3">
+                <div
+                  class="tabular text-[22px] font-semibold tracking-[-0.02em]"
+                  :class="s.bank.onCards < 0 ? 'text-danger' : ''"
+                >
+                  {{ money(s.bank.onCards, true) }}
+                </div>
+                <RouterLink
+                  to="/plans"
+                  class="mt-1 inline-block text-[12.5px] text-text-faint underline-offset-2 transition-colors hover:text-text hover:underline"
+                >
+                  {{ $t("today.reserved", { amount: money(s.bank.reservedBills, true) }) }}
+                </RouterLink>
+              </StatCard>
+            </HoverCardTrigger>
+            <HoverCardPortal>
+              <HoverCardContent
+                side="left"
+                align="start"
+                :side-offset="10"
+                :collision-padding="16"
+                class="popover-content z-50 flex max-h-(--reka-hover-card-content-available-height) w-[320px] flex-col rounded-xl border border-line bg-surface p-1.5 text-center shadow-xl outline-none"
+              >
+                <div class="px-3 pt-2 pb-1.5 text-[11.5px] font-semibold tracking-wide text-text-faint uppercase">
+                  {{ $t("bank.allAccounts") }}
+                </div>
+                <ul class="min-h-0 overflow-y-auto">
+                  <li
+                    v-for="account in bank.state.accounts"
+                    :key="account.id"
+                    class="border-t border-line px-3 py-2.5 first:border-t-0"
+                    :class="account.isTracked && !account.isJar ? '' : 'opacity-60'"
+                  >
+                    <div class="flex items-center justify-center gap-1.5 text-[12.5px] text-text-muted">
+                      <component :is="account.isJar ? PiggyBank : CreditCard" class="size-3.5" aria-hidden="true" />
+                      <span class="truncate">{{ account.name }}</span>
+                      <span v-if="account.last4" class="tabular text-text-faint">••{{ account.last4 }}</span>
+                    </div>
+                    <div
+                      class="tabular mt-0.5 text-[15px] font-semibold"
+                      :class="account.balance !== null && account.balance < 0 ? 'text-danger' : ''"
+                    >
+                      {{ account.balance === null ? "—" : formatMoney(account.balance, account.currency, lang, true) }}
+                    </div>
+                    <div
+                      v-if="account.creditLimit > 0 && account.balance !== null"
+                      class="tabular text-[11.5px] text-text-faint"
+                    >
+                      {{
+                        $t("bank.onCard", {
+                          amount: formatMoney(account.balance + account.creditLimit, account.currency, lang, true),
+                        })
+                      }}
+                      ·
+                      {{
+                        $t("bank.creditLimit", {
+                          amount: formatMoney(account.creditLimit, account.currency, lang, true),
+                        })
+                      }}
+                    </div>
+                    <div v-else-if="account.isJar || !account.isTracked" class="text-[11.5px] text-text-faint">
+                      {{ account.isJar ? $t("bank.jar") : $t("bank.notTracked") }}
+                    </div>
+                  </li>
+                </ul>
+                <div
+                  v-if="s.bank.creditLimit > 0"
+                  class="tabular mx-1.5 mt-1 rounded-lg bg-surface-2 px-3 py-2.5 text-[12px] text-text-muted"
+                >
+                  <div>{{ $t("bank.totalOnCards") }}: {{ money(s.bank.onCardsTotal, true) }}</div>
+                  <div>{{ $t("bank.totalCredit") }}: −{{ money(s.bank.creditLimit, true) }}</div>
+                  <div class="mt-1 text-[13px] font-semibold text-text">
+                    {{ $t("bank.totalOwn") }}: {{ money(s.bank.onCards, true) }}
+                  </div>
+                </div>
+                <RouterLink
+                  to="/cards"
+                  class="mt-1.5 flex h-8 items-center justify-center rounded-lg text-[12.5px] font-medium text-accent-text transition-colors hover:bg-surface-2"
+                >
+                  {{ $t("bank.openCards") }}
+                </RouterLink>
+              </HoverCardContent>
+            </HoverCardPortal>
+          </HoverCardRoot>
           <StatCard v-else :label="$t('today.period')" :icon="Wallet" :stagger="3">
             <div
               class="tabular text-[22px] font-semibold tracking-[-0.02em]"
@@ -188,9 +304,109 @@ const staleSince = computed(() => {
         />
       </button>
 
+      <!-- Limits by category, for the period between paydays -->
+      <section
+        v-if="limited.length > 0"
+        class="rise-in mt-4 rounded-2xl border border-line bg-surface pb-2"
+        style="--stagger: 5"
+      >
+        <div class="flex items-center justify-between px-5 pt-4 pb-2">
+          <h2 class="flex items-center gap-2 text-[12.5px] font-semibold tracking-wide text-text-faint uppercase">
+            <Gauge class="size-4" aria-hidden="true" />
+            {{ $t("limits.title") }}
+          </h2>
+          <button
+            type="button"
+            class="text-[12.5px] font-medium text-text-muted transition-colors hover:text-text"
+            @click="limitsOpen = true"
+          >
+            {{ $t("limits.edit") }}
+          </button>
+        </div>
+        <ul class="grid grid-cols-2 gap-x-6 px-5">
+          <li v-for="l in limited" :key="l.category">
+            <RouterLink :to="`/analytics/${l.category}`" class="group block py-2">
+              <div class="flex items-baseline gap-2 text-[13px]">
+                <component
+                  :is="categoryVisual(l.category).icon"
+                  class="size-3.5 shrink-0 self-center text-text-faint"
+                  aria-hidden="true"
+                />
+                <span class="min-w-0 flex-1 truncate font-medium group-hover:underline">{{ l.title }}</span>
+                <span
+                  class="tabular shrink-0"
+                  :class="l.spent > l.limit! ? 'font-semibold text-danger' : 'text-text-muted'"
+                >
+                  {{ money(l.spent, true) }} / {{ money(l.limit!, true) }}
+                </span>
+              </div>
+              <ProgressBar class="mt-1.5" :value="l.spent" :max="l.limit!" />
+            </RouterLink>
+          </li>
+        </ul>
+      </section>
+      <button
+        v-else-if="analytics.limitsLoaded"
+        type="button"
+        class="rise-in mt-4 flex w-full items-center gap-3 rounded-2xl border border-dashed border-line px-5 py-3.5 text-left text-[13px] text-text-muted transition-colors hover:border-line-strong hover:text-text"
+        style="--stagger: 5"
+        @click="limitsOpen = true"
+      >
+        <Gauge class="size-4 shrink-0" aria-hidden="true" />
+        {{ $t("limits.offer") }}
+      </button>
+
       <p v-if="staleSince" class="mt-3 text-[12.5px] text-warning">
         {{ $t("today.staleData", { time: formatAgo(staleSince, lang) }) }}
       </p>
+
+      <!-- Purchases put off to think over -->
+      <section
+        v-if="s.pending.length > 0"
+        class="rise-in mt-4 rounded-2xl border border-warning/30 bg-surface"
+        style="--stagger: 5"
+      >
+        <div class="px-5 pt-4 pb-2">
+          <h2 class="text-[12.5px] font-semibold tracking-wide text-text-faint uppercase">
+            {{ $t("today.pendingTitle") }}
+          </h2>
+          <p class="mt-0.5 text-[12px] text-text-faint">{{ $t("today.pendingHint") }}</p>
+        </div>
+        <p v-if="pendingError" class="px-5 pb-2 text-[12.5px] text-danger" role="alert">{{ pendingError }}</p>
+        <ul>
+          <li v-for="p in s.pending" :key="p.id" class="flex items-center gap-3 border-t border-line px-5 py-3">
+            <div class="grid size-9 shrink-0 place-items-center rounded-xl bg-warning-soft text-warning">
+              <Hourglass class="size-4.5" aria-hidden="true" />
+            </div>
+            <div class="min-w-0 flex-1">
+              <div class="truncate text-[13.5px] font-medium">{{ p.title }}</div>
+              <div class="truncate text-[12px] text-text-faint">
+                {{ p.categoryTitle }} ·
+                <span :class="minutesLeft(p) <= 0 ? 'font-medium text-warning' : ''">
+                  {{ minutesLeft(p) > 0 ? $t("today.pendingIn", { n: minutesLeft(p) }) : $t("today.pendingNow") }}
+                </span>
+              </div>
+            </div>
+            <div class="tabular shrink-0 text-[13.5px] font-semibold">{{ money(p.amount, true) }}</div>
+            <button
+              type="button"
+              :disabled="deciding === p.id"
+              class="inline-flex h-8 shrink-0 items-center rounded-lg border border-line px-3 text-[12.5px] font-medium text-text-muted transition-colors hover:border-success/40 hover:bg-success-soft hover:text-success disabled:opacity-45"
+              @click="decide(p, 'skip')"
+            >
+              {{ $t("today.pendingSkip") }}
+            </button>
+            <button
+              type="button"
+              :disabled="deciding === p.id"
+              class="inline-flex h-8 shrink-0 items-center rounded-lg border border-line px-3 text-[12.5px] font-medium text-text transition-colors hover:bg-surface-2 disabled:opacity-45"
+              @click="decide(p, 'buy')"
+            >
+              {{ $t("today.pendingBuy") }}
+            </button>
+          </li>
+        </ul>
+      </section>
 
       <!-- Latest operations -->
       <section class="rise-in mt-4 rounded-2xl border border-line bg-surface" style="--stagger: 5">
@@ -236,5 +452,6 @@ const staleSince = computed(() => {
         </ul>
       </section>
     </template>
+    <CategoryLimitsDialog v-model:open="limitsOpen" />
   </div>
 </template>

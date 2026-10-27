@@ -14,6 +14,7 @@ import {
   createObligationPickerForTx,
   formatBankNotification,
 } from "../bank_notifications.js";
+import { categoryLimitState } from "@bublik/core/engine/reports.js";
 import { SupportedLanguage, t } from "@bublik/core/i18n/translations.js";
 import { showIncomeOverview } from "./views/status.js";
 
@@ -32,6 +33,8 @@ async function refreshMessage(ctx: Context, financeService: FinanceService, tx: 
     memberName: payerName,
     telemetry,
     obligationName: tx.obligationId ? obligations.find((o) => o.id === tx.obligationId)?.name : null,
+    categoryLimit:
+      spending && !tx.obligationId ? await categoryLimitState(financeService, tx.userId, tx.category) : null,
   });
   try {
     await ctx.editMessageText(text, {
