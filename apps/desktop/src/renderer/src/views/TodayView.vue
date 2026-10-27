@@ -8,12 +8,16 @@ import {
   Flame,
   Gauge,
   Gem,
+  Hourglass,
   PiggyBank,
   Plus,
   Wallet,
 } from "@lucide/vue";
 import { HoverCardContent, HoverCardPortal, HoverCardRoot, HoverCardTrigger } from "reka-ui";
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted, onUnmounted, ref } from "vue";
+import type { PendingPurchase } from "@shared/domain";
+import { errorCode } from "../api";
+import { errorText } from "../i18n";
 import CategoryLimitsDialog from "../components/CategoryLimitsDialog.vue";
 import LimitRing from "../components/LimitRing.vue";
 import PageHeader from "../components/PageHeader.vue";
@@ -58,6 +62,25 @@ const animatedRemaining = useAnimatedNumber(computed(() => Math.abs(remaining.va
 const overspent = computed(() => remaining.value < 0);
 /** Without linked cards the limit comes from the stated income; Monobank makes it follow the real balance. */
 const offerMonobank = computed(() => !s.value?.bank && bank.state.accounts.length === 0 && !app.info?.demo);
+// Purchases put off to think over: minutes left until it is time to decide.
+const now = ref(Date.now());
+const clock = setInterval(() => (now.value = Date.now()), 30_000);
+onUnmounted(() => clearInterval(clock));
+const minutesLeft = (p: PendingPurchase) => Math.ceil((new Date(p.decideAt).getTime() - now.value) / 60_000);
+const deciding = ref<number | null>(null);
+const pendingError = ref<string | null>(null);
+async function decide(p: PendingPurchase, decision: "buy" | "skip"): Promise<void> {
+  deciding.value = p.id;
+  pendingError.value = null;
+  try {
+    await operations.decide(p.id, decision);
+  } catch (failure) {
+    pendingError.value = errorText(errorCode(failure), failure instanceof Error ? failure.message : undefined);
+  } finally {
+    deciding.value = null;
+  }
+}
+
 const staleSince = computed(() => {
   const updatedAt = s.value?.bank?.updatedAt;
   return updatedAt && Date.now() - new Date(updatedAt).getTime() >= STALE_DATA_MS ? updatedAt : null;
@@ -336,6 +359,54 @@ const staleSince = computed(() => {
       <p v-if="staleSince" class="mt-3 text-[12.5px] text-warning">
         {{ $t("today.staleData", { time: formatAgo(staleSince, lang) }) }}
       </p>
+
+      <!-- Purchases put off to think over -->
+      <section
+        v-if="s.pending.length > 0"
+        class="rise-in mt-4 rounded-2xl border border-warning/30 bg-surface"
+        style="--stagger: 5"
+      >
+        <div class="px-5 pt-4 pb-2">
+          <h2 class="text-[12.5px] font-semibold tracking-wide text-text-faint uppercase">
+            {{ $t("today.pendingTitle") }}
+          </h2>
+          <p class="mt-0.5 text-[12px] text-text-faint">{{ $t("today.pendingHint") }}</p>
+        </div>
+        <p v-if="pendingError" class="px-5 pb-2 text-[12.5px] text-danger" role="alert">{{ pendingError }}</p>
+        <ul>
+          <li v-for="p in s.pending" :key="p.id" class="flex items-center gap-3 border-t border-line px-5 py-3">
+            <div class="grid size-9 shrink-0 place-items-center rounded-xl bg-warning-soft text-warning">
+              <Hourglass class="size-4.5" aria-hidden="true" />
+            </div>
+            <div class="min-w-0 flex-1">
+              <div class="truncate text-[13.5px] font-medium">{{ p.title }}</div>
+              <div class="truncate text-[12px] text-text-faint">
+                {{ p.categoryTitle }} ·
+                <span :class="minutesLeft(p) <= 0 ? 'font-medium text-warning' : ''">
+                  {{ minutesLeft(p) > 0 ? $t("today.pendingIn", { n: minutesLeft(p) }) : $t("today.pendingNow") }}
+                </span>
+              </div>
+            </div>
+            <div class="tabular shrink-0 text-[13.5px] font-semibold">{{ money(p.amount, true) }}</div>
+            <button
+              type="button"
+              :disabled="deciding === p.id"
+              class="inline-flex h-8 shrink-0 items-center rounded-lg border border-line px-3 text-[12.5px] font-medium text-text-muted transition-colors hover:border-success/40 hover:bg-success-soft hover:text-success disabled:opacity-45"
+              @click="decide(p, 'skip')"
+            >
+              {{ $t("today.pendingSkip") }}
+            </button>
+            <button
+              type="button"
+              :disabled="deciding === p.id"
+              class="inline-flex h-8 shrink-0 items-center rounded-lg border border-line px-3 text-[12.5px] font-medium text-text transition-colors hover:bg-surface-2 disabled:opacity-45"
+              @click="decide(p, 'buy')"
+            >
+              {{ $t("today.pendingBuy") }}
+            </button>
+          </li>
+        </ul>
+      </section>
 
       <!-- Latest operations -->
       <section class="rise-in mt-4 rounded-2xl border border-line bg-surface" style="--stagger: 5">

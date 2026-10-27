@@ -71,7 +71,7 @@ const modeText = computed(() => {
 });
 
 /** An on/off setting, saved as soon as it is switched. */
-const toggle = (key: "notifySpending" | "notifyIncome" | "launchAtLogin" | "keepInTray") =>
+const toggle = (key: "notifySpending" | "notifyIncome" | "launchAtLogin" | "keepInTray" | "impulseCheck") =>
   computed({
     get: () => settings.settings[key],
     set: (value: boolean) => void settings.update({ [key]: value }),
@@ -80,6 +80,7 @@ const notifySpending = toggle("notifySpending");
 const notifyIncome = toggle("notifyIncome");
 const launchAtLogin = toggle("launchAtLogin");
 const keepInTray = toggle("keepInTray");
+const impulseCheck = toggle("impulseCheck");
 // The system starts the app at login on Windows and macOS.
 const canLaunchAtLogin = computed(() => app.info?.platform === "win32" || app.info?.platform === "darwin");
 
@@ -236,6 +237,11 @@ async function changeDatabase(action: () => Promise<unknown>): Promise<void> {
           </dd>
         </div>
       </dl>
+      <SettingToggle
+        v-model="impulseCheck"
+        :label="$t('settings.impulseCheck')"
+        :hint="$t('settings.impulseCheckHint')"
+      />
     </section>
     <BudgetDialog v-model:open="budgetOpen" :current="budget" @saved="refreshBudget" />
 

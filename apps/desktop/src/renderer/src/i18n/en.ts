@@ -18,6 +18,12 @@ export const en = {
     settings: "Settings",
   },
   today: {
+    pendingTitle: "Thinking it over",
+    pendingHint: "Purchases over today's limit you put off. Decide when the time is up.",
+    pendingIn: "decide in {n} min",
+    pendingNow: "time to decide",
+    pendingBuy: "Buy",
+    pendingSkip: "Don't buy",
     title: "Today",
     canSpend: "You can spend today",
     overspent: "Over today's limit",
@@ -103,6 +109,13 @@ export const en = {
     duplicateTitle: "This looks recorded already",
     duplicateText: "A card payment of the same amount came in {time}: “{title}”. Record it again?",
     duplicateConfirm: "Yes, it is another purchase",
+    impulseTitle: "That is more than is left for today",
+    impulseText:
+      "{remaining} is left for today, so this goes {over} over. Bought now, the next {days} days get {newDaily} a day instead, {cut} less.",
+    impulseBuy: "Buy anyway",
+    impulseWait: "Think for 15 minutes",
+    impulseSkip: "Don't buy",
+    impulseSkipped: "Kept {amount}: it adds to Kept from impulses.",
     kind: "What it is",
     kinds: { expense: "Expense", income: "Income", transfer: "Transfer between us", savings: "Savings" },
     alsoChanged:
@@ -390,6 +403,9 @@ export const en = {
     launchAtLoginHint: "Bublik starts in the tray and updates the cards right away.",
     keepInTray: "Keep running in the tray when closed",
     keepInTrayHint: "Cards keep updating and notifications keep coming. Quit from the tray icon's menu.",
+    impulseCheck: "Ask before a purchase over today's limit",
+    impulseCheckHint:
+      "A purchase typed in that is more than what is left for today shows what it does to the days until payday, and lets you think it over for 15 minutes.",
     updateCheck: "Check for updates",
     updateChecking: "Looking for a new version…",
     updateUpToDate: "This is the latest version",

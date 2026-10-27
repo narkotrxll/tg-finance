@@ -15,6 +15,12 @@ export const uk: Messages = {
     settings: "Налаштування",
   },
   today: {
+    pendingTitle: "Обмірковуєте",
+    pendingHint: "Покупки понад ліміт на сьогодні, які ви відклали. Вирішіть, коли мине час.",
+    pendingIn: "вирішити за {n} хв",
+    pendingNow: "час вирішити",
+    pendingBuy: "Купити",
+    pendingSkip: "Не купувати",
     title: "Сьогодні",
     canSpend: "Можна витратити сьогодні",
     overspent: "Понад денний ліміт",
@@ -99,6 +105,13 @@ export const uk: Messages = {
     duplicateTitle: "Схоже, це вже записано",
     duplicateText: "З картки {time} списано стільки ж: «{title}». Записати ще раз?",
     duplicateConfirm: "Так, це інша покупка",
+    impulseTitle: "Це більше, ніж залишилося на сьогодні",
+    impulseText:
+      "На сьогодні залишилося {remaining}, покупка виходить за нього на {over}. Якщо купити, наступні {days} дн. буде {newDaily} на день, на {cut} менше.",
+    impulseBuy: "Усе одно купити",
+    impulseWait: "Подумати 15 хвилин",
+    impulseSkip: "Не купувати",
+    impulseSkipped: "Зберегли {amount}: сума додасться до «Збережено від імпульсів».",
     kind: "Що це",
     kinds: { expense: "Витрата", income: "Дохід", transfer: "Переказ між своїми", savings: "Заощадження" },
     alsoChanged:
@@ -386,6 +399,9 @@ export const uk: Messages = {
     launchAtLoginHint: "Бублик стартує згорнутим у трей і одразу оновлює картки.",
     keepInTray: "Згортати в трей під час закриття",
     keepInTrayHint: "Картки й далі оновлюються, а сповіщення приходять. Вийти можна з меню значка в треї.",
+    impulseCheck: "Питати перед покупкою понад ліміт на сьогодні",
+    impulseCheckHint:
+      "Якщо вписана покупка більша, ніж залишилося на сьогодні, програма покаже, як вона позначиться на днях до зарплати, і запропонує подумати 15 хвилин.",
     updateCheck: "Перевірити оновлення",
     updateChecking: "Шукаю нову версію…",
     updateUpToDate: "Встановлено останню версію",

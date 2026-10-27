@@ -17,6 +17,9 @@ export interface MainTexts {
   inTrayBody: string;
   updateReady: (version: string) => string;
   updateReadyBody: string;
+  /** The reminder when the time to think a purchase over is up. */
+  stillWant: (title: string, amount: string) => string;
+  stillWantBody: string;
 }
 
 const plural = (n: number, forms: [string, string, string]) => {
@@ -43,6 +46,8 @@ export const MAIN_TEXTS: Record<Language, MainTexts> = {
     inTrayBody: "Картки й далі оновлюються. Вийти можна з меню значка в треї.",
     updateReady: (version) => `Бублик ${version} завантажено`,
     updateReadyBody: "Нова версія встановиться, коли ви закриєте програму. Або перезапустіть її в налаштуваннях.",
+    stillWant: (title, amount) => `Досі хочете ${title} за ${amount}?`,
+    stillWantBody: "15 хвилин минуло. Вирішіть у «Сьогодні»: купити чи відмовитися.",
   },
   ru: {
     appName: "Бублик",
@@ -59,6 +64,8 @@ export const MAIN_TEXTS: Record<Language, MainTexts> = {
     inTrayBody: "Карты продолжают обновляться. Выйти можно из меню значка в трее.",
     updateReady: (version) => `Бублик ${version} скачан`,
     updateReadyBody: "Новая версия установится, когда вы закроете программу. Или перезапустите её в настройках.",
+    stillWant: (title, amount) => `Всё ещё хотите ${title} за ${amount}?`,
+    stillWantBody: "15 минут прошло. Решите в «Сегодня»: купить или отказаться.",
   },
   en: {
     appName: "Bublik",
@@ -75,5 +82,7 @@ export const MAIN_TEXTS: Record<Language, MainTexts> = {
     inTrayBody: "Cards keep updating. Quit from the tray icon's menu.",
     updateReady: (version) => `Bublik ${version} is downloaded`,
     updateReadyBody: "The new version installs when you quit the app, or restart it from Settings.",
+    stillWant: (title, amount) => `Still want ${title} for ${amount}?`,
+    stillWantBody: "15 minutes are up. Decide on Today: buy it or let it go.",
   },
 };
