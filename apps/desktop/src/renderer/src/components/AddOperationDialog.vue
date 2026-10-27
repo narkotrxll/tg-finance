@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { CircleCheck, Hourglass, TriangleAlert } from "@lucide/vue";
 import { computed, nextTick, ref, watch } from "vue";
+import { useI18n } from "vue-i18n";
 import type { ImpulseCheck, ImpulseDecision, Operation } from "@shared/domain";
 import { errorCode } from "../api";
 import { errorText } from "../i18n";
@@ -11,11 +12,19 @@ import { useOperationsStore } from "../stores/operations";
 import { useSettingsStore } from "../stores/settings";
 import AppDialog from "./AppDialog.vue";
 import CategoryPicker from "./CategoryPicker.vue";
+import UiSegmented from "./UiSegmented.vue";
 
+const { t } = useI18n();
 const operations = useOperationsStore();
 const budget = useBudgetStore();
 const settings = useSettingsStore();
 
+/** Money received outside the cards instead of a purchase. */
+const kind = ref<"expense" | "income">("expense");
+const kinds = computed(() =>
+  (["expense", "income"] as const).map((value) => ({ value, label: t(`operations.addKinds.${value}`) }))
+);
+const income = computed(() => kind.value === "income");
 const amount = ref("");
 const title = ref("");
 const category = ref("general");
@@ -38,6 +47,7 @@ watch(
   () => operations.addOpen,
   async (open) => {
     if (!open) return;
+    kind.value = "expense";
     amount.value = "";
     title.value = "";
     category.value = "general";
@@ -51,7 +61,7 @@ watch(
   }
 );
 // Changing the amount or name makes it a new question.
-watch([amount, title], () => {
+watch([amount, title, kind], () => {
   duplicate.value = null;
   check.value = null;
 });
@@ -66,6 +76,7 @@ async function save(force = false, impulse?: ImpulseDecision): Promise<void> {
       amountCents: cents,
       title: title.value,
       category: category.value,
+      income: income.value,
       // Once past the duplicate question, it stays answered for the impulse one.
       force: force || duplicate.value !== null,
       impulse,
@@ -94,12 +105,19 @@ async function save(force = false, impulse?: ImpulseDecision): Promise<void> {
 <template>
   <AppDialog
     v-model:open="operations.addOpen"
-    :title="$t('operations.addTitle')"
-    :description="$t('operations.addHint')"
+    :title="income ? $t('operations.addIncomeTitle') : $t('operations.addTitle')"
+    :description="
+      income
+        ? budget.summary?.mode === 'balance'
+          ? $t('operations.incomeHintBalance')
+          : $t('operations.incomeHintIncome')
+        : $t('operations.addHint')
+    "
     :close-label="$t('operations.close')"
     :width="520"
   >
     <form class="mt-5" @submit.prevent="save()">
+      <UiSegmented v-model="kind" :options="kinds" :label="$t('operations.addTitle')" class="mb-4" />
       <div class="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-3">
         <label class="block text-[13px] font-medium">
           {{ $t("operations.amount") }}
@@ -121,25 +139,27 @@ async function save(force = false, impulse?: ImpulseDecision): Promise<void> {
           </div>
         </label>
         <label class="block text-[13px] font-medium">
-          {{ $t("operations.name") }}
+          {{ income ? $t("operations.incomeFrom") : $t("operations.name") }}
           <input
             v-model="title"
             type="text"
             maxlength="100"
             autocomplete="off"
-            :placeholder="$t('operations.namePlaceholder')"
+            :placeholder="income ? $t('operations.incomePlaceholder') : $t('operations.namePlaceholder')"
             class="mt-1.5 h-10 w-full rounded-lg border border-line bg-bg-subtle px-3 text-[13.5px] transition-colors outline-none placeholder:text-text-faint focus:border-accent"
           />
         </label>
       </div>
 
-      <div class="mt-5 text-[13px] font-medium">{{ $t("operations.category") }}</div>
-      <CategoryPicker
-        v-model="category"
-        class="mt-2"
-        :categories="operations.categories"
-        :label="$t('operations.category')"
-      />
+      <template v-if="!income">
+        <div class="mt-5 text-[13px] font-medium">{{ $t("operations.category") }}</div>
+        <CategoryPicker
+          v-model="category"
+          class="mt-2"
+          :categories="operations.categories"
+          :label="$t('operations.category')"
+        />
+      </template>
 
       <Transition name="fade">
         <div
@@ -259,7 +279,7 @@ async function save(force = false, impulse?: ImpulseDecision): Promise<void> {
           :disabled="!canSave"
           class="inline-flex h-9 items-center rounded-lg bg-accent px-5 text-[13px] font-semibold text-on-accent transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-45"
         >
-          {{ $t("operations.save") }}
+          {{ income ? $t("operations.addIncome") : $t("operations.save") }}
         </button>
       </div>
     </form>

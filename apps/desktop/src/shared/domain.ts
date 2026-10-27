@@ -284,6 +284,8 @@ export const AddOperationInputSchema = z
     amountCents: z.number().int().positive().max(100_000_000_00),
     title: z.string().trim().min(1).max(100),
     category: z.string().max(40),
+    /** Money received outside the cards instead of a purchase; the category is then ignored. */
+    income: z.boolean().default(false),
     /** Record it even though a card payment with the same amount was just made. */
     force: z.boolean().default(false),
     /** What to do with a purchase over today's limit, once the person has seen the check. */

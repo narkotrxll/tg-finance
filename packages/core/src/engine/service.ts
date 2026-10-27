@@ -395,6 +395,7 @@ export class FinanceService {
         const earlySalary = recentTransactions.some(
           (t) =>
             t.kind === "income" &&
+            t.source === "monobank" &&
             t.direction === "in" &&
             t.amount >= bigIncomeThreshold &&
             t.createdAt.getTime() >= fallbackDate.getTime() - 7 * 86400000
@@ -473,7 +474,7 @@ export class FinanceService {
         savingsReserve,
         bindingLabel: budget.bindingLabel,
         salaryRecognized: streams.length > 0,
-        unallocatedCash: await this.bank.getUnallocatedCash(userId, currentDate),
+        unallocatedCash: await this.bank.getUnallocatedCash(userId, currentDate, true),
         upcomingIncomes: budget.incomes.map((e) => ({ label: e.label, amount: e.amount, date: e.date })),
         upcomingObligations: budget.obligations.map((e) => ({
           id: e.obligationId,
@@ -495,7 +496,13 @@ export class FinanceService {
             lte(extraIncomes.createdAt, upperBound)
           )
         );
-      extraIncomesInPeriod = extraIncomesRows.reduce((acc, e) => acc + e.amount, 0);
+      // Typed in by the bot's /income wizard, or as an income operation in the desktop app
+      const typedIncome = recentTransactions
+        .filter(
+          (t) => t.kind === "income" && t.source !== "monobank" && at(t, periodStart) && t.status === "approved_spent"
+        )
+        .reduce((acc, t) => acc + t.amount, 0);
+      extraIncomesInPeriod = extraIncomesRows.reduce((acc, e) => acc + e.amount, 0) + typedIncome;
 
       freeDisposable = FinanceEngine.calculateFreeDisposable(
         profile.monthlyIncome,
@@ -645,6 +652,30 @@ export class FinanceService {
     return tx;
   }
 
+  /** Money received outside the linked cards (cash, a side job), typed in by hand. */
+  public async recordTypedIncome(params: {
+    userId: string;
+    amountCents: number;
+    title: string;
+    memberId?: string;
+  }): Promise<Transaction> {
+    const [tx] = await this.db
+      .insert(transactions)
+      .values({
+        userId: params.userId,
+        memberId: params.memberId ?? params.userId,
+        amount: params.amountCents,
+        itemName: params.title,
+        category: "income",
+        kind: "income",
+        direction: "in",
+        status: "approved_spent",
+        createdAt: new Date(),
+      })
+      .returning();
+    return tx;
+  }
+
   /** Typed purchases still waiting for a decision (put off by the impulse check), oldest first. */
   public async getPendingPurchases(userId: string, since: Date): Promise<Transaction[]> {
     return this.db
@@ -685,11 +716,13 @@ export class FinanceService {
 
   /**
    * A typed purchase is usually paid with cash that was already counted at the ATM:
-   * that part is marked as covered so it is not spent twice.
+   * that part is marked as covered so it is not spent twice. With linked cards, cash typed in as
+   * received covers purchases too: it is money the card balance never had.
    */
   private async cashCoverage(tx: Transaction): Promise<number> {
     if (tx.source === "monobank" || tx.kind !== "expense") return 0;
-    return Math.min(tx.amount, await this.bank.getUnallocatedCash(tx.userId));
+    const { hasBalances } = await this.bank.getAvailableOnCards(tx.userId);
+    return Math.min(tx.amount, await this.bank.getUnallocatedCash(tx.userId, new Date(), hasBalances));
   }
 
   /** A card payment with this amount in the last two hours (a typed purchase may repeat it). */
