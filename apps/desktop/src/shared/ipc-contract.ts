@@ -26,6 +26,9 @@ import {
   CategoryReportInputSchema,
   CategoryReportSchema,
   CreateBudgetInputSchema,
+  DEBT_STRATEGIES,
+  DebtCandidateSchema,
+  DebtPlanSchema,
   MonobankTokenSchema,
   SetAccountTrackedInputSchema,
   OperationListInputSchema,
@@ -121,6 +124,15 @@ export const invokeContract = {
   /** Link or unlink a jar, or put money aside towards the goal. */
   "plans:updateGoal": { input: UpdateGoalInputSchema, output: ok },
   "plans:deleteGoal": { input: z.number().int().positive(), output: ok },
+  /** Debts in the order to pay them off; null when there are none. */
+  "debts:plan": { input: z.enum(DEBT_STRATEGIES), output: DebtPlanSchema.nullable() },
+  "debts:setBalance": {
+    input: z.object({ id: z.number().int().positive(), balanceCents: z.number().int().min(0).max(100_000_000_00) }),
+    output: ok,
+  },
+  /** Credits and instalments seen in the card payments of the last month. */
+  "debts:find": { input: none, output: z.array(DebtCandidateSchema) },
+  "debts:add": { input: z.array(z.string().min(1)).min(1).max(50), output: z.object({ added: z.number().int() }) },
 
   "backup:state": { input: none, output: BackupStateSchema },
   /** A copy of the open database wherever the person saves it; false when the dialog is cancelled. */
