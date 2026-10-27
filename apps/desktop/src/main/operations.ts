@@ -93,6 +93,10 @@ export async function addOperation(
 ): Promise<AddOperationResult> {
   const input = AddOperationInputSchema.parse(raw);
   const userId = await household(finance);
+  if (input.income) {
+    const income = await finance.recordTypedIncome({ userId, amountCents: input.amountCents, title: input.title });
+    return { status: "added", operation: toOperation(income, language) };
+  }
   if (!input.force) {
     const duplicate = await finance.findRecentCardPayment(userId, input.amountCents);
     if (duplicate) return { status: "duplicate", duplicate: toOperation(duplicate, language) };

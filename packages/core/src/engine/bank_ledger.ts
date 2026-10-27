@@ -781,7 +781,12 @@ export class BankLedgerService {
    * Cash withdrawn in the last 30 days that no typed purchase has used yet.
    * A cash purchase typed in the chat uses it first, so it is not counted twice.
    */
-  public async getUnallocatedCash(householdId: string, now = new Date()): Promise<number> {
+  /**
+   * Cash in hand not yet matched to typed purchases: withdrawals, and with `cashIncome` also money
+   * typed in as received outside the cards (only when the budget follows the card balance, where
+   * that money is not in the balance yet).
+   */
+  public async getUnallocatedCash(householdId: string, now = new Date(), cashIncome = false): Promise<number> {
     const rows = await this.db
       .select()
       .from(transactions)
@@ -792,6 +797,7 @@ export class BankLedgerService {
     for (const r of rows) {
       if (r.status !== "approved_spent" && r.status !== "forced_override") continue;
       if (r.kind === "cash_withdrawal") cash += r.amount;
+      else if (cashIncome && r.kind === "income" && r.source !== "monobank") cash += r.amount;
       else if (r.kind === "refund" && r.category === "cash") cash -= r.amount;
       cash -= r.cashCovered || 0;
     }
