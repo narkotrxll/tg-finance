@@ -96,6 +96,38 @@ describe("Category limits and reports", () => {
     expect(custom).toMatchObject({ period: "custom", step: "day", total: 300_00 });
   });
 
+  it("compares dates picked by hand like the preset they look like", async () => {
+    // 1–20 October picked by hand on 20 October: the same as "This month"
+    const month = await reportRange(fs, H, "thisMonth", NOW);
+    const picked = await reportRange(fs, H, { from: month.range.from, to: NOW }, NOW);
+    expect(picked.before).toEqual(month.before);
+
+    // Whole months against whole months: September against all of August
+    const september = await reportRange(
+      fs,
+      H,
+      { from: new Date("2026-08-31T21:00:00.000Z"), to: new Date("2026-09-30T20:59:59.999Z") },
+      NOW
+    );
+    expect(september.before.from.toISOString()).toBe("2026-07-31T21:00:00.000Z");
+    expect(september.before.to.toISOString()).toBe("2026-08-31T20:59:59.999Z");
+
+    // From a payday (the 5th): the same stretch of the period before
+    const current = await reportRange(fs, H, "current", NOW);
+    const fromPayday = await reportRange(fs, H, { from: current.range.from, to: NOW }, NOW);
+    expect(fromPayday.before).toEqual(current.before);
+
+    // Anything else: the days just before
+    const week = await reportRange(
+      fs,
+      H,
+      { from: new Date("2026-10-11T21:00:00.000Z"), to: new Date("2026-10-18T20:59:59.999Z") },
+      NOW
+    );
+    expect(week.before.from.toISOString()).toBe("2026-10-04T21:00:00.000Z");
+    expect(week.before.to.toISOString()).toBe("2026-10-11T20:59:59.999Z");
+  });
+
   it("looks at one category up close", async () => {
     await fs.setCategoryLimit(H, "groceries", 3_000_00);
     await spend("Сільпо", 1_000_00, "groceries", new Date("2026-10-06T10:00:00Z"));

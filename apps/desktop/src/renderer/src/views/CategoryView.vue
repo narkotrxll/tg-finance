@@ -11,7 +11,14 @@ import ProgressBar from "../components/ProgressBar.vue";
 import StatCard from "../components/StatCard.vue";
 import { errorText } from "../i18n";
 import { categoryVisual, TONE_CLASSES } from "../lib/categories";
-import { currencySymbol, formatDateRange, formatMoney, formatOperationTime, formatShortDay } from "../lib/format";
+import {
+  currencySymbol,
+  dayKey,
+  formatDateRange,
+  formatMoney,
+  formatOperationTime,
+  formatShortDay,
+} from "../lib/format";
 import { parseAmountCents } from "../lib/money-input";
 import { useAnalyticsStore } from "../stores/analytics";
 import { useBudgetStore } from "../stores/budget";
@@ -43,6 +50,10 @@ const range = computed({
   set: (value: AnalyticsRange) => void analytics.show(value).catch(() => {}),
 });
 
+// Names the stretch it is compared with, so "This month" and the same dates picked by hand read alike.
+const beforeDates = computed(() =>
+  r.value ? formatDateRange(r.value.before.from, r.value.before.to, lang.value) : ""
+);
 const change = computed(() => {
   if (!r.value || r.value.previous <= 0) return null;
   return Math.round(((r.value.amount - r.value.previous) / r.value.previous) * 100);
@@ -115,10 +126,10 @@ const selected = ref<Operation | null>(null);
             <ArrowUp v-else-if="change > 0" class="size-3.5" aria-hidden="true" />
             {{
               change < 0
-                ? $t("analytics.less", { pct: -change })
+                ? $t("analytics.less", { pct: -change, dates: beforeDates })
                 : change > 0
-                  ? $t("analytics.more", { pct: change })
-                  : $t("analytics.same")
+                  ? $t("analytics.more", { pct: change, dates: beforeDates })
+                  : $t("analytics.same", { dates: beforeDates })
             }}
           </div>
           <div v-else class="mt-1.5 text-[12.5px] text-text-faint">{{ $t("analytics.nothingToCompare") }}</div>
@@ -235,7 +246,7 @@ const selected = ref<Operation | null>(null);
         </div>
         <div class="mt-2 flex gap-3 text-[11.5px] text-text-faint">
           <span v-for="h in r.history" :key="h.from" class="min-w-0 flex-1 truncate text-center">
-            {{ formatShortDay(h.from.slice(0, 10), lang) }}
+            {{ formatShortDay(dayKey(h.from), lang) }}
           </span>
         </div>
       </section>

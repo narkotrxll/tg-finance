@@ -372,6 +372,8 @@ export const AnalyticsSchema = z.object({
   step: z.enum(["day", "month"]),
   total: cents,
   previousTotal: cents,
+  /** The stretch it is compared with (`previousTotal`, each category's `previous`). */
+  before: z.object({ from: z.string(), to: z.string() }),
   categories: z.array(
     z.object({
       category: z.string(),
@@ -408,6 +410,8 @@ export const CategoryReportSchema = z.object({
   to: z.string(),
   amount: cents,
   previous: cents,
+  /** The stretch `previous` covers. */
+  before: z.object({ from: z.string(), to: z.string() }),
   share: z.number().int(),
   limit: cents.nullable(),
   /** Where the current period ends up at this pace; null for other stretches. */
