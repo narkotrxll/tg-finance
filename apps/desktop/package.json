@@ -1,7 +1,7 @@
 {
   "name": "@bublik/desktop",
   "productName": "Bublik",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "Bublik for Windows, macOS and Linux: your budget, Monobank cards and plans in one calm window.",
   "license": "MIT",
