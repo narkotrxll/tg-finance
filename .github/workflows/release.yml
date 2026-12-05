@@ -1,16 +1,54 @@
-# A tag like v0.2.0 builds the Windows installer and publishes it as a GitHub Release,
-# together with latest.yml: installed apps find the new version there and update themselves.
+# Publishes the Windows installer as a GitHub Release, together with latest.yml: installed apps
+# find the new version there and update themselves.
+#
+# It runs on every push to main, and does something only when `version` in
+# apps/desktop/package.json has no release yet: raise the version in a PR, merge it, and the
+# release v<version> (and its tag) appears by itself. A pushed tag like v0.2.0 works too.
 name: Release
 
 on:
   push:
+    branches: [main]
     tags: ["v*"]
+  workflow_dispatch:
 
 permissions:
   contents: write
 
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      publish: ${{ steps.version.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Is this version released yet?
+        id: version
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          tag="v$(node -p "require('./apps/desktop/package.json').version")"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if [[ "$GITHUB_REF_TYPE" == "tag" && "$GITHUB_REF_NAME" != "$tag" ]]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match the app's version ($tag)."
+            exit 1
+          fi
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "$tag is already released, nothing to do."
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          fi
+
   windows:
+    needs: check
+    if: needs.check.outputs.publish == 'true'
     runs-on: windows-latest
     env:
       ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
@@ -28,10 +66,6 @@ jobs:
             package-lock.json
             apps/desktop/package-lock.json
 
-      - name: The tag matches the app's version
-        working-directory: apps/desktop
-        run: test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
-
       - run: npm ci
       - run: npx tsc -b packages/core
       - run: npm ci
@@ -43,13 +77,16 @@ jobs:
 
       # One release with all three files. electron-builder's own upload made two releases
       # for v0.1.0 (one with the installer, one with the blockmap), so the gh CLI publishes instead.
+      # It also creates the tag on this commit when the release came from a push to main.
       - name: Publish the release
         working-directory: apps/desktop/dist
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.check.outputs.tag }}
         run: >
-          gh release create "$GITHUB_REF_NAME"
+          gh release create "$TAG"
           --repo "$GITHUB_REPOSITORY"
-          --title "${GITHUB_REF_NAME#v}"
+          --target "$GITHUB_SHA"
+          --title "${TAG#v}"
           --generate-notes
           Bublik-Setup-*.exe Bublik-Setup-*.exe.blockmap latest.yml

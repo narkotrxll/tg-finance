@@ -40,14 +40,13 @@ say *"Windows protected your PC"*: click **More info → Run anyway**.
 
 ## Release a version
 
-1. Raise `version` in `apps/desktop/package.json` (and its lockfile: `npm version 0.2.0 --no-git-tag-version`).
-2. Merge it, then tag that commit `v0.2.0` and push the tag.
+1. Raise `version` in `apps/desktop/package.json` and its lockfile: `npm version 0.2.0 --no-git-tag-version`.
+2. Merge it into `main`.
 
-The **Release** workflow builds the installer and publishes it as a GitHub Release with
-`latest.yml`. Installed apps look there a little after they start and every six hours: the new
-version downloads by itself and installs when the app quits, or at once from Settings. The
-repository has to be public for that; while it is private, the check fails quietly and Settings
-says so.
+The **Release** workflow sees a version without a release, builds the installer and publishes it
+as the GitHub Release `v0.2.0` (creating the tag), with `latest.yml`. Pushing a tag `v0.2.0` by
+hand does the same. Installed apps look there a little after they start and every six hours: the
+new version downloads by itself and installs when the app quits, or at once from Settings.
 
 ## How it is put together
 
