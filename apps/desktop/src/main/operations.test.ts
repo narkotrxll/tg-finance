@@ -110,16 +110,28 @@ describe("operations", () => {
     expect(operation.spending).toBe(0);
   });
 
-  it("deletes only typed operations", async () => {
+  it("deletes typed and bank operations for good", async () => {
     const bank = await cardPayment("Сільпо", 300_00);
-    await expect(deleteOperation(store.finance, bank)).rejects.toMatchObject({ code: "bankOperation" });
-
     const typed = await addOperation(store.finance, { amountCents: 75_00, title: "Хліб", category: "groceries" }, "uk");
     if (typed.status !== "added") throw new Error("not added");
     await deleteOperation(store.finance, typed.operation.id);
     expect((await listOperations(store.finance, {}, "uk")).items.map((o) => o.id)).toEqual([bank]);
     await expect(deleteOperation(store.finance, typed.operation.id)).rejects.toMatchObject({ code: "notFound" });
+
+    await deleteOperation(store.finance, bank);
+    expect((await listOperations(store.finance, {}, "uk")).items).toEqual([]);
+    expect(await store.finance.getTransaction(bank)).toBeNull();
     await expect(deleteOperation(store.finance, 9999)).rejects.toMatchObject({ code: "notFound" });
+  });
+
+  it("changes who paid for a card payment", async () => {
+    const bank = await cardPayment("Наш Край", 412_40);
+    await expect(updateOperation(store.finance, { id: bank, memberId: "local:nobody" }, "uk")).rejects.toMatchObject({
+      code: "notFound",
+    });
+    const partner = await store.finance.household.addLocalMember(DESKTOP_HOUSEHOLD, "Аліна");
+    const { operation } = await updateOperation(store.finance, { id: bank, memberId: partner }, "uk");
+    expect(operation.member).toEqual({ id: partner, name: "Аліна", owner: false });
   });
 
   it("links a card payment to a bill, which then counts as paid, and unlinks it", async () => {

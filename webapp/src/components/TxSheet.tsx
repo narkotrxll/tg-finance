@@ -226,7 +226,7 @@ export function TxSheet(props: { tx: Tx | number; onClose: () => void }) {
         </>
       )}
 
-      {!bank && tx.status !== "cancelled_mistake" && (
+      {tx.status !== "cancelled_mistake" && (
         <button class="btn danger block" style={{ marginTop: 20 }} onClick={remove}>
           {t("delete_entry")}
         </button>

@@ -6,11 +6,14 @@ import { useI18n } from "vue-i18n";
 import type { BankAccount } from "@shared/domain";
 import { errorCode } from "../api";
 import PageHeader from "../components/PageHeader.vue";
+import UiSegmented from "../components/UiSegmented.vue";
 import { errorText } from "../i18n";
+import { memberLabel } from "../lib/family";
 import { formatAgo, formatMoney } from "../lib/format";
 import { useAppStore } from "../stores/app";
 import { useBankStore } from "../stores/bank";
 import { useBudgetStore } from "../stores/budget";
+import { useFamilyStore } from "../stores/family";
 import { useSettingsStore } from "../stores/settings";
 
 const { t } = useI18n();
@@ -18,6 +21,7 @@ const bank = useBankStore();
 const budget = useBudgetStore();
 const settings = useSettingsStore();
 const app = useAppStore();
+const family = useFamilyStore();
 onMounted(() => {
   void bank.refresh().catch(() => {});
   void budget.refresh();
@@ -84,6 +88,18 @@ function remove(account: BankAccount): void {
   void act(async () => {
     await bank.remove(account.id);
     return null;
+  });
+}
+
+/** In a shared budget each card has an owner: its payments are that person's spending. */
+const owners = computed(() => family.payers.map((m) => ({ value: m.id, label: memberLabel(m, t) })));
+
+function setOwner(account: BankAccount, memberId: string): void {
+  if (memberId === account.memberId) return;
+  void act(async () => {
+    const moved = await bank.setOwner(account.id, memberId);
+    const member = family.payers.find((m) => m.id === memberId);
+    return t("bank.ownerMoved", { card: account.name, name: member ? memberLabel(member, t) : "", n: moved });
   });
 }
 
@@ -218,6 +234,15 @@ const removeClass = (account: BankAccount) =>
                   <template v-if="account.creditLimit > 0"> · </template>
                   {{ $t("bank.updated", { time: formatAgo(account.updatedAt, lang) }) }}
                 </template>
+              </div>
+              <div v-if="owners.length > 0 && account.memberId" class="mt-2 flex items-center gap-2">
+                <span class="text-[12px] text-text-faint">{{ $t("bank.owner") }}</span>
+                <UiSegmented
+                  :model-value="account.memberId"
+                  :options="owners"
+                  :label="$t('bank.owner')"
+                  @update:model-value="(value: string) => setOwner(account, value)"
+                />
               </div>
             </div>
             <div class="w-[132px] shrink-0 text-right">

@@ -10,6 +10,7 @@ import { categoryVisual, TONE_CLASSES } from "../lib/categories";
 import { memberLabel } from "../lib/family";
 import { formatDayHeading, formatMoney, formatTime } from "../lib/format";
 import { useBudgetStore } from "../stores/budget";
+import { useFamilyStore } from "../stores/family";
 import { useOperationsStore } from "../stores/operations";
 import { useSettingsStore } from "../stores/settings";
 import AppDialog from "./AppDialog.vue";
@@ -25,6 +26,7 @@ const { t } = useI18n();
 const operations = useOperationsStore();
 const budget = useBudgetStore();
 const settings = useSettingsStore();
+const family = useFamilyStore();
 
 const busy = ref(false);
 const error = ref<string | null>(null);
@@ -72,6 +74,7 @@ async function change(patch: {
   kind?: Kind;
   billId?: number | null;
   isSalary?: boolean;
+  memberId?: string;
 }): Promise<void> {
   const current = op.value;
   if (!current || busy.value) return;
@@ -99,6 +102,8 @@ async function change(patch: {
       note.value = patch.isSalary
         ? t("operations.salaryMarked", { n: result.affected }, result.affected)
         : t("operations.salaryUnmarked");
+    } else if (patch.memberId !== undefined) {
+      note.value = null;
     } else if (current.fromBank) {
       note.value =
         result.affected > 1
@@ -116,6 +121,13 @@ const category = computed({
   get: () => op.value?.category ?? "general",
   set: (value: string) => void change({ category: value }),
 });
+/** Who paid, in a shared budget: a partner may pay with the owner's card through shared access. */
+const payers = computed(() => family.payers.map((m) => ({ value: m.id, label: memberLabel(m, t) })));
+const payer = computed({
+  get: () => op.value?.member?.id ?? "",
+  set: (value: string) => void change({ memberId: value }),
+});
+
 const kindModel = computed({
   get: () => kind.value ?? "expense",
   set: (value: Kind) => void change({ kind: value }),
@@ -170,7 +182,7 @@ async function remove(): Promise<void> {
           {{ op.fromBank ? $t("operations.fromCard", { card: op.card ?? "Monobank" }) : $t("operations.typed") }}
         </span>
         <span
-          v-if="op.member"
+          v-if="op.member && payers.length === 0"
           class="inline-flex items-center gap-1.5 rounded-full bg-surface-2 px-2.5 py-1 text-text-muted"
           :title="$t('family.payer')"
         >
@@ -181,6 +193,11 @@ async function remove(): Promise<void> {
           {{ $t("operations.hold") }}
         </span>
       </div>
+
+      <template v-if="payers.length > 0 && op.member">
+        <div class="mt-6 text-[13px] font-medium">{{ $t("family.payer") }}</div>
+        <UiSegmented v-model="payer" class="mt-2" :options="payers" :label="$t('family.payer')" />
+      </template>
 
       <template v-if="op.fromBank && kind">
         <div class="mt-6 text-[13px] font-medium">{{ $t("operations.kind") }}</div>
@@ -259,10 +276,12 @@ async function remove(): Promise<void> {
         {{ note }}
       </p>
       <p v-if="error" class="mt-4 text-[12.5px] text-danger" role="alert">{{ error }}</p>
+      <p v-if="confirmDelete && op.fromBank" class="mt-4 text-[12.5px] text-text-muted" role="status">
+        {{ $t("operations.deleteBank") }}
+      </p>
 
       <div class="mt-6 flex items-center justify-between">
         <button
-          v-if="!op.fromBank"
           type="button"
           :disabled="busy"
           class="inline-flex h-9 items-center rounded-lg px-3 text-[13px] font-medium transition-colors disabled:opacity-45"
@@ -273,7 +292,6 @@ async function remove(): Promise<void> {
         >
           {{ confirmDelete ? $t("operations.deleteSure") : $t("operations.delete") }}
         </button>
-        <span v-else />
         <button
           type="button"
           class="inline-flex h-9 items-center rounded-lg border border-line px-4 text-[13px] font-medium text-text-muted transition-colors hover:bg-surface-2 hover:text-text"

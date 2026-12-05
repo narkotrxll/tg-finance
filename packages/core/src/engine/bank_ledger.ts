@@ -4,9 +4,11 @@ import { and, desc, eq, gte, inArray, isNotNull, isNull, lte, ne } from "drizzle
 import type { DatabaseInstance } from "../db/types.js";
 import {
   fixedObligations,
+  impulseCooldowns,
   merchantRules,
   monobankAccounts,
   obligationPayments,
+  skippedBankOperations,
   transactions,
   FixedObligation,
   MerchantRule,
@@ -66,13 +68,16 @@ export interface RecordOperationParams {
 }
 
 export interface RecordOperationResult {
-  tx: Transaction;
+  /** Null only for a skipped operation that was deleted. */
+  tx: Transaction | null;
   created: boolean;
   /** An existing hold got its final amount. */
   updated: boolean;
   /** The other half of a transfer between the household's cards, found just now. */
   pairedWith: Transaction | null;
   classification: Classification;
+  /** Deleted by the household or a second copy of a stored operation: nothing new was stored. */
+  skipped?: boolean;
 }
 
 /** Monobank amounts are in the card currency; the budget works in hryvnias. */
@@ -267,6 +272,17 @@ export class BankLedgerService {
       p.context
     );
 
+    if (!existing[0]) {
+      const skipped = await this.skippedOperation(p.householdId, item.id);
+      if (skipped) {
+        // Deleted by the household, or the second copy of an operation that is already stored
+        const kept = skipped.transactionId ? await this.getTransaction(skipped.transactionId) : null;
+        return { tx: kept, created: false, updated: false, pairedWith: null, classification, skipped: true };
+      }
+      const twin = await this.findTwin(p.householdId, account.id, item, amount);
+      if (twin) return this.mergeTwin(p.householdId, twin, item, amount, classification);
+    }
+
     if (existing[0]) {
       const tx = existing[0];
       const changed = tx.amount !== amount || tx.isHold !== Boolean(item.hold);
@@ -331,6 +347,133 @@ export class BankLedgerService {
       result = (await this.matchObligation(result)) ?? result;
     }
     return { tx: result, created: true, updated: false, pairedWith, classification };
+  }
+
+  private async skippedOperation(householdId: string, externalId: string) {
+    const rows = await this.db
+      .select()
+      .from(skippedBankOperations)
+      .where(and(eq(skippedBankOperations.userId, householdId), eq(skippedBankOperations.externalId, externalId)))
+      .limit(1);
+    return rows[0] ?? null;
+  }
+
+  /**
+   * The same payment already stored under another id. Monobank lists a payment made by someone
+   * with shared access to a card twice: the same second, amount and merchant, one copy as a hold
+   * that never settles. Two real purchases cannot share the exact second, amount and merchant.
+   */
+  private async findTwin(
+    householdId: string,
+    accountRowId: number,
+    item: MonobankStatementItem,
+    amount: number
+  ): Promise<Transaction | null> {
+    const rows = await this.db
+      .select()
+      .from(transactions)
+      .where(
+        and(
+          eq(transactions.userId, householdId),
+          eq(transactions.source, "monobank"),
+          eq(transactions.accountRef, accountRowId),
+          eq(transactions.createdAt, new Date(item.time * 1000)),
+          eq(transactions.amount, amount),
+          eq(transactions.direction, item.amount < 0 ? "out" : "in"),
+          ne(transactions.externalId, item.id)
+        )
+      );
+    const name = item.description?.trim() || "";
+    return rows.find((tx) => (tx.mcc ?? null) === (item.mcc ?? null) && (!name || tx.itemName.trim() === name)) ?? null;
+  }
+
+  /**
+   * Keeps one operation for both copies. The settled copy's id is the one to follow (its amount can
+   * still change), so a stored hold takes it over and its own id is remembered as the copy.
+   */
+  private async mergeTwin(
+    householdId: string,
+    twin: Transaction,
+    item: MonobankStatementItem,
+    amount: number,
+    classification: Classification
+  ): Promise<RecordOperationResult> {
+    let tx = twin;
+    let copyId = item.id;
+    if (twin.isHold && !item.hold && twin.externalId) {
+      copyId = twin.externalId;
+      [tx] = await this.db
+        .update(transactions)
+        .set({ externalId: item.id, isHold: false, amount })
+        .where(eq(transactions.id, twin.id))
+        .returning();
+    }
+    await this.db
+      .insert(skippedBankOperations)
+      .values({ userId: householdId, externalId: copyId, reason: "duplicate", transactionId: twin.id })
+      .onConflictDoNothing();
+    return { tx, created: false, updated: tx !== twin, pairedWith: null, classification, skipped: true };
+  }
+
+  /**
+   * Removes an operation for good. A bank operation is remembered as deleted, so the next sync
+   * does not bring it back.
+   */
+  public async deleteOperation(id: number, householdId: string): Promise<Transaction | null> {
+    const tx = await this.getTransaction(id);
+    if (!tx || tx.userId !== householdId) return null;
+    this.db.transaction((db) => {
+      if (tx.externalId) {
+        db.insert(skippedBankOperations)
+          .values({ userId: householdId, externalId: tx.externalId, reason: "deleted", transactionId: null })
+          .onConflictDoUpdate({
+            target: [skippedBankOperations.userId, skippedBankOperations.externalId],
+            set: { reason: "deleted", transactionId: null },
+          })
+          .run();
+      }
+      // Copies that pointed at it go with it
+      db.update(skippedBankOperations)
+        .set({ reason: "deleted", transactionId: null })
+        .where(and(eq(skippedBankOperations.userId, householdId), eq(skippedBankOperations.transactionId, id)))
+        .run();
+      db.delete(obligationPayments).where(eq(obligationPayments.transactionId, id)).run();
+      db.delete(impulseCooldowns).where(eq(impulseCooldowns.transactionId, id)).run();
+      db.delete(transactions).where(eq(transactions.id, id)).run();
+    });
+    return tx;
+  }
+
+  /** Who paid for one operation (a partner paying with a shared card, say). */
+  public async setMember(txId: number, householdId: string, memberId: string): Promise<boolean> {
+    const rows = await this.db
+      .update(transactions)
+      .set({ memberId })
+      .where(and(eq(transactions.id, txId), eq(transactions.userId, householdId)))
+      .returning({ id: transactions.id });
+    return rows.length > 0;
+  }
+
+  /** Whose card this is: the card and every operation made with it move to that household member. */
+  public async setAccountMember(accountRowId: number, householdId: string, memberId: string): Promise<number> {
+    const rows = await this.db
+      .update(monobankAccounts)
+      .set({ memberId })
+      .where(and(eq(monobankAccounts.id, accountRowId), eq(monobankAccounts.userId, householdId)))
+      .returning();
+    if (rows.length === 0) return -1;
+    const moved = await this.db
+      .update(transactions)
+      .set({ memberId })
+      .where(
+        and(
+          eq(transactions.userId, householdId),
+          eq(transactions.source, "monobank"),
+          eq(transactions.accountRef, accountRowId)
+        )
+      )
+      .returning({ id: transactions.id });
+    return moved.length;
   }
 
   public async getTransaction(id: number): Promise<Transaction | null> {

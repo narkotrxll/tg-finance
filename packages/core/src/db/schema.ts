@@ -289,6 +289,22 @@ export const categoryLimits = sqliteTable("category_limits", {
     .$defaultFn(() => new Date()),
 });
 
+/**
+ * Bank operations that must not be imported again: ones the household deleted, and second copies
+ * of an operation the bank lists twice (a card paid with by a partner through shared access shows
+ * the payment under two ids). A copy points at the operation it repeats.
+ */
+export const skippedBankOperations = sqliteTable("skipped_bank_operations", {
+  userId: text("user_id").notNull(),
+  externalId: text("external_id").notNull(),
+  reason: text("reason", { enum: ["deleted", "duplicate"] }).notNull(),
+  /** The stored operation this one repeats (for a duplicate). */
+  transactionId: integer("transaction_id"),
+  createdAt: integer("created_at", { mode: "timestamp" })
+    .notNull()
+    .$defaultFn(() => new Date()),
+});
+
 /** A fixed obligation that was paid for a given month ("YYYY-MM"). */
 export const obligationPayments = sqliteTable("obligation_payments", {
   id: integer("id").primaryKey({ autoIncrement: true }),
@@ -336,6 +352,7 @@ export type NewMonobankAccount = typeof monobankAccounts.$inferInsert;
 export type HouseholdMember = typeof householdMembers.$inferSelect;
 export type HouseholdInvite = typeof householdInvites.$inferSelect;
 export type MerchantRule = typeof merchantRules.$inferSelect;
+export type SkippedBankOperation = typeof skippedBankOperations.$inferSelect;
 export type NewMerchantRule = typeof merchantRules.$inferInsert;
 export type ObligationPayment = typeof obligationPayments.$inferSelect;
 export type CategoryLimit = typeof categoryLimits.$inferSelect;

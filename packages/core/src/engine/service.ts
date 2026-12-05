@@ -408,6 +408,7 @@ export class FinanceService {
         const earlySalary = recentTransactions.some(
           (t) =>
             t.kind === "income" &&
+            isCounted(t) &&
             t.source === "monobank" &&
             t.direction === "in" &&
             t.amount >= bigIncomeThreshold &&

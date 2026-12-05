@@ -132,6 +132,7 @@ export const en = {
       "{n} more operation of this merchant changed | {n} more operations of this merchant changed | {n} more operations of this merchant changed",
     remembered: "Bublik will remember this for the merchant.",
     delete: "Delete",
+    deleteBank: "The operation is deleted for good: the bank will not bring it back.",
     deleteSure: "Yes, delete",
     close: "Close",
   },
@@ -350,6 +351,8 @@ export const en = {
     noBudget: "The family needs a budget. Set it up on the Today screen, it takes a minute.",
   },
   bank: {
+    owner: "Whose card",
+    ownerMoved: "“{card}” is now {name}’s card, together with its operations ({n}).",
     removeSure: "Yes, disconnect",
     title: "Cards",
     connect: "Connect Monobank",
@@ -383,6 +386,7 @@ export const en = {
     hintText: "The limit will follow the real balance, and card spending will be recorded by itself.",
   },
   monobank: {
+    whose: "Whose cards these are",
     done: "{n} account linked | {n} accounts linked | {n} accounts linked",
     alreadyLinked: "These cards were already linked; their balances are updated.",
     firstSync: "Operations of the last month appear within a few minutes.",
@@ -512,7 +516,6 @@ export const en = {
   errors: {
     needsBotDatabase: "Partners join through the Telegram bot. Connect the bot's database in Settings.",
     noBudget: "Set up the budget first.",
-    bankOperation: "Bank operations cannot be deleted: they come back with the next update.",
     invalidToken: "Monobank did not accept the token. Copy it again, all of it.",
     rateLimited: "Monobank allows one request a minute. Wait a minute and try again.",
     bankUnavailable: "Monobank is not answering. Check the internet connection and try later.",

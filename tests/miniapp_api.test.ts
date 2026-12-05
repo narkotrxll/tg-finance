@@ -196,9 +196,10 @@ describe("Mini App API", () => {
     expect(list.json.items.map((tx: any) => tx.title)).toEqual(["кофе", "Кавʼярня"]);
 
     expect((await call("DELETE", `/api/transactions/${forced.json.tx.id}`)).json.ok).toBe(true);
-    // Bank operations cannot be deleted, only re-labeled
+    // A bank operation is deleted for good too (the bank sometimes lists a payment twice)
     const bankTx = list.json.items.find((tx: any) => tx.source === "monobank");
-    expect((await call("DELETE", `/api/transactions/${bankTx.id}`)).status).toBe(400);
+    expect((await call("DELETE", `/api/transactions/${bankTx.id}`)).json.ok).toBe(true);
+    expect(await fs.getTransaction(bankTx.id)).toBeNull();
   });
 
   it("validates input", async () => {

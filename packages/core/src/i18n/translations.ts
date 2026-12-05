@@ -406,6 +406,10 @@ export interface TranslationDictionary {
   btn_tx_not_salary: string;
   btn_tx_not_income: string;
   btn_tx_kind_change: string;
+  btn_tx_delete: string;
+  btn_tx_delete_sure: string;
+  tx_delete_confirm: string;
+  tx_deleted: string;
   btn_tx_transfer_ours: string;
   btn_tx_savings: string;
   btn_tx_is_expense: string;
