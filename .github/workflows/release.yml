@@ -38,7 +38,18 @@ jobs:
         working-directory: apps/desktop
       - run: npm run build
         working-directory: apps/desktop
-      - run: npx electron-builder --win --x64 --publish always
+      - run: npx electron-builder --win --x64 --publish never
         working-directory: apps/desktop
+
+      # One release with all three files. electron-builder's own upload made two releases
+      # for v0.1.0 (one with the installer, one with the blockmap), so the gh CLI publishes instead.
+      - name: Publish the release
+        working-directory: apps/desktop/dist
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: >
+          gh release create "$GITHUB_REF_NAME"
+          --repo "$GITHUB_REPOSITORY"
+          --title "${GITHUB_REF_NAME#v}"
+          --generate-notes
+          Bublik-Setup-*.exe Bublik-Setup-*.exe.blockmap latest.yml
