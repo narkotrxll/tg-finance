@@ -94,6 +94,18 @@ export function createBankTxKeyboard(
 }
 
 function createBankTxActions(tx: Transaction, lang: SupportedLanguage, hasObligations: boolean): InlineKeyboard {
+  return createBankTxKindActions(tx, lang, hasObligations).row().text(t(lang, "btn_tx_delete"), `btx:del:${tx.id}`);
+}
+
+/** Asked once before an operation is deleted for good. */
+export function createDeleteConfirmForTx(txId: number, lang: SupportedLanguage): InlineKeyboard {
+  return new InlineKeyboard()
+    .text(t(lang, "btn_tx_delete_sure"), `btx:delsure:${txId}`)
+    .row()
+    .text(t(lang, "btn_back"), `btx:back:${txId}`);
+}
+
+function createBankTxKindActions(tx: Transaction, lang: SupportedLanguage, hasObligations: boolean): InlineKeyboard {
   const kb = new InlineKeyboard();
   if (tx.kind === "income") {
     if (tx.isSalary) {

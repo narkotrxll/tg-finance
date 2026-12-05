@@ -290,6 +290,14 @@ export class MonobankSync<Extra = never> {
       clientInfo: info,
       nameForType: (type) => accountTypeName(type, lang),
     });
+    // An account Monobank no longer lists (closed, or moved to a new one in an account migration)
+    // would fail every poll and hold back the token's other cards: stop counting and polling it.
+    const listed = new Set([...(info.accounts || []).map((a) => a.id), ...(info.jars || []).map((j) => j.id)]);
+    for (const account of accounts) {
+      if (account.isJar || !account.isTracked || listed.has(account.accountId)) continue;
+      await this.financeService.bank.setAccountTracked(account.id, account.userId, false);
+      console.warn(`Monobank no longer lists "${account.accountName}": it is no longer counted or polled`);
+    }
     await this.financeService.syncJarGoals(sample.userId);
     this.onDataChanged?.();
 
@@ -433,7 +441,7 @@ export class MonobankSync<Extra = never> {
 
   private async scheduleNotification(result: RecordOperationResult): Promise<void> {
     const tx = result.tx;
-    if (tx.kind === "transfer") return;
+    if (!tx || tx.kind === "transfer") return;
     const send = () =>
       this.notifyOperation(tx.id).catch((err) => console.error("Failed to send a card notification:", err));
     if (tx.kind === "expense" && tx.category === "transfers") {

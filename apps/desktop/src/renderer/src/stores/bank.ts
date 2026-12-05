@@ -13,8 +13,8 @@ export const useBankStore = defineStore("bank", () => {
   }
 
   /** Returns how many cards and jars were added. The token is not kept anywhere in the page. */
-  async function connectMonobank(token: string): Promise<number> {
-    const { linked } = await call("bank:connectMonobank", token);
+  async function connectMonobank(token: string, memberId?: string): Promise<number> {
+    const { linked } = await call("bank:connectMonobank", { token, memberId });
     await refresh();
     return linked;
   }
@@ -29,9 +29,16 @@ export const useBankStore = defineStore("bank", () => {
     await refresh();
   }
 
+  /** Moves a card and its operations to another household member; returns how many operations moved. */
+  async function setOwner(id: number, memberId: string): Promise<number> {
+    const { moved } = await call("bank:setOwner", { id, memberId });
+    await refresh();
+    return moved;
+  }
+
   function syncNow() {
     return call("bank:syncNow");
   }
 
-  return { state, connectOpen, refresh, connectMonobank, remove, setTracked, syncNow };
+  return { state, connectOpen, refresh, connectMonobank, remove, setTracked, setOwner, syncNow };
 });

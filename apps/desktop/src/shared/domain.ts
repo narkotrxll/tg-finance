@@ -203,6 +203,8 @@ export const BankAccountSchema = z.object({
   /** Untracked accounts (a business or a currency account) do not count in the budget. */
   isTracked: z.boolean(),
   updatedAt: z.string().nullable(),
+  /** Whose card it is: its operations are that household member's spending. */
+  memberId: z.string().nullable(),
 });
 export type BankAccount = z.infer<typeof BankAccountSchema>;
 
@@ -215,6 +217,18 @@ export const BankStateSchema = z.object({
 });
 
 export const SetAccountTrackedInputSchema = z.object({ id: z.number().int().positive(), tracked: z.boolean() });
+/** A card and all its operations move to another household member. */
+export const SetAccountOwnerInputSchema = z
+  .object({ id: z.number().int().positive(), memberId: z.string().min(1).max(64) })
+  .strict();
+export const ConnectMonobankInputSchema = z
+  .object({
+    token: MonobankTokenSchema,
+    /** Whose cards these are, in a shared budget; the owner when left out. */
+    memberId: z.string().min(1).max(64).optional(),
+  })
+  .strict();
+export type ConnectMonobankInput = z.input<typeof ConnectMonobankInputSchema>;
 export type BankState = z.infer<typeof BankStateSchema>;
 
 export const OPERATION_FILTERS = ["all", "spending", "income", "other"] as const;
@@ -231,7 +245,7 @@ export const OperationSchema = z.object({
   amount: cents,
   /** What it counts as spending (0 for transfers, income and savings; negative for a refund). */
   spending: cents,
-  /** Monobank operations come from the bank; typed ones can be deleted. */
+  /** Monobank operations come from the bank; deleting one keeps the bank from bringing it back. */
   fromBank: z.boolean(),
   card: z.string().nullable(),
   isHold: z.boolean(),
@@ -321,6 +335,8 @@ export const UpdateOperationInputSchema = z
     billId: z.number().int().positive().nullable().optional(),
     /** Money coming in from the card: a salary (every payment from this payer) or not. */
     isSalary: z.boolean().optional(),
+    /** Who paid, in a shared budget (a partner paying with a shared card, say). */
+    memberId: z.string().min(1).max(64).optional(),
   })
   .strict();
 export type UpdateOperationInput = z.input<typeof UpdateOperationInputSchema>;

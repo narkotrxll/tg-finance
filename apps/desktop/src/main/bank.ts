@@ -53,6 +53,7 @@ export function toBankAccount(account: MonobankAccount): BankAccount {
     isJar: account.isJar,
     isTracked: account.isTracked,
     updatedAt: account.balanceUpdatedAt ? new Date(account.balanceUpdatedAt * 1000).toISOString() : null,
+    memberId: account.memberId ?? account.userId,
   };
 }
 
@@ -72,7 +73,12 @@ export async function bankState(context: BankContext): Promise<BankState> {
  * Checks the token with Monobank and links every card and jar of that client.
  * Without a budget yet, this creates one that follows the real card balance.
  */
-export async function connectMonobank(context: BankContext, token: string, language: Language): Promise<number> {
+export async function connectMonobank(
+  context: BankContext,
+  token: string,
+  language: Language,
+  memberId?: string
+): Promise<number> {
   const { finance } = context;
   const lang: SupportedLanguage = language;
 
@@ -93,11 +99,12 @@ export async function connectMonobank(context: BankContext, token: string, langu
   }
 
   const household = (await householdOf(finance)) ?? DESKTOP_HOUSEHOLD;
+  const owner = memberId ? await memberOf(finance, household, memberId) : household;
   await finance.ensureProfile(household, lang);
   const before = (await finance.getMonobankAccounts(household)).length;
   await finance.bank.upsertClientAccounts({
     householdId: household,
-    memberId: household,
+    memberId: owner,
     token,
     clientInfo: info,
     nameForType: (type) => accountTypeName(type, lang),
@@ -119,6 +126,30 @@ export async function setAccountTracked(context: BankContext, id: number, tracke
   if (!household || !(await context.finance.bank.setAccountTracked(id, household, tracked))) {
     throw new AppException("notFound", "There is no such card.");
   }
+}
+
+/** A household member of this budget, or an error: cards and payments belong only to them. */
+async function memberOf(finance: FinanceService, household: string, memberId: string): Promise<string> {
+  if (memberId === household) return memberId;
+  const members = await finance.household.getMembers(household);
+  if (!members.some((m) => m.userId === memberId)) throw new AppException("notFound", "There is no such member.");
+  return memberId;
+}
+
+/**
+ * Whose card it is. A partner's card linked from here (or before family access existed) was the
+ * owner's; moving it moves its past operations too, so each person's spending is their own.
+ */
+export async function setAccountOwner(context: BankContext, id: number, memberId: string): Promise<number> {
+  const household = await householdOf(context.finance);
+  if (!household) throw new AppException("notFound", "There is no such card.");
+  const moved = await context.finance.bank.setAccountMember(
+    id,
+    household,
+    await memberOf(context.finance, household, memberId)
+  );
+  if (moved < 0) throw new AppException("notFound", "There is no such card.");
+  return moved;
 }
 
 export async function syncNow(context: BankContext): Promise<{ imported: number; waitSeconds: number | null }> {

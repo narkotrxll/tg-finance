@@ -3,7 +3,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { MonobankService, type MonobankClientInfo } from "@bublik/core/services/monobank.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { bankState, connectMonobank, removeBankAccount, setAccountTracked, syncNow, type BankContext } from "./bank";
+import {
+  bankState,
+  connectMonobank,
+  removeBankAccount,
+  setAccountOwner,
+  setAccountTracked,
+  syncNow,
+  type BankContext,
+} from "./bank";
 import { BudgetStore } from "./budget-store";
 import { createBudget, DESKTOP_HOUSEHOLD } from "./setup";
 
@@ -114,5 +122,22 @@ describe("bank", () => {
     await expect(syncNow(bot)).rejects.toMatchObject({ code: "bankSyncedByBot" });
     // With the app's own database a stray lease means nothing.
     expect((await bankState(context)).syncedByBot).toBe(false);
+  });
+
+  it("links a partner's cards as theirs and moves a card with its operations to another member", async () => {
+    vi.spyOn(MonobankService, "getClientInfo").mockResolvedValue(client);
+    await store.finance.ensureProfile(DESKTOP_HOUSEHOLD, "uk");
+    const partner = await store.finance.household.addLocalMember(DESKTOP_HOUSEHOLD, "Аліна");
+    await expect(connectMonobank(context, TOKEN, "uk", "local:nobody")).rejects.toMatchObject({ code: "notFound" });
+    await connectMonobank(context, TOKEN, "uk", partner);
+    let cards = (await bankState(context)).accounts;
+    expect(cards.every((c) => c.memberId === partner)).toBe(true);
+
+    const black = cards.find((c) => c.last4 === "4242")!;
+    expect(await setAccountOwner(context, black.id, DESKTOP_HOUSEHOLD)).toBe(0);
+    cards = (await bankState(context)).accounts;
+    expect(cards.find((c) => c.id === black.id)?.memberId).toBe(DESKTOP_HOUSEHOLD);
+    await expect(setAccountOwner(context, black.id, "local:nobody")).rejects.toMatchObject({ code: "notFound" });
+    await expect(setAccountOwner(context, 9999, partner)).rejects.toMatchObject({ code: "notFound" });
   });
 });

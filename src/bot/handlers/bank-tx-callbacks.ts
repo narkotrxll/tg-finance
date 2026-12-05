@@ -10,6 +10,7 @@ import {
   PICKABLE_CATEGORIES,
   createBankTxKeyboard,
   createCategoryPickerForTx,
+  createDeleteConfirmForTx,
   createKindPickerForTx,
   createObligationPickerForTx,
   formatBankNotification,
@@ -76,6 +77,27 @@ export async function handleBankTxCallback(
       const meta = FinanceEngine.getCategoryMeta(arg, lang);
       await ctx.answerCallbackQuery({ text: t(lang, "tx_category_set", { category: meta.title, count }) });
       return refreshMessage(ctx, financeService, (await financeService.getTransaction(tx.id)) ?? tx, lang);
+    }
+
+    case "del":
+      await ctx.answerCallbackQuery({ text: t(lang, "tx_delete_confirm"), show_alert: true });
+      await ctx.editMessageReplyMarkup({ reply_markup: createDeleteConfirmForTx(tx.id, lang) }).catch(() => {});
+      return;
+
+    case "delsure": {
+      // Gone for good: a bank operation is remembered as deleted, so the next sync skips it
+      await bank.deleteOperation(tx.id, householdId);
+      await ctx.answerCallbackQuery({ text: t(lang, "tx_deleted") });
+      const text = ctx.callbackQuery.message?.text;
+      await ctx
+        .editMessageText(
+          text ? `<s>${escapeHtml(text)}</s>\n\n${escapeHtml(t(lang, "tx_deleted"))}` : t(lang, "tx_deleted"),
+          {
+            parse_mode: "HTML",
+          }
+        )
+        .catch(() => {});
+      return;
     }
 
     case "kind":
@@ -145,4 +167,8 @@ export async function handleBankTxCallback(
   // Unknown or stale button
   console.warn(`Ignored bank button "${data}" from ${memberIdOf(ctx)}`);
   await ctx.answerCallbackQuery();
+}
+
+function escapeHtml(text: string): string {
+  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }

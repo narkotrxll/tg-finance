@@ -302,9 +302,8 @@ export function createApiHandler(options: ApiOptions) {
 
   async function deleteTransaction(ctx: RequestContext, id: number) {
     const tx = await requireTx(ctx, id);
-    if (tx.source === "monobank") throw new ApiError(400, "bank_operation");
-    const reverted = await fs.undoTransaction(tx.id, ctx.householdId);
-    if (!reverted) throw new ApiError(400, "not_undoable");
+    // A bank operation is remembered as deleted, so the next sync does not bring it back
+    await fs.bank.deleteOperation(tx.id, ctx.householdId);
     return { ok: true };
   }
 

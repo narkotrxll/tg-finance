@@ -1,4 +1,5 @@
 import type Database from "better-sqlite3";
+import { removeDuplicateBankOperations } from "./dedupe.js";
 import { reclassifyBankHistory } from "./reclassify.js";
 
 export function initDatabaseTables(sqlite: Database.Database): void {
@@ -152,6 +153,15 @@ export function initDatabaseTables(sqlite: Database.Database): void {
       created_at INTEGER NOT NULL
     );
 
+    CREATE TABLE IF NOT EXISTS skipped_bank_operations (
+      user_id TEXT NOT NULL,
+      external_id TEXT NOT NULL,
+      reason TEXT NOT NULL CHECK(reason IN ('deleted', 'duplicate')),
+      transaction_id INTEGER,
+      created_at INTEGER NOT NULL,
+      PRIMARY KEY (user_id, external_id)
+    );
+
     CREATE TABLE IF NOT EXISTS obligation_payments (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       obligation_id INTEGER NOT NULL REFERENCES fixed_obligations(id) ON DELETE CASCADE,
@@ -267,4 +277,5 @@ export function initDatabaseTables(sqlite: Database.Database): void {
   `);
 
   reclassifyBankHistory(sqlite);
+  removeDuplicateBankOperations(sqlite);
 }

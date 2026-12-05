@@ -10,9 +10,13 @@ import {
   DialogTitle,
 } from "reka-ui";
 import { computed, ref, watch } from "vue";
+import { useI18n } from "vue-i18n";
 import { MonobankTokenSchema } from "@shared/domain";
 import { call, errorCode } from "../api";
 import { errorText } from "../i18n";
+import { memberLabel } from "../lib/family";
+import { useFamilyStore } from "../stores/family";
+import UiSegmented from "./UiSegmented.vue";
 import { useBankStore } from "../stores/bank";
 import { useBudgetStore } from "../stores/budget";
 import pictureSite from "../assets/guide/monobank-1-site.svg?raw";
@@ -21,6 +25,12 @@ import pictureToken from "../assets/guide/monobank-3-token.svg?raw";
 
 const bank = useBankStore();
 const budget = useBudgetStore();
+const family = useFamilyStore();
+const { t } = useI18n();
+
+/** In a shared budget: whose Monobank this token is, so the cards' payments are that person's. */
+const owners = computed(() => family.payers.map((m) => ({ value: m.id, label: memberLabel(m, t) })));
+const owner = ref("");
 
 const token = ref("");
 const busy = ref(false);
@@ -38,6 +48,7 @@ watch(
     token.value = "";
     error.value = null;
     linked.value = null;
+    owner.value = family.payers[0]?.id ?? "";
   }
 );
 
@@ -46,7 +57,7 @@ async function connect(): Promise<void> {
   busy.value = true;
   error.value = null;
   try {
-    linked.value = await bank.connectMonobank(token.value);
+    linked.value = await bank.connectMonobank(token.value, owner.value || undefined);
     token.value = "";
     await budget.refresh();
   } catch (failure) {
@@ -164,6 +175,11 @@ const pictures = [pictureSite, picturePhone, pictureToken];
                 </label>
               </li>
             </ol>
+
+            <div v-if="owners.length > 0 && owner" class="mt-5 flex items-center justify-between gap-3">
+              <span class="text-[13px] font-medium">{{ $t("monobank.whose") }}</span>
+              <UiSegmented v-model="owner" :options="owners" :label="$t('monobank.whose')" />
+            </div>
 
             <p class="mt-5 flex gap-2 rounded-xl bg-surface-2 px-3.5 py-3 text-[12.5px] text-text-muted">
               <ShieldCheck class="mt-px size-4 shrink-0 text-success" aria-hidden="true" />

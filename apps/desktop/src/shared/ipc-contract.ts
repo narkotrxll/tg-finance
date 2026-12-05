@@ -36,7 +36,8 @@ import {
   RenameMemberInputSchema,
   SetMemberAlertsInputSchema,
   SetMemberLimitInputSchema,
-  MonobankTokenSchema,
+  ConnectMonobankInputSchema,
+  SetAccountOwnerInputSchema,
   SetAccountTrackedInputSchema,
   OperationListInputSchema,
   OperationPageSchema,
@@ -91,10 +92,11 @@ export const invokeContract = {
   /** Linked cards and jars of the budget. */
   "bank:state": { input: none, output: BankStateSchema },
   /** Links every card and jar of a Monobank client by their personal token. */
-  "bank:connectMonobank": { input: MonobankTokenSchema, output: z.object({ linked: z.number().int() }) },
+  "bank:connectMonobank": { input: ConnectMonobankInputSchema, output: z.object({ linked: z.number().int() }) },
   "bank:removeAccount": { input: z.number().int().positive(), output: ok },
   /** Whether an account counts in the budget. */
   "bank:setTracked": { input: SetAccountTrackedInputSchema, output: ok },
+  "bank:setOwner": { input: SetAccountOwnerInputSchema, output: z.object({ moved: z.number().int() }) },
   /** One statement request per token now; null wait when it ran, else seconds until Monobank allows it. */
   "bank:syncNow": {
     input: none,

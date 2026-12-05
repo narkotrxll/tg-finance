@@ -30,7 +30,15 @@ import {
   saveCopy,
   writeSafetyCopy,
 } from "../backup";
-import { bankState, connectMonobank, removeBankAccount, setAccountTracked, syncNow, type BankContext } from "../bank";
+import {
+  bankState,
+  connectMonobank,
+  removeBankAccount,
+  setAccountOwner,
+  setAccountTracked,
+  syncNow,
+  type BankContext,
+} from "../bank";
 import { buildBudgetSummary } from "../budget";
 import type { BudgetStore } from "../budget-store";
 import { decidePurchase } from "../impulse";
@@ -297,9 +305,9 @@ export function registerIpc(deps: IpcDependencies): void {
   });
 
   handle("bank:state", () => bankState(deps.bank()));
-  handle("bank:connectMonobank", async (token) => {
+  handle("bank:connectMonobank", async ({ token, memberId }) => {
     if (deps.demo) throw new AppException("demoMode", "Demo data has no real cards.");
-    const linked = await connectMonobank(deps.bank(), token, deps.language());
+    const linked = await connectMonobank(deps.bank(), token, deps.language(), memberId);
     deps.broadcast("budget:changed", undefined);
     return { linked };
   });
@@ -312,6 +320,11 @@ export function registerIpc(deps: IpcDependencies): void {
     await setAccountTracked(deps.bank(), id, tracked);
     deps.broadcast("budget:changed", undefined);
     return { ok: true as const };
+  });
+  handle("bank:setOwner", async ({ id, memberId }) => {
+    const moved = await setAccountOwner(deps.bank(), id, memberId);
+    deps.broadcast("budget:changed", undefined);
+    return { moved };
   });
   handle("bank:syncNow", async () => {
     const result = await syncNow(deps.bank());

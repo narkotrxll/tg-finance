@@ -205,13 +205,22 @@ export async function updateOperation(
     else await finance.bank.unmarkSalary(tx);
     tx = await ownTransaction(finance, input.id);
   }
+  if (input.memberId !== undefined && input.memberId !== (tx.memberId ?? tx.userId)) {
+    const payers = await payersOf(finance, tx.userId);
+    if (!payers?.names.has(input.memberId)) throw new AppException("notFound", "There is no such member.");
+    await finance.bank.setMember(tx.id, tx.userId, input.memberId);
+    tx = await ownTransaction(finance, input.id);
+  }
   return { operation: toOperation(tx, language, await payersOf(finance, tx.userId)), affected, link };
 }
 
+/**
+ * Removes an operation for good, a bank one too: the bank sometimes lists a payment twice, and
+ * a deleted bank operation is remembered so the next update does not bring it back.
+ */
 export async function deleteOperation(finance: FinanceService, id: number): Promise<void> {
   const tx = await ownTransaction(finance, id);
-  if (tx.source === "monobank") throw new AppException("bankOperation", "Bank operations cannot be deleted.");
-  if (!(await finance.undoTransaction(tx.id, tx.userId))) {
+  if (!(await finance.bank.deleteOperation(tx.id, tx.userId))) {
     throw new AppException("notFound", "This operation is already deleted.");
   }
 }
