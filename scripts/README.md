@@ -23,4 +23,4 @@
 1. Нажмите `Ctrl + Shift + Esc` (Диспетчер задач), откройте вкладку **«Автозагрузка»** (Startup apps).
 2. Найдите **AntiImpulseBot**. Автозапуск можно включать и выключать переключателем Windows.
 
-> На Linux и macOS удобнее запускать бота через Docker (`docker compose up -d`), см. главный [README](../README.md).
+> На Linux и macOS удобнее запускать бота через Docker (`docker compose up -d`), см. [инструкцию по боту](../docs/bot.md).

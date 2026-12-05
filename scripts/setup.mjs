@@ -281,7 +281,7 @@ function hasDocker() {
 }
 
 async function main() {
-  console.log("\n🛡️  Anti-Impulse Finance Bot — setup\n");
+  console.log("\n🍩  Bublik Telegram bot — setup\n");
   const langIndex = await choose("Language / Мова / Язык", ["English", "Українська", "Русский"], 1);
   T = MESSAGES[["en", "uk", "ru"][langIndex - 1]];
 

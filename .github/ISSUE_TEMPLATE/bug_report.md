@@ -13,9 +13,10 @@ labels: bug
 **Expected / Что ожидалось**
 
 **Environment / Окружение**
-- How you run the bot (Windows scripts / Docker / Node.js):
-- AI mode (none / Ollama / cloud):
-- Node.js version (`node -v`):
+- Where (desktop app / Telegram bot / Mini App):
+- App version (Settings → About) or how you run the bot (Windows scripts / Docker / Node.js):
+- System (Windows 11, macOS, …):
+- Bot only: AI mode (none / Ollama / cloud), Node.js version (`node -v`):
 
 **Log / Лог**
 <!-- Paste the relevant part of the log. REMOVE tokens, passwords and personal data!

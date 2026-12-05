@@ -1,217 +1,167 @@
-# 🛡️ Anti-Impulse Finance Bot
+<div align="center">
 
-**Русский** · [English](README.en.md)
+<img src="apps/desktop/resources/icons/icon.png" width="88" alt="Bublik logo" />
 
-Telegram-бот, который помогает не тратить лишнего. Вы указываете доход и обязательные платежи, а бот каждый день говорит, сколько можно безопасно потратить сегодня. Если покупка выходит за лимит, бот объясняет, во что она обойдётся, и предлагает паузу, чтобы решение принималось не на эмоциях.
+# Bublik
 
-![Node.js 22+](https://img.shields.io/badge/node-%3E%3D22-339933?logo=node.js&logoColor=white)
-![License: MIT](https://img.shields.io/badge/license-MIT-blue)
-![Languages](https://img.shields.io/badge/languages-EN%20%7C%20UK%20%7C%20RU-orange)
+**Know how much you can spend today and still make it to payday.**
 
-## Что умеет
+Free and open source · Windows 10/11 · Monobank · MIT License
 
-- 📊 **Дневной лимит.** Считает, сколько можно потратить сегодня, чтобы денег хватило до зарплаты. Учитывает аренду, кредиты, подписки и дополнительные доходы.
-- 💬 **Траты обычным текстом:** «кофе 80», «купил кроссовки 2500», «что если взять наушники за 3000?».
-- ⏰ **Пауза для импульсных покупок.** Если покупка выходит за лимит, бот показывает, насколько урежется бюджет на следующие дни, и через 15 минут переспрашивает, нужна ли она ещё.
-- 🎯 **Цели и копилки** с прогрессом.
-- 💳 **Долги и план погашения** методами «снежного кома» и «лавины».
-- 🏦 **Monobank, ничего не нужно вписывать.** Один токен подключает все карты и банки. Дневной лимит считается от реальных денег на картах, бот сам узнаёт день и сумму зарплаты, отличает переводы между своими картами, пополнения банок, возвраты, наличные и оплату обязательных платежей картой.
-- 📱 **Мини-приложение в Telegram.** Лимит на сегодня, все операции с поиском и фильтрами, аналитика по категориям, дням и партнёрам, платежи и цели. Открывается кнопкой «💰 Бюджет» рядом с полем ввода, вход без паролей.
-- 👨‍👩‍👧 **Семейный доступ.** Один общий бюджет на двоих (и больше) по ссылке-приглашению: каждый подключает свою карту, бот показывает, кто сколько потратил.
-- 🌅 **Отчёты:** утренняя сводка в 09:00 и итог дня в 22:00.
-- 🌐 **Языки:** русский, украинский, английский. Язык берётся из настроек Telegram.
-- 🧠 **ИИ-наставник (необязательно).** Локальная модель через Ollama или облачный сервис. Без ИИ бот тоже работает полностью.
+[**Download Bublik for Windows**](https://github.com/narkotrxll/tg-finance/releases/latest) ·
+[Telegram bot](docs/bot.en.md) ·
+[Українською](README.uk.md) ·
+[Русский](README.ru.md)
 
-Все расчёты делает обычный код, не нейросеть. ИИ только оформляет уже посчитанные цифры в понятный текст.
+[![CI](https://github.com/narkotrxll/tg-finance/actions/workflows/ci.yml/badge.svg)](https://github.com/narkotrxll/tg-finance/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/narkotrxll/tg-finance?label=release&color=e39a1f)](https://github.com/narkotrxll/tg-finance/releases/latest)
+[![License: MIT](https://img.shields.io/badge/license-MIT-e39a1f)](LICENSE)
+![Languages](https://img.shields.io/badge/languages-UK%20%C2%B7%20RU%20%C2%B7%20EN-e39a1f)
 
-## Быстрый старт
+</div>
 
-Сначала создайте бота в Telegram:
+![Bublik: how much you can spend today, next to your Monobank cards](docs/assets/hero.png)
 
-1. Откройте [@BotFather](https://t.me/BotFather) и отправьте `/newbot`.
-2. Придумайте имя. BotFather пришлёт **токен** вида `123456789:AAE...`: он понадобится при настройке.
+> [!IMPORTANT]
+> **Status: early preview (0.1.x).** Bublik is young and grows from everyday use. Bank sync works
+> with **Monobank** for now; other banks come later, and until then you type your spending in.
+> The installer is not code-signed yet. Screenshots show made-up demo data.
 
-Пошагово с картинками: [как получить токены бота и Monobank](docs/guide/tokens.md).
+## Is this for you?
 
-Дальше выберите один из способов запуска.
+Bublik is for you if you have caught yourself thinking:
 
-### Вариант 1. Windows, без командной строки
+- **"How much can I actually spend today?"** The card shows a balance, but part of it is rent,
+  loans and the internet bill due before payday.
+- **"Where did the money go this month?"** You want it by category and by shop, without typing in
+  every coffee.
+- **"We share one budget."** Two people, two Monobank accounts, one plan, and you want to see who
+  spent what.
+- **"I buy things on impulse."** You want a pause before a purchase that eats tomorrow's money.
+- **"I don't want my bank data on someone else's server."** Everything stays on your computer.
 
-1. Установите [Node.js](https://nodejs.org) версии 22 или новее (кнопка LTS).
-2. Скачайте проект: зелёная кнопка **Code → Download ZIP**, затем распакуйте архив.
-3. Дважды щёлкните `scripts\setup.bat`. Мастер установит зависимости и задаст несколько вопросов.
-4. Запустите `scripts\run-bot.bat`. Чтобы бот стартовал вместе с Windows, запустите `scripts\install-autostart.bat`.
+## What it does
 
-Подробнее о скриптах: [scripts/README.md](scripts/README.md).
+Bublik takes your income, your monthly bills and the money on your cards, and every day works out
+one number: **how much you can spend today** so that the money lasts until payday. The bagel on
+the first screen fills with glaze as you spend, and turns strawberry when you go over.
 
-### Вариант 2. Docker (Windows, macOS, Linux)
-
-Нужен установленный [Docker](https://www.docker.com/products/docker-desktop/).
-
-```bash
-git clone https://github.com/USERNAME/tg-finance.git
-cd tg-finance
-cp .env.example .env        # впишите TELEGRAM_BOT_TOKEN и ALLOWED_USER_IDS
-docker compose up -d --build
-```
-
-Если вы запускаете с локальным ИИ, укажите в `.env` `LLM_ENABLED=true` и `LLM_BASE_URL=http://ollama:11434/v1`, затем выполните:
-
-```bash
-docker compose --profile ollama up -d --build
-```
-
-При первом запуске скачивается модель, это займёт несколько минут. Логи смотрите командой `docker compose logs -f bot`. База данных хранится в папке `./data`.
-
-### Вариант 3. Node.js вручную
-
-```bash
-git clone https://github.com/USERNAME/tg-finance.git
-cd tg-finance
-npm install
-npm run setup     # мастер создаст .env
-npm run build
-npm start
-```
-
-После запуска откройте своего бота в Telegram и отправьте `/start`.
-
-## ИИ: нужен ли он и как подключить
-
-Бот **полностью работает без ИИ**. Встроенный разбор понимает сообщения вида «кофе 80», а ответы собираются из готовых шаблонов. ИИ добавляет понимание свободных вопросов («стоит ли брать рассрочку на телефон?») и более живые советы.
-
-| Режим | Что нужно | Приватность |
-|---|---|---|
-| **Без ИИ** (по умолчанию) | ничего | всё остаётся на вашем компьютере |
-| **Локальный ИИ, [Ollama](https://ollama.com)** | ~4 ГБ свободной памяти | всё остаётся на вашем компьютере |
-| **Облачный ИИ** (OpenRouter, Groq, OpenAI и др.) | API-ключ | тексты покупок и цифры бюджета уходят провайдеру |
-
-Проще всего настроить через `npm run setup`. Вручную это делается в `.env`:
-
-```env
-# Локально через Ollama (сначала выполните: ollama pull qwen2.5:3b)
-LLM_ENABLED=true
-LLM_BASE_URL=http://localhost:11434/v1
-LLM_API_KEY=ollama
-LLM_MODEL=qwen2.5:3b
-```
-
-По моделям: `qwen2.5:3b` работает быстро даже на слабых компьютерах. `qwen2.5:7b` отвечает заметно лучше, но ей нужно около 8 ГБ ОЗУ. Семейство Qwen хорошо понимает русский и украинский. Можно использовать любую другую модель: подойдёт любой OpenAI-совместимый сервер (Ollama, LM Studio, llama.cpp, vLLM).
-
-При запуске бот пишет в лог, подключился ли ИИ. Если ИИ недоступен, бот продолжает работать на шаблонах и через минуту пробует подключиться снова.
-
-## Настройки (`.env`)
-
-Все параметры с пояснениями есть в [`.env.example`](.env.example). Главные:
-
-| Параметр | Зачем |
+| | |
 |---|---|
-| `TELEGRAM_BOT_TOKEN` | токен от @BotFather (обязательно) |
-| `ALLOWED_USER_IDS` | ваш Telegram ID. Бот будет отвечать только вам. Узнать ID можно у [@userinfobot](https://t.me/userinfobot) |
-| `BOT_PASSWORD` | пароль вместо (или вдобавок к) списка ID |
-| `LLM_ENABLED`, `LLM_BASE_URL`, `LLM_MODEL` | подключение ИИ (см. выше) |
-| `COOLDOWN_MINUTES` | длительность паузы перед импульсной покупкой (по умолчанию 15) |
-| `DATABASE_URL` | путь к файлу базы данных |
-| `PUBLIC_URL` | необязательно: публичный HTTPS-адрес для мгновенных уведомлений Monobank (см. ниже) |
+| 🍩 **Daily limit** | Money on your cards, minus bills still due before payday, minus savings, spread over the days left. Recounted after every payment. |
+| 🏦 **Monobank, nothing to type in** | One token links all your cards and jars. Payments come in about once a minute. Transfers between your own cards, jar top-ups, refunds and cash withdrawals are told apart from spending. |
+| 💼 **Knows your salary** | Mark one salary payment and Bublik finds the employer's earlier payments, learns the day and the amount. |
+| 🧾 **Operations** | Search, filters, who paid, cash expenses (Ctrl+N) and income typed in by hand. A new category is remembered for that shop. |
+| 📊 **Analytics** | By day against the limit, by category and by shop, for this pay period, the previous one or any dates, compared with the same stretch before. |
+| 🎯 **Limits by category** | Set a monthly limit for groceries or dining out and see it fill up on the first screen. |
+| 📌 **Plans** | Monthly bills with this month's state, savings goals that follow a Monobank jar, debts with a snowball or avalanche payoff plan. |
+| ⏳ **Think it over** | A purchase over today's limit shows what it costs the next days, and comes back in 15 minutes for a second look. |
+| 👨‍👩‍👧 **Family** | One budget for two or more, who paid what, personal limits. A partner with Telegram joins by an invite to your bot. |
+| 🔔 **Quietly in the tray** | Notifications for card payments and money coming in, start with Windows, daily backups, automatic updates. |
+| 🌍 **3 languages, light and dark** | Українська, Русский, English. Follows your system language and theme. |
 
-> ⚠️ Если не заполнить ни `ALLOWED_USER_IDS`, ни `BOT_PASSWORD`, пользоваться ботом сможет любой, кто его найдёт.
+<table>
+<tr>
+<td><img src="docs/screenshots/operations-light.png" alt="Operations" /></td>
+<td><img src="docs/screenshots/analytics-light.png" alt="Analytics" /></td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/plans-dark.png" alt="Plans: bills, goals and debts" /></td>
+<td><img src="docs/screenshots/cards-dark.png" alt="Monobank cards" /></td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/family-light.png" alt="Family" /></td>
+<td><img src="docs/screenshots/settings-dark.png" alt="Settings" /></td>
+</tr>
+</table>
 
-## Команды
+## The Telegram bot (optional)
 
-Все команды также доступны через кнопку **Меню** рядом с полем ввода.
+The desktop app is the main thing; the bot is a companion for your phone. It runs the same budget
+in Telegram: write "coffee 80", get a morning summary and an evening total, a card notification
+for every payment, and a Mini App with the same screens.
 
-| Команда | Что делает |
-|---|---|
-| `/start` | главное меню |
-| `/status` | лимит на сегодня и бюджет |
-| `/stats` | аналитика расходов с диаграммой |
-| `/history` | последние операции |
-| `/undo` | отменить последнюю покупку |
-| `/goals`, `/goal` | цели и копилки, создать цель |
-| `/debts`, `/snowball` | долги и план погашения |
-| `/list_fixed` | обязательные ежемесячные платежи |
-| `/income` | добавить доход (премия, кешбэк) |
-| `/monobank` | подключённые карты Monobank |
-| `/family`, `/invite` | общий бюджет, ссылка-приглашение для партнёра |
-| `/settings`, `/language` | настройки и язык |
-| `/cancel` | отменить текущее действие |
-| `/help` | подсказка |
+There is **no shared public bot**. Everyone makes their own with [@BotFather](https://t.me/BotFather)
+in two minutes, so your budget never passes through anyone else's bot. The app can then work on
+the bot's database, and both show the same numbers.
 
-## Monobank
+- [How to run the bot](docs/bot.en.md)
+- [How to get the Telegram and Monobank tokens, with pictures](docs/guide/tokens.en.md)
 
-1. Откройте [api.monobank.ua](https://api.monobank.ua) и отсканируйте QR-код в приложении банка.
-2. Скопируйте персональный токен ([пошагово с картинками](docs/guide/tokens.md#токен-monobank)).
-3. В боте откройте **Настройки → Карты Monobank → Подключить Monobank** (или кнопку при первом запуске) и отправьте токен.
+## Your data stays yours
 
-Один токен подключает все ваши карты и банки. Сообщение с токеном бот сразу удаляет, а сам токен хранит в зашифрованном виде. Токен даёт только просмотр выписки, переводить деньги по нему нельзя.
+There is no Bublik server, no account and no telemetry. Everything lives in one SQLite file on
+your computer:
 
-Что происходит дальше:
+- **The app** keeps `bublik.db` in its user data folder (`%APPDATA%\Bublik` on Windows), with
+  backups in `backups\` next to it.
+- **The bot** keeps `data/finance.db` in its own folder.
+- **Monobank tokens** are stored encrypted with a key made at random on the first start
+  (`.encryption-key` next to the database). No two installations share a key. Your bot's token
+  stays in the bot's own `.env` file.
 
-- **Лимит считается от реальных денег.** Свои деньги на учитываемых картах − платежи, которые ещё предстоят до зарплаты, − плановые сбережения, делённые на дни до зарплаты. Если у двоих зарплата в разные дни, денег должно хватить до большей.
-- **Зарплату бот узнаёт сам.** Нажмите *«💼 Это зарплата»* под уведомлением о первой зарплате: бот найдёт прошлые выплаты от того же работодателя и дальше сам знает день и сумму.
-- **Не всё движение денег считается тратой.** Переводы между вашими картами и картой партнёра, пополнение банок и покупка валюты не считаются расходом. Возвраты уменьшают расходы. Снятие наличных считается один раз: траты наличными, вписанные позже, берутся из этих денег.
-- **Обязательные платежи картой** (аренда, интернет, рассрочки) сопоставляются с обязательствами и не уменьшают дневной лимит второй раз. Достаточно один раз нажать *«📌 Это обязательный платёж»*, и в следующем месяце бот узнает его сам.
-- **Платежи с плавающей суммой** (коммуналка). Если привязанный платёж заметно отличается от указанной суммы, бот считает платёж плавающим. Дальше он учитывает фактические платежи (их может быть несколько за месяц: вода, газ, свет; каждого получателя достаточно привязать один раз), а ожидаемую сумму берёт как среднюю за последние месяцы. В резерве до зарплаты остаётся только неоплаченный остаток. Режим можно переключить вручную в мини-приложении («Планы» → платёж).
-- **Научите бота один раз.** Кнопки *«🏷 Категория»* и *«🚫 Не трата»* под уведомлением применяются ко всей истории этого магазина и ко всем будущим платежам.
-- **Какие счета учитывать:** **Карты Monobank → Какие счета учитывать** (ФОП и валютные счета по умолчанию выключены).
+This repository holds no tokens, databases or keys. When someone downloads Bublik or clones the
+repository, they start with an empty budget, their own key and, if they want one, their own bot.
+Nothing connects their data with yours.
 
-## Семья: один бюджет на двоих
+Bublik talks only to: `api.monobank.ua` with your token (read-only: a Monobank personal token can
+see the statement but cannot move money), `api.telegram.org` if you run the bot, and GitHub to check
+for updates. The bot can also use an AI model, local through Ollama or a cloud provider, only if you
+turn it on.
 
-1. Тот, кто создал бюджет, открывает **Настройки → Семья → Пригласить партнёра** (или `/invite`) и отправляет ссылку.
-2. Партнёр открывает её и нажимает *Старт* — сразу попадает в общий бюджет (вписывать его в `ALLOWED_USER_IDS` не нужно).
-3. Партнёр подключает свою карту Monobank.
+## Install
 
-Общими становятся дневной лимит, цели, платежи и аналитика. В статусе и вечерней сводке видно, кто сколько потратил. Каждый сам выбирает, о каких тратах партнёра получать уведомления: обо всех, только о крупных (от 1 000 ₴) или ни о каких.
+1. Download `Bublik-Setup-<version>.exe` from the
+   [latest release](https://github.com/narkotrxll/tg-finance/releases/latest) and run it. No
+   administrator rights are needed.
+2. A short wizard asks for your income and payday, or connects your bot's database if you already
+   run the bot.
+3. Link Monobank in **Cards**: the app shows each step of getting the token.
 
-## Мини-приложение и мгновенные уведомления (необязательно)
+Windows SmartScreen may warn about the installer because it is not code-signed yet. Choose
+**More info → Run anyway** if you downloaded it from the link above. After that Bublik keeps
+itself up to date: new versions download in the background and install when you quit it.
 
-Без настройки бот спрашивает у Monobank новые операции примерно раз в минуту и всё работает в чате. Если дать компьютеру публичный HTTPS-адрес, появятся:
+macOS and Linux builds work but are not published yet: build them from source (`npm run dist`).
 
-- **мини-приложение**: кнопка «💰 Бюджет» рядом с полем ввода. Внутри экраны «Сегодня» (лимит, кто сколько потратил, откуда берутся деньги), «Операции» (поиск, фильтры, смена категории и «не трата» в одно касание), «Аналитика» (по дням с линией лимита, по категориям, по партнёрам, сравнение с прошлым периодом), «Планы» (платежи месяца, цели с банками) и «Ещё» (семья, карты). Вход по подписи Telegram, без паролей. Уведомление о трате открывает эту операцию прямо в приложении;
-- **мгновенные уведомления**: Monobank сам присылает каждую покупку через секунду после оплаты (вебхук).
+## Build from source
 
-Бот при этом остаётся на вашем компьютере, наружу открывается только его маленький веб-сервер:
-
-1. Установите [Tailscale](https://tailscale.com/download) и выполните `tailscale funnel --bg 8787`. Команда покажет адрес вида `https://my-pc.tail1234.ts.net`. Шифрованное соединение заканчивается на вашем компьютере.
-2. Впишите этот адрес в `.env` как `PUBLIC_URL=` и перезапустите бота.
-
-Приложение собирается вместе с ботом (`npm run build`), отдельно ничего ставить не нужно. Путь вебхука содержит секрет, выведенный из ключа шифрования. Если компьютер был выключен, ничего не теряется: после запуска бот догрузит пропущенные операции (до 31 дня за раз) и пришлёт одну короткую сводку вместо потока сообщений.
-
-## Ваши данные и резервные копии
-
-Все данные хранятся **только у вас**:
-
-- в файле базы (`finance.db` или `data/finance.db`);
-- в ключе шифрования (`.encryption-key` рядом с базой). Без него придётся заново подключать карты Monobank.
-
-Для резервной копии сохраняйте оба файла вместе. Если вы задали `ENCRYPTION_KEY` в `.env`, сохраните и его.
-
-## Обновление
+Requirements: Node.js 22 or newer.
 
 ```bash
-git pull
-npm install && npm run build   # или: docker compose up -d --build
+git clone https://github.com/narkotrxll/tg-finance.git
+cd tg-finance
+npm ci
+npm run build          # the shared engine and the bot
+
+cd apps/desktop
+npm ci
+npm run dev            # the app with hot reload, on your own data
+npm run dev:demo       # the same with a made-up family, in memory
+npm run dist           # an installer for this system, in dist/
 ```
 
-База обновляется автоматически при запуске, данные не теряются.
+Checks: `npm run lint`, `npm run typecheck` and `npm test` in the root, and `npm run typecheck` and
+`npm test` in `apps/desktop`.
 
-## Частые вопросы
+## Project structure
 
-**Бот не отвечает.**
-1. Проверьте логи (`scripts\view-logs.bat`, `docker compose logs -f bot` или вывод консоли).
-2. Убедитесь, что токен верный и что ваш ID указан в `ALLOWED_USER_IDS`.
+```
+apps/desktop/   the desktop app: Electron, Vue 3, Tailwind CSS 4, reka-ui
+packages/core/  the budget engine shared by the app and the bot (@bublik/core):
+                database schema, daily limit, reports, Monobank sync, encryption
+src/            the Telegram bot (grammY)
+webapp/         the Telegram Mini App (Vite)
+docs/           architecture, bot guide, token guide, screenshots
+scripts/        setup wizard and Windows scripts for the bot
+tests/          tests of the engine and the bot
+```
 
-**В логе «AI server is not reachable».** Ollama не запущена или не скачана модель. Бот при этом работает на шаблонах. Если ИИ не нужен, укажите `LLM_ENABLED=false`.
+- [Architecture and formulas](docs/ARCHITECTURE.md)
+- [The desktop app in detail](apps/desktop/README.md)
+- [The Telegram bot](docs/bot.en.md)
+- [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
-**`npm install` падает с ошибкой сборки `better-sqlite3`.** Поставьте Node.js LTS (22 или 24) либо используйте Docker.
+## License
 
-**Можно ли запустить на сервере или Raspberry Pi?** Да. Удобнее всего через Docker, а без ИИ боту хватает очень мало ресурсов.
-
-## Для разработчиков
-
-- Как устроен код и формулы: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
-- Как запустить тесты, добавить язык и прислать изменения: [CONTRIBUTING.md](CONTRIBUTING.md).
-
-## Лицензия
-
-[MIT](LICENSE): можно свободно использовать, изменять и распространять.
+[MIT](LICENSE) © 2026 narkotrxll

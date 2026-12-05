@@ -175,7 +175,7 @@ async function main() {
     });
     await bot.start({
       onStart: (botInfo) => {
-        console.log(`✅ Anti-Impulse Bot online as @${botInfo.username}!`);
+        console.log(`✅ Bublik bot online as @${botInfo.username}!`);
         // "💰 Budget" button next to the message field: default for everyone, localized for known members
         if (env.PUBLIC_URL) {
           (async () => {
