@@ -46,6 +46,10 @@ const limitsOpen = ref(false);
 function change(now: number, before: number): number | null {
   return before > 0 ? Math.round(((now - before) / before) * 100) : null;
 }
+// Names the stretch it is compared with, so "This month" and the same dates picked by hand read alike.
+const beforeDates = computed(() =>
+  r.value ? formatDateRange(r.value.before.from, r.value.before.to, lang.value) : ""
+);
 const totalChange = computed(() => (r.value ? change(r.value.total, r.value.previousTotal) : null));
 /** Everyday spending per day of the period so far. */
 const perDay = computed(() => {
@@ -120,10 +124,10 @@ const memberName = (m: Analytics["members"][number], index: number) =>
             <ArrowUp v-else-if="totalChange > 0" class="size-3.5" aria-hidden="true" />
             {{
               totalChange < 0
-                ? $t("analytics.less", { pct: -totalChange })
+                ? $t("analytics.less", { pct: -totalChange, dates: beforeDates })
                 : totalChange > 0
-                  ? $t("analytics.more", { pct: totalChange })
-                  : $t("analytics.same")
+                  ? $t("analytics.more", { pct: totalChange, dates: beforeDates })
+                  : $t("analytics.same", { dates: beforeDates })
             }}
           </div>
           <div v-else class="mt-1.5 text-[12.5px] text-text-faint">{{ $t("analytics.nothingToCompare") }}</div>
@@ -217,7 +221,7 @@ const memberName = (m: Analytics["members"][number], index: number) =>
                               ? 'text-danger'
                               : 'text-text-faint'
                         "
-                        :title="$t('analytics.wasBefore', { amount: money(c.previous, true) })"
+                        :title="$t('analytics.wasBefore', { amount: money(c.previous, true), dates: beforeDates })"
                       >
                         <ArrowDown v-if="change(c.amount, c.previous)! < 0" class="size-3" aria-hidden="true" />
                         <ArrowUp v-else-if="change(c.amount, c.previous)! > 0" class="size-3" aria-hidden="true" />

@@ -27,6 +27,8 @@ export interface SpendingReport {
   total: number;
   /** What the period before this one spent over as many days, for "vs last time". */
   previousTotal: number;
+  /** The stretch `previousTotal` and each category's `previous` cover. */
+  before: ReportRange;
   byMember: Record<string, number>;
   /** Biggest first; `previous` is the same stretch of the period before, like `previousTotal`. */
   categories: {
@@ -91,7 +93,36 @@ export async function reportRange(
     from: beforeStart,
     to: new Date(Math.min(from.getTime() - 1, beforeStart.getTime() + (to.getTime() - from.getTime()))),
   });
+  const profile = await fs.getProfile(householdId);
+  const tz = profile?.timezone || "Europe/Kyiv";
+  const [year, month] = fs.getTodayDateString(now, tz).split("-").map(Number);
+  const monthStart = (y: number, m: number) => startOfLocalDay(new Date(Date.UTC(y, m - 1, 1, 12)), tz);
+  const shift = (y: number, m: number, by: number) => {
+    const index = y * 12 + (m - 1) + by;
+    return [Math.floor(index / 12), (index % 12) + 1] as const;
+  };
   if (typeof period === "object") {
+    // Chosen dates are compared like the presets they look like, so "1–5 December" and "This month"
+    // on 5 December give the same answer: from the 1st, with the same days of the month(s) before;
+    // from a payday, with the same stretch of the period before; otherwise with the days just before.
+    const [fromYear, fromMonth, fromDay] = fs.getTodayDateString(period.from, tz).split("-").map(Number);
+    if (fromDay === 1) {
+      const [toYear, toMonth] = fs.getTodayDateString(period.to, tz).split("-").map(Number);
+      const months = toYear * 12 + toMonth - (fromYear * 12 + fromMonth) + 1;
+      const [by, bm] = shift(fromYear, fromMonth, -months);
+      const [ny, nm] = shift(toYear, toMonth, 1);
+      // Whole months are compared with whole months, like "Last month".
+      const before =
+        period.to.getTime() + 1 === monthStart(ny, nm).getTime()
+          ? { from: monthStart(by, bm), to: new Date(period.from.getTime() - 1) }
+          : sameStretchBefore(period.from, period.to, monthStart(by, bm));
+      return { range: period, before };
+    }
+    const periodStart = await fs.getBudgetPeriodStart(householdId, period.from);
+    if (periodStart && periodStart.getTime() === period.from.getTime()) {
+      const beforeStart = await fs.getBudgetPeriodStart(householdId, new Date(periodStart.getTime() - 1));
+      if (beforeStart) return { range: period, before: sameStretchBefore(period.from, period.to, beforeStart) };
+    }
     const length = period.to.getTime() - period.from.getTime();
     return {
       range: period,
@@ -108,14 +139,6 @@ export async function reportRange(
     const beforeStart = (await fs.getBudgetPeriodStart(householdId, new Date(previousStart.getTime() - 1)))!;
     return { range: { from: previousStart, to }, before: sameStretchBefore(previousStart, to, beforeStart) };
   }
-  const profile = await fs.getProfile(householdId);
-  const tz = profile?.timezone || "Europe/Kyiv";
-  const [year, month] = fs.getTodayDateString(now, tz).split("-").map(Number);
-  const monthStart = (y: number, m: number) => startOfLocalDay(new Date(Date.UTC(y, m - 1, 1, 12)), tz);
-  const shift = (y: number, m: number, by: number) => {
-    const index = y * 12 + (m - 1) + by;
-    return [Math.floor(index / 12), (index % 12) + 1] as const;
-  };
   if (period === "lastMonth") {
     const [py, pm] = shift(year, month, -1);
     const [by, bm] = shift(year, month, -2);
@@ -197,6 +220,7 @@ export async function spendingReport(
     step,
     total: current.totalSpent,
     previousTotal: before.totalSpent,
+    before: beforeRange,
     byMember: current.byMember,
     categories,
     daily: [...daily.entries()].map(([date, amount]) => ({ date, amount })),
@@ -261,6 +285,8 @@ export interface CategoryReport {
   amount: number;
   /** The same stretch before, as in the spending report. */
   previous: number;
+  /** The stretch `previous` covers. */
+  before: ReportRange;
   /** Whole percent of all spending in the stretch. */
   share: number;
   /** Only for the current period between paydays, like in the spending report. */
@@ -342,6 +368,7 @@ export async function categoryReport(
     to: range.to,
     amount,
     previous,
+    before,
     share: all > 0 ? Math.round((amount / all) * 100) : 0,
     limit,
     projected,
