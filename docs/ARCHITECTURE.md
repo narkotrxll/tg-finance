@@ -1,7 +1,7 @@
 # Architecture
 
 This document is for people who want to understand or change the code.
-For installation and everyday use see the [README](../README.md).
+For installation and everyday use see the [README](../README.md) (the app) and [the bot guide](bot.en.md).
 
 ## Principles
 

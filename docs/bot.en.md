@@ -1,8 +1,8 @@
-# 🛡️ Anti-Impulse Finance Bot
+# The Bublik Telegram bot
 
-[Русский](README.md) · **English**
+[Русский](bot.md) · **English** · [← Bublik](../README.md)
 
-A Telegram bot that helps you stop overspending. Tell it your income and fixed bills — every day it tells you how much you can safely spend. When a purchase goes over the limit, it shows what it will cost your next days and suggests a pause, so you don't buy on impulse.
+The bot is a companion to the [Bublik](../README.md) desktop app: the same budget in Telegram. Run it next to the app (on one database) or on its own. It helps you stop overspending. Tell it your income and fixed bills — every day it tells you how much you can safely spend. When a purchase goes over the limit, it shows what it will cost your next days and suggests a pause, so you don't buy on impulse.
 
 ![Node.js 22+](https://img.shields.io/badge/node-%3E%3D22-339933?logo=node.js&logoColor=white)
 ![License: MIT](https://img.shields.io/badge/license-MIT-blue)
@@ -31,7 +31,7 @@ First create a Telegram bot:
 1. Open [@BotFather](https://t.me/BotFather) and send `/newbot`.
 2. Pick a name — BotFather replies with a **token** like `123456789:AAE...`. You'll need it during setup.
 
-Step by step with pictures: [getting the bot and Monobank tokens](docs/guide/tokens.en.md).
+Step by step with pictures: [getting the bot and Monobank tokens](guide/tokens.en.md).
 
 Then choose how to run it.
 
@@ -42,14 +42,14 @@ Then choose how to run it.
 3. Double-click `scripts\setup.bat` — it installs dependencies and asks a few questions.
 4. Run `scripts\run-bot.bat`. To start with Windows: `scripts\install-autostart.bat`.
 
-More about the scripts: [scripts/README.md](scripts/README.md).
+More about the scripts: [scripts/README.md](../scripts/README.md).
 
 ### Option 2. Docker (Windows, macOS, Linux)
 
 Requires [Docker](https://www.docker.com/products/docker-desktop/).
 
 ```bash
-git clone https://github.com/USERNAME/tg-finance.git
+git clone https://github.com/narkotrxll/tg-finance.git
 cd tg-finance
 cp .env.example .env        # fill in TELEGRAM_BOT_TOKEN and ALLOWED_USER_IDS
 docker compose up -d --build
@@ -66,7 +66,7 @@ The first start downloads the model — it takes a few minutes. Logs: `docker co
 ### Option 3. Node.js manually
 
 ```bash
-git clone https://github.com/USERNAME/tg-finance.git
+git clone https://github.com/narkotrxll/tg-finance.git
 cd tg-finance
 npm install
 npm run setup     # the wizard creates .env
@@ -102,7 +102,7 @@ On startup the bot logs whether AI is connected. If it becomes unavailable, the 
 
 ## Configuration (`.env`)
 
-Every option is documented in [`.env.example`](.env.example). The main ones:
+Every option is documented in [`.env.example`](../.env.example). The main ones:
 
 | Option | Purpose |
 |---|---|
@@ -140,7 +140,7 @@ Also available from the **Menu** button next to the message field.
 ## Monobank
 
 1. Open [api.monobank.ua](https://api.monobank.ua) and scan the QR code with the Monobank app.
-2. Copy your personal token ([step by step with pictures](docs/guide/tokens.en.md#the-monobank-token)).
+2. Copy your personal token ([step by step with pictures](guide/tokens.en.md#the-monobank-token)).
 3. In the bot: **Settings → Monobank Cards → Link Monobank** (or the button on the first start), send the token.
 
 One token links all your cards and jars. The bot deletes the message with the token right away and stores the token encrypted; the token can only read statements.
@@ -207,9 +207,9 @@ The database is upgraded automatically on start; your data is kept.
 
 ## For developers
 
-- Code structure and formulas: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
-- Running tests, adding a language, contributing: [CONTRIBUTING.md](CONTRIBUTING.md)
+- Code structure and formulas: [docs/ARCHITECTURE.md](ARCHITECTURE.md)
+- Running tests, adding a language, contributing: [CONTRIBUTING.md](../CONTRIBUTING.md)
 
 ## License
 
-[MIT](LICENSE) — free to use, modify and share.
+[MIT](../LICENSE) — free to use, modify and share.
