@@ -4,13 +4,14 @@
   "private": true,
   "description": "Bublik: a family budget that tells you how much you can spend today. Desktop app, Monobank sync and a Telegram bot with a Mini App.",
   "keywords": [
-    "telegram-bot",
-    "personal-finance",
     "budget",
-    "impulse-spending",
+    "personal-finance",
+    "family-budget",
     "monobank",
-    "ollama",
-    "llm"
+    "telegram-bot",
+    "telegram-mini-app",
+    "impulse-spending",
+    "ollama"
   ],
   "license": "MIT",
   "type": "module",
